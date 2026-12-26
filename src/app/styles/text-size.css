@@ -1,0 +1,24 @@
+/*
+ * Text size (src/hooks/textSize.ts): every px font size in the other
+ * stylesheets is multiplied by --text-scale, set here from data-text on
+ * <html>. Tiles keep their own sizes. Kept out of the stylesheets the
+ * tutorial vendors, so a sync never scales its text twice.
+ */
+:root {
+  --text-scale: 1;
+}
+:root[data-text="70"] {
+  --text-scale: 0.7;
+}
+:root[data-text="80"] {
+  --text-scale: 0.8;
+}
+:root[data-text="90"] {
+  --text-scale: 0.9;
+}
+:root[data-text="115"] {
+  --text-scale: 1.15;
+}
+:root[data-text="130"] {
+  --text-scale: 1.3;
+}

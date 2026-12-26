@@ -1,0 +1,891 @@
+/* ================================================== settings drawer ===== */
+
+/* The bars are the affordance; the word is there for anyone who does not read
+   three lines as a menu, and folds away where the bar is tight. */
+.hamburger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hamburger__bars {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 14px;
+}
+
+.hamburger__bars span {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.drawer__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  padding: 14px;
+  /* The top padding is the header's own, below: a sticky header stops short
+     of the scroller's padding, and the settings scrolling up would show in
+     the gap above it. */
+  padding-top: 0;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  /* Opaque, unlike .panel: this floats over the table rather than sitting on
+     it, and --felt is the one background token that is solid in every theme. */
+  background: var(--felt);
+  border-left: 1px solid var(--panel-border);
+  animation: drawer-in 180ms ease;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The title stays put while the settings under it scroll, so it is always
+     clear what the panel is. */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: max(14px, env(safe-area-inset-top));
+  padding-bottom: 10px;
+  background: var(--felt);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.drawer__title {
+  margin: 0;
+  font-size: calc(13px * var(--text-scale, 1));
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-dim);
+  font-weight: 700;
+}
+
+.drawer__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A phone gets the whole screen: a 420px panel on a 390px screen would leave a
+   sliver of table behind it that does nothing but collect stray taps. */
+@media (orientation: landscape) and (max-width: 520px), (orientation: portrait) and (max-height: 520px) {
+  .drawer {
+    width: 100%;
+    border-left: none;
+  }
+
+  .hamburger__text {
+    /* Not display:none — the label still names the button for a screen reader. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}
+
+/* ============================================ the tablet's settings sheet == */
+
+/* The tablet has room to lay its settings out in sections rather than one long
+   drawer, so they take the whole screen, with a rail of sections down the side. */
+.sheet__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  background: var(--felt);
+}
+
+.sheet {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  animation: sheet-in 160ms ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.sheet__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.sheet__kicker {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: calc(30px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.sheet__note {
+  font-size: calc(14px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.sheet__btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.sheet__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* ------------------------------------------------- sections and the rail */
+
+.tset {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.tset__rail {
+  width: 272px;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 14px;
+  overflow-y: auto;
+  background: var(--shade-2);
+  border-right: 1px solid var(--line-soft);
+}
+
+.tset__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tset__tab {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+}
+
+.tset__tab:hover {
+  background: var(--raise-0);
+}
+
+/* The open section: raised, and marked down its edge, not by color alone. */
+.tset__tab--on {
+  background: var(--raise-1);
+  border-color: var(--line);
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+
+.tset__tab:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.tset__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.tset__tab-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tset__tab-name {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.tset__tab-sum {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.tset__board {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--raise-0);
+  border: 1px solid var(--line-soft);
+}
+
+.tset__board-label {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.tset__board-text {
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.4;
+}
+
+.tset__rotate {
+  min-height: 44px;
+}
+
+.tset__content {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 30px 28px;
+  overflow-y: auto;
+}
+
+.tset__force {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tset__force-label {
+  margin-right: 4px;
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.tset__chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--raise-1);
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 600;
+}
+
+.tset__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.tset-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 22px;
+  border-radius: 18px;
+  background: var(--raise-0);
+  border: 1px solid var(--line);
+}
+
+.tset-card--tall {
+  grid-row: span 2;
+}
+
+.tset-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tset-card__title {
+  margin: 0;
+  font-size: calc(20px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.tset__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--raise-1);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 600;
+}
+
+.tset__foot {
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+/* Who sits where, and the way to take a person out of a chair. */
+.tset__players {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tset__player {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.tset__player + .tset__player {
+  border-top: 1px solid var(--line-soft);
+}
+
+.tset__player-wind {
+  flex: none;
+  width: 28px;
+  font-size: calc(24px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--gold);
+  text-align: center;
+}
+
+.tset__player-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tset__player-name {
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tset__player-sub {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.tset__kick {
+  flex: none;
+}
+
+/* A small tablet: the cards stack, then the rail goes above them. */
+@media (orientation: landscape) and (max-width: 1000px), (orientation: portrait) and (max-height: 1000px) {
+  .tset__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tset-card--tall {
+    grid-row: auto;
+  }
+
+  .sheet__note {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 720px), (orientation: portrait) and (max-height: 720px) {
+  .tset {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .tset__rail {
+    width: auto;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .tset__content {
+    overflow: visible;
+    padding: 18px 16px 24px;
+  }
+}
+
+/* ------------------------------------------------------ setting controls */
+
+.seg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seg-field__label {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.seg-field__hint {
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(var(--seg-count), minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--shade-2);
+  border: 1px solid var(--line-soft);
+}
+
+.seg__btn {
+  min-height: 48px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+  text-align: center;
+  transition: background 120ms ease;
+}
+
+.seg__btn--tall {
+  min-height: 56px;
+}
+
+.seg__btn:hover:not(:disabled):not(.seg__btn--on) {
+  background: var(--raise-1);
+}
+
+.seg__btn--on {
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 800;
+}
+
+.seg__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.seg__sub {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.seg__btn--on .seg__sub {
+  color: inherit;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.switch-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.switch-row__label {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.switch-row__hint {
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+/* On and off are told apart by where the knob sits as well as by the fill. */
+.switch {
+  flex: none;
+  width: 60px;
+  height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--shade-2);
+}
+
+.switch[aria-checked="true"] {
+  justify-content: flex-end;
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.switch__knob {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink-dim);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.switch[aria-checked="true"] .switch__knob {
+  background: #fffaf0;
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.switch:focus-visible,
+.seg__btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* What a win off a discard costs at this table, under the paying rules. */
+.payout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--shade-2);
+  border: 1px dashed var(--line-strong);
+}
+
+.payout__title {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+.payout__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: calc(15px * var(--text-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.payout__rows dt,
+.payout__rows dd {
+  margin: 0;
+}
+
+.payout__rows dd {
+  text-align: right;
+  font-weight: 800;
+}
+
+.payout__paid {
+  color: var(--score-neg);
+}
+
+.payout__got {
+  color: var(--score-pos);
+}
+
+.payout__win {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------- a phone's settings */
+
+.sgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sgroup__title {
+  margin: 0 4px;
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.sgroup__card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--raise-0);
+  border: 1px solid var(--line);
+}
+
+.sgroup__card > * {
+  padding: 12px 14px;
+}
+
+.sgroup__card > * + * {
+  border-top: 1px solid var(--line-soft);
+}
+
+.sgroup__card .seg__btn {
+  min-height: 44px;
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+/* Your name, at the top of a phone's settings. */
+.name-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.name-row__label {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.name-row__field {
+  display: flex;
+  gap: 8px;
+}
+
+.name-row__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--shade-2);
+  color: var(--ink);
+  font: inherit;
+  /* 16px at least, or Safari on an iPhone zooms in as it is tapped and stays zoomed. */
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.name-row__input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.name-row__save {
+  min-height: 44px;
+  min-width: 76px;
+  font-weight: 700;
+}
+
+.name-row__hint,
+.name-row__error {
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+/* Said in words as well as in red. */
+.name-row__error {
+  color: var(--score-neg);
+  font-weight: 600;
+}
+
+.sgroup__leave {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sgroup__leave .btn {
+  min-height: 48px;
+  border-radius: 14px;
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--score-neg);
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.sgroup__note {
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.4;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+
+/* ---- the table's history: each person's record, then the games ---- */
+
+.history {
+  display: grid;
+  gap: 14px;
+}
+
+/* Laid out as the other sections' cards are. */
+.history__panel {
+  min-width: 0;
+  overflow-x: auto;
+  padding: 22px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--raise-0);
+}
+
+.history__heading {
+  margin: 0 0 8px;
+  font-size: calc(16px * var(--text-scale, 1));
+}
+
+.history__note {
+  margin: 0;
+  color: var(--ink-dim);
+}
+
+.history__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.history__table th,
+.history__table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.history__table thead th {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.history__table .history__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history__games {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history__game {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.history__game:last-child {
+  border-bottom: none;
+}
+
+.history__when,
+.history__best {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.history__standings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.history__place strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The top of each game is marked by its "1." and its weight, not by colour alone. */
+.history__place--top {
+  font-weight: 700;
+  color: var(--gold);
+}

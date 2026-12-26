@@ -1,0 +1,13 @@
+/* ------------------------------------------------------- wide dialogs */
+
+.modal--wide {
+  width: min(680px, 100%);
+}
+
+.modal__section {
+  margin: 18px 0 6px;
+  font-size: calc(12px * var(--text-scale, 1));
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-dim);
+}

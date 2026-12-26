@@ -1,0 +1,591 @@
+/* ------------------------------------------------------- gathering screen */
+
+/* Before a hand exists. On the tablet, one large code for the next open chair
+   beside the list of who has sat where; on a phone, the list with its own
+   chair marked and a code to bring somebody in. */
+.gather {
+  display: flex;
+  gap: clamp(14px, 2.2cqw, 24px);
+  width: 100%;
+  /* Fills the screen: the tablet is read from across a table, not from arm's
+     length. .app already supplies the side and bottom insets. */
+  flex: 1;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+}
+
+/* The base of every code on a page: black on white, never scaled past what a
+   phone can read. Each place that shows one sizes it with its own class. */
+.qr {
+  width: 100%;
+  max-width: min(300px, 34cqh);
+  height: auto;
+  border-radius: 8px;
+  display: block;
+}
+
+/* ---- the code for the next chair ---- */
+
+.spot {
+  flex: 0 0 clamp(300px, 36%, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.6cqh, 16px);
+  padding: clamp(14px, 2.6cqh, 26px);
+  border-radius: 22px;
+  border: 2px solid var(--gold);
+  background: var(--accent-wash);
+  text-align: center;
+}
+
+.spot__kicker {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.spot__title {
+  margin: -6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: calc(clamp(22px, 3.6cqh, 30px) * var(--text-scale, 1));
+}
+
+.spot__title--done {
+  margin: 0;
+}
+
+.spot__wind {
+  font-size: 1.45em;
+  line-height: 1;
+  color: var(--gold);
+}
+
+/* Large enough to scan from across the table: as much of the panel as the
+   screen's height allows, on its own white card. */
+.qr--spot {
+  width: min(320px, 40cqh, 100%);
+  max-width: none;
+  padding: 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  box-sizing: content-box;
+}
+
+.spot__note {
+  margin: 0;
+  max-width: 34ch;
+  font-size: calc(15px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+
+.spot__name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.spot__name-label {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* Legible from across the table, like everything else on this screen. */
+.spot__name-input {
+  width: min(100%, 260px);
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--shade-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(18px * var(--text-scale, 1));
+  font-weight: 700;
+  text-align: center;
+}
+
+.spot__name-input::placeholder {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--ink-dim);
+}
+
+.spot__url {
+  font-size: calc(11px * var(--text-scale, 1));
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+
+.spot__url-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}
+
+/* ---- the list of chairs, the rules and the deal ---- */
+
+.gather__side,
+.gather__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqh, 14px);
+}
+
+.gather__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.gather__home {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
+.gather__title {
+  margin: 0;
+  font-size: calc(clamp(18px, 2.8cqh, 22px) * var(--text-scale, 1));
+}
+
+.gather__sub {
+  font-size: calc(14px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.gather__spacer {
+  flex: 1;
+}
+
+.gather__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2cqh, 10px);
+}
+
+.gather__row {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.4cqw, 16px);
+  min-height: clamp(56px, 11cqh, 96px);
+  padding: 4px clamp(10px, 1.6cqw, 18px);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--raise-0);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.gather__row--here {
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--line));
+}
+
+/* The chair whose code is up, and on a phone its own chair. */
+.gather__row--spot,
+.gather__row--mine {
+  border: 2px solid var(--gold);
+  background: var(--accent-wash);
+}
+
+/* Each chair's wind on a tile, as the wind tiles are drawn to seat a table. */
+.gather__tile {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 6.4cqh, 52px);
+  height: clamp(42px, 8.4cqh, 68px);
+  border-radius: 7px;
+  background: linear-gradient(180deg, var(--tile-face), var(--tile-face-2));
+  box-shadow:
+    inset 0 0 0 1px var(--tile-edge),
+    0 4px 0 var(--tile-shadow);
+  color: var(--honor, #1e2732);
+  font-size: calc(clamp(20px, 4.2cqh, 34px) * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1;
+}
+
+.gather__tile--open {
+  opacity: 0.6;
+}
+
+.gather__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gather__nameline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.gather__seatname {
+  font-weight: 800;
+  font-size: calc(clamp(16px, 2.6cqh, 20px) * var(--text-scale, 1));
+}
+
+/* The name a chair goes by until somebody sits in it: greyed, like a placeholder. */
+.gather__seatname--open,
+.seat-card__state--open {
+  color: var(--ink-dim);
+  font-weight: 400;
+  font-style: italic;
+}
+
+/* A name typed on the tablet for whoever scans this chair next. */
+.gather__seatname--typed {
+  font-weight: 700;
+}
+
+.gather__namerow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gather__rename {
+  min-width: 36px;
+}
+
+.gather__you {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.gather__seatmeta {
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+/* Arrival is marked by a word as well as a colour, so it reads the same to
+   anyone who cannot tell the two row treatments apart. */
+.gather__state {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--raise-1);
+  color: var(--ink-dim);
+}
+
+.gather__state--here {
+  background: var(--chip-pos);
+  color: var(--ink);
+}
+
+.gather__showing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gather__show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+  color: var(--gold);
+}
+
+/* A taken chair's code is still there for a takeover, but it should not be
+   what draws the eye. */
+.gather__show--quiet {
+  border-color: var(--line-strong);
+  color: var(--ink-dim);
+}
+
+/* Move one chair round, either way. */
+.gather__move {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* A seated chair being renamed. */
+.gather__nameinput {
+  width: min(100%, 220px);
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raise-1);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  /* 16px at least, or Safari on an iPhone zooms in as it is tapped. */
+  font-size: calc(clamp(16px, 2.2cqh, 20px) * var(--text-scale, 1));
+}
+
+.gather__hint {
+  margin: 0;
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+/* The rules in force in one line; Change opens them out. */
+.gather__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--shade-2);
+  border: 1px solid var(--line-soft);
+}
+
+.gather__rules-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gather__rules-label {
+  flex: none;
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.gather__rules-text {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+
+.gather__rules-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+/* Who the computer plays sits over the buttons it explains, so a long line
+   never pushes Deal onto a row of its own. */
+.gather__foot {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "count count count" "reset . deal";
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: auto;
+}
+
+.gather__foot .btn--reset {
+  grid-area: reset;
+}
+
+.gather__foot .btn--deal {
+  grid-area: deal;
+}
+
+.gather__count {
+  grid-area: count;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.4;
+  color: var(--ink-dim);
+  text-align: right;
+}
+
+.gather__count:empty {
+  display: none;
+}
+
+.btn--deal {
+  font-size: calc(18px * var(--text-scale, 1));
+  padding: 14px 40px;
+  border-radius: 12px;
+}
+
+/* Wipes the room, so it is quieter than Deal and set apart from it. */
+.btn--reset {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--ink);
+}
+
+.btn--reset:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+/* ---- a phone already in a chair ---- */
+
+.gather--phone .gather__row {
+  min-height: 52px;
+  padding-block: 2px;
+}
+
+.gather--phone .gather__seatmeta {
+  font-size: calc(11px * var(--text-scale, 1));
+}
+
+.gather__wait {
+  margin: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+.gather__wait-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 4px var(--accent-wash-2);
+}
+
+.gather__invite {
+  flex: 0 0 clamp(200px, 28%, 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--shade-2);
+  text-align: center;
+}
+
+.gather__invite-title {
+  margin: 0;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+.qr--invite {
+  width: min(160px, 42cqh, 100%);
+  max-width: none;
+  padding: 6px;
+  background: #ffffff;
+  box-sizing: content-box;
+}
+
+.qr--pending {
+  aspect-ratio: 1;
+  background: var(--raise-1);
+}
+
+.gather__leave {
+  width: 100%;
+  min-height: 44px;
+  margin-top: auto;
+}
+
+/* A tablet held close to square, or a small one: the code goes over the list
+   rather than beside it, so neither is squeezed. */
+@media (orientation: landscape) and (max-width: 900px) and (min-height: 600px),
+  (orientation: portrait) and (max-height: 900px) and (min-width: 600px) {
+  .gather--table {
+    flex-direction: column;
+  }
+
+  .gather--table .spot {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gather__row {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------ resume gate */
+
+.resume {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--backdrop);
+}
+
+.resume__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 380px;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--gold);
+  background: var(--modal-bg);
+}
+
+.resume__title {
+  margin: 0;
+  font-size: calc(20px * var(--text-scale, 1));
+}
+
+.resume__body {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+/* An input with a small action beside it — the name box and its re-roll. */
+.field__row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+/* ---------------------------------------------------------------- regroup */
+
+.regroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--gold);
+  background: var(--accent-wash-2);
+}
+
+.regroup__text {
+  flex: 1 1 220px;
+  line-height: 1.45;
+}

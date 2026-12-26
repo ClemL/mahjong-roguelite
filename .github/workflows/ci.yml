@@ -1,0 +1,50 @@
+name: CI
+
+# Pull requests only, as one job: Vercel builds every push and the merge, and a
+# second job would pay for another runner, checkout and npm ci. Doc-only changes
+# skip it. Run it by hand from the Actions tab when wanted.
+on:
+  pull_request:
+    paths-ignore:
+      - '**/README.md'
+      - 'CLAUDE.md'
+      - 'AGENTS.md'
+  workflow_dispatch:
+
+# A newer push to the same branch makes the older run's answer moot.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  verify:
+    name: Typecheck, unit tests, build and browser tests
+    # Pinned: ubuntu-latest moved to 26.04 in November 2026, and Playwright
+    # 1.56.1 cannot install Chromium or its system libraries there. Move this
+    # on together with a Playwright upgrade that supports the newer image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Keep the report and traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

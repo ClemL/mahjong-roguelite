@@ -1,0 +1,129 @@
+/* ------------------------------------------------------------- your hand */
+
+.waits {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.waits__tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.waits__left {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.waits__tile--dead {
+  opacity: 0.5;
+}
+
+.waits__tile--dead .waits__left {
+  text-decoration: line-through;
+}
+
+.hand__gap {
+  width: 14px;
+}
+
+/* ---------------------------------------------------------------- helper */
+
+/* What finishes each set the hand has started: the two tiles held, then the
+   tiles that would make them three, each with how many are still unseen. */
+.helper {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--shade-2);
+  border: 1px solid var(--line);
+}
+
+.helper__row {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.helper__held {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.helper__label {
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+/* On a phone the helper sits just above the hand, its entries side by side
+   rather than stacked, so it costs a line or two of the screen, not the hand. */
+.phone__dock .helper {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+}
+
+.helper__toggle {
+  flex: none;
+  line-height: 1;
+}
+
+/* Over .btn--sm's padding, which is imported later. */
+.btn.helper__toggle {
+  padding-block: 0;
+}
+
+/* The sticker fills the whole height of a touch-sized button, so it reads at
+   a glance without making the header any taller. */
+.helper__icon {
+  display: block;
+  height: 42px;
+  width: auto;
+}
+
+.helper__toggle[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+/* 現打: a wait the player threw themselves wins only off their own draw. The
+   tag spells it out; the colour only backs it up. */
+.waits__sacred,
+.helper__alert,
+.helper__warn-tag {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--danger) 45%, transparent);
+  border: 1px solid var(--danger);
+}
+
+.waits__tile--sacred .waits__left {
+  text-decoration: line-through;
+}
+
+.helper__warn {
+  font-size: calc(12px * var(--text-scale, 1));
+}
+
+/* Pinned to the button's corner, so the header keeps its height. */
+.helper__toggle {
+  position: relative;
+}
+
+.helper__alert {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  pointer-events: none;
+}

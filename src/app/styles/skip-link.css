@@ -1,0 +1,38 @@
+/*
+ * The skip link and its target. A file of its own rather than rules in
+ * controls.css, because the tutorial (ClemL/mahjong-tutorial) vendors
+ * controls.css and has a skip link of its own that these would bleed into.
+ *
+ * Off screen until a keyboard reaches it: the first stop in the lobby and on
+ * the phone, past the header or the bar. Fixed, so held upright it turns with
+ * the .screen frame, which is then the containing block.
+ */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 8px 14px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: var(--modal-bg);
+  color: var(--ink);
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* Out of flow: in landscape the phone's dock is display: contents, so an in-flow
+   target would take a cell of the controller's grid and push the hand down.
+   Tab carries on from its place in the document all the same. */
+.skip-target {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  outline: none;
+}

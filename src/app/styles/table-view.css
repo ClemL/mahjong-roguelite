@@ -1,0 +1,12 @@
+/* ======================================================== the table view == */
+
+.app--table {
+  max-width: none;
+}
+
+.tableview__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  color: var(--gold);
+}

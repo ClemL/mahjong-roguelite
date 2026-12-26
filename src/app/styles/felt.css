@@ -1,0 +1,571 @@
+/* ============================================ the table screen as a table == */
+
+/* The tablet during play. The felt takes every pixel the bar leaves it. */
+.app--felt {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  gap: 8px;
+}
+
+/* Held upright the page is turned on its side (layout.css); the table still
+   takes exactly the frame, and its top is the glass's right edge. */
+@media (orientation: portrait) {
+  .screen > .app--felt {
+    overflow: hidden;
+    padding-top: max(8px, env(safe-area-inset-right));
+    padding-bottom: max(8px, env(safe-area-inset-left));
+  }
+}
+
+.tabletop {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Cloth inside a wooden rim. Everything on it is placed by tableLayout.ts:
+   each box is positioned by its centre and turned to face its seat. */
+.felt {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 26px;
+  background: radial-gradient(ellipse 70% 62% at 50% 50%, var(--felt-light), var(--felt) 72%, var(--felt-edge));
+  box-shadow:
+    inset 0 0 0 6px var(--rim),
+    inset 0 0 0 7px rgba(255, 255, 255, 0.08),
+    inset 0 0 52px rgba(0, 0, 0, 0.35),
+    0 12px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------- racks */
+
+.rack {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.16)), var(--rack);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+  transition: box-shadow 160ms ease, border-color 160ms ease;
+}
+
+/* Whoever the table is waiting on — to discard, or to answer a claim — is lit
+   in one colour, the same one their phone lights up in. The status pill says
+   which it is. */
+.rack--active,
+.rack--deciding {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 24px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.rack__wind {
+  flex: none;
+  font-size: calc(26px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gold);
+}
+
+.rack__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 150px;
+  flex: 0 1 auto;
+}
+
+.rack__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.rack__name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rack__meta {
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A tile back with the hand count printed on it. */
+/* A seat has drawn: the tile back with its count drops into place as the
+   tile from the wall reaches the rack, or on its own with the wall hidden. */
+@keyframes rack-draw {
+  0%, 50% { transform: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 rgba(0, 0, 0, 0.35); }
+  62%     { transform: translateY(-45%) scale(1.12); box-shadow: 0 0 0 3px var(--gold), 0 10px 18px rgba(0, 0, 0, 0.45); }
+  100%    { transform: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 rgba(0, 0, 0, 0.35); }
+}
+
+.rack__count--drew {
+  animation: rack-draw var(--anim-draw) cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rack__count--drew {
+    animation: none;
+  }
+}
+
+.rack__count {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+  border-radius: 6px;
+  background:
+    radial-gradient(120% 90% at 30% 12%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(160deg, var(--tile-back), var(--tile-back-2));
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.25),
+    0 3px 0 rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: calc(18px * var(--text-scale, 1));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.rack__open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Whose turn it is, said in words as well as in gold — it sits on the rack's
+   inner edge, poking out towards the middle of the table. */
+.rack__status {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--raise-2);
+  color: var(--ink);
+}
+
+/* The turn clock: a bar along the rack's inner edge, towards the middle where
+   everyone is looking, that drains as the time runs out, so whose clock is
+   short reads from across the table. Its last seconds pulse; the pill on it
+   keeps the count in words for anyone who cannot tell the colours. */
+.rack__clock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rack__clock::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--gold);
+  transform-origin: left center;
+  transform: scaleX(var(--left, 1));
+  transition: transform 250ms linear;
+}
+
+.rack__clock--urgent::after {
+  background: #e0645a;
+  animation: clock-pulse 1s ease-in-out infinite;
+}
+
+@keyframes clock-pulse {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rack__clock::after {
+    transition: none;
+  }
+
+  .rack__clock--urgent::after {
+    animation: none;
+  }
+}
+
+.rack--active .rack__status,
+.rack--deciding .rack__status {
+  background: var(--gold);
+  color: #2a2110;
+}
+
+/* ------------------------------------------------------------- discards */
+
+/* Laid as their owner sees them, left to right from their own left. The first
+   row sits nearest the middle, where everyone is looking, and each new row
+   comes back towards the player who threw it. */
+.discards {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-start;
+  border-radius: 8px;
+  --pond-wash: color-mix(in srgb, var(--shade-1) 45%, transparent);
+  background: var(--pond-wash);
+  box-shadow: 0 0 0 6px var(--pond-wash);
+}
+
+/* --------------------------------------------------------------- console */
+
+.console {
+  position: absolute;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.3));
+  border: 1px solid var(--panel-border);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.console--over {
+  background: var(--accent-wash-2);
+  border-color: var(--gold);
+}
+
+.console__wind {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-dim);
+}
+
+.console__wind--0 { bottom: 0; left: 50%; transform: translateX(-50%); }
+.console__wind--1 { right: 0; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.console__wind--2 { top: 0; left: 50%; transform: translateX(-50%) rotate(180deg); }
+.console__wind--3 { left: 0; top: 50%; transform: translateY(-50%) rotate(90deg); }
+
+.console__wind--active,
+.console__wind--deciding {
+  background: var(--gold);
+  color: #2a2110;
+  box-shadow: 0 0 14px var(--gold);
+}
+
+.console__middle {
+  position: absolute;
+  inset: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.console__spot {
+  display: inline-flex;
+}
+
+.console__caption {
+  min-height: 18px;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.console__result {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.console__headline {
+  font-size: calc(clamp(18px, 2.4cqw, 30px) * var(--text-scale, 1));
+  color: var(--gold);
+}
+
+/* A claimed tile's place in its pond, left empty: a faint space the size of a
+   tile, with the wind of whoever took it, so the pond still reads in the
+   order it was thrown. No outline: it is a gap, not a tile to read. */
+.discards__gap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tile-md);
+  height: calc(var(--tile-md) * 1.38);
+  box-sizing: border-box;
+  border-radius: calc(var(--tile-md) * 0.16);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.discards__gap-wind {
+  font-size: calc(var(--tile-md) * 0.42);
+  line-height: 1;
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+/* Each discard is a button that picks out every copy of it on the table; it
+   keeps the tile's own look. */
+.discards__pick {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--tile-md) * 0.16);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.discards__pick:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* A tile picked out: every copy of it on the table stays at full strength,
+   ringed (the rule is written by TableTop for the tile picked), while the
+   rest fall back. */
+.felt--matching .discards .tile,
+.felt--matching .rack .tile:not(.tile--back),
+.felt--matching .console .tile {
+  opacity: 0.35;
+  transition: opacity 160ms ease;
+}
+
+.felt__match {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: var(--modal-bg);
+  border: 1px solid var(--claim-outline);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .felt--matching .discards .tile,
+  .felt--matching .rack .tile,
+  .felt--matching .console .tile {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------- tablet sizes */
+
+/* The table's own controls follow its size: the side panel beside a squared
+   felt. The discards and racks are sized by
+   tableLayout.ts. */
+.tabletop--cosy > .side {
+  zoom: 1.12;
+}
+
+.tabletop--compact > .side {
+  zoom: 0.92;
+}
+
+.tabletop--extra > .side {
+  zoom: 0.84;
+}
+
+/* Zoom carries into fixed descendants, so the full-screen sheets, drawers,
+   dialogs and the film opened from those controls are zoomed back, and still
+   cover exactly the screen. */
+.tabletop--cosy > .side :is(.sheet__backdrop, .drawer__backdrop, .modal__backdrop, .film__backdrop) {
+  zoom: 0.892857; /* 1 / 1.12 */
+}
+
+.tabletop--compact > .side :is(.sheet__backdrop, .drawer__backdrop, .modal__backdrop, .film__backdrop) {
+  zoom: 1.086957; /* 1 / 0.92 */
+}
+
+.tabletop--extra > .side :is(.sheet__backdrop, .drawer__backdrop, .modal__backdrop, .film__backdrop) {
+  zoom: 1.190476; /* 1 / 0.84 */
+}
+
+/* ------------------------------------------------------------- corners */
+
+/* Where two racks meet, between two chairs and owned by neither: the table's
+   own controls and its counts, instead of a bar across the top that reads
+   from one side only. Sized by the rack, which the corner squares off. */
+.felt__corner {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+}
+
+.felt__corner:has(.corner-menu__panel) {
+  z-index: 80;
+}
+
+.felt__corner--tl { left: 0; top: 0; }
+.felt__corner--tr { right: 0; top: 0; }
+.felt__corner--bl { left: 0; bottom: 0; }
+.felt__corner--br { right: 0; bottom: 0; }
+
+.felt__corner-btn,
+.felt__chip {
+  box-sizing: border-box;
+  width: min(52px, calc(100% - 8px));
+  min-width: 44px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--panel-border);
+  color: var(--ink);
+}
+
+.felt__corner-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.felt__corner-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.felt__corner-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .felt__corner-btn:hover:not(:disabled) {
+    background: var(--raise-2);
+  }
+}
+
+/* Paused: the button that resumes is lit, as the bar's Resume was. */
+.felt__corner-btn--on {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.felt__corner-btn--text {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+/* Something behind the menu wants a look — the screen may sleep. Said in the
+   button's name too, not by the dot alone. */
+.felt__corner-alert {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--felt-edge);
+}
+
+.felt__chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.felt__chip-big {
+  font-size: calc(17px * var(--text-scale, 1));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.felt__chip-glyph {
+  font-size: calc(18px * var(--text-scale, 1));
+  color: var(--gold);
+}
+
+.felt__chip-small {
+  font-size: calc(9.5px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.corner-menu {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* Opened over the cloth, from the corner inwards. */
+.corner-menu__panel {
+  position: absolute;
+  left: 6px;
+  top: calc(100% - 4px);
+  width: max-content;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--modal-bg);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.corner-menu__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
