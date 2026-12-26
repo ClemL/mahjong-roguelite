@@ -309,29 +309,6 @@ body:has(.app--handset) {
   min-width: 80px;
 }
 
-.claims__timer {
-  font-size: calc(11px * var(--text-scale, 1));
-  font-weight: 600;
-  color: var(--ink-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-/* More time, beside Pass, when there are several sets to choose between. */
-.claims__more {
-  min-width: 64px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Time left on the claim, as a draining bar under the count. */
-.claims__timer::after {
-  content: "";
-  display: block;
-  height: 3px;
-  margin-top: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--gold) calc(var(--left, 1) * 100%), var(--line) 0);
-}
-
 /* The hand tiles the pressed or hovered claim would take. Lifted as well as
    ringed, so it does not rest on the ring's color. */
 .tile--uses {
@@ -404,26 +381,6 @@ body:has(.app--handset) {
   font-weight: 700;
   color: var(--ink-dim);
   line-height: 1;
-}
-
-/* Time left to discard: the count, and a bar draining under it. */
-.phone__timer {
-  flex: none;
-  min-width: 38px;
-  font-size: calc(13px * var(--text-scale, 1));
-  font-weight: 700;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.phone__timer::after {
-  content: "";
-  display: block;
-  height: 3px;
-  margin-top: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--gold) calc(var(--left, 1) * 100%), var(--line) 0);
 }
 
 /* Sets already in the hand (Settings → Set hints): a line under their three
@@ -568,17 +525,6 @@ body:has(.app--handset) {
 
 .tile--flung {
   visibility: hidden;
-}
-
-/* The seat picker's way out of a table stuck on a device that has gone. */
-.lobby__reset {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line-soft);
 }
 
 /* ------------------------------------------------------- a set forming */

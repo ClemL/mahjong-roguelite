@@ -3,7 +3,6 @@
 import { type CSSProperties, Fragment } from "react";
 import type { PublicPlayer } from "@/game/room";
 import {
-  SEAT_NAMES,
   type Seat,
   type Tile,
   isHonor,
@@ -12,6 +11,7 @@ import {
   suitOf,
   tileGlyph,
   tileName,
+  windName,
 } from "@/game/tiles";
 import type { PondOrder } from "@/hooks/useLocalSetting";
 import { TileFace } from "./TileView";
@@ -63,6 +63,7 @@ function longestRow(players: PublicPlayer[], order: PondOrder, pooled: Tile[][] 
  */
 export function MiniPonds({
   players,
+  dealer,
   you,
   newestId,
   order,
@@ -71,6 +72,8 @@ export function MiniPonds({
   onClose,
 }: {
   players: PublicPlayer[];
+  /** Who deals this hand, which is what says whose wind is whose. */
+  dealer: Seat;
   you: Seat;
   /** The newest discard at the table, marked wherever it lies. */
   newestId: string | null;
@@ -123,6 +126,7 @@ export function MiniPonds({
               <PondRow
                 key={seat}
                 player={players[seat]}
+                dealer={dealer}
                 mine={seat === you}
                 newestId={newestId}
                 order={shown}
@@ -191,12 +195,14 @@ function SuitRow({
 
 function PondRow({
   player,
+  dealer,
   mine,
   newestId,
   order,
   nameOf,
 }: {
   player: PublicPlayer;
+  dealer: Seat;
   mine: boolean;
   newestId: string | null;
   order: PondOrder;
@@ -218,12 +224,12 @@ function PondRow({
               className="minipond__gap"
               title={`Taken by ${nameOf(gap.by)}`}
             >
-              {tileGlyph(seatWind(gap.by))}
+              {tileGlyph(seatWind(gap.by, dealer))}
             </span>
           ));
   // Read out whole, since the tiles themselves are drawn for the eye.
   const taken = player.taken?.length ?? 0;
-  const said = `${mine ? "Your" : `${name}'s`} discards, ${SEAT_NAMES[seat]}: ${
+  const said = `${mine ? "Your" : `${name}'s`} discards, ${windName(seat, dealer)}: ${
     tiles.length === 0
       ? "none yet"
       : tiles.map((t) => `${tileName(t.code)}${t.id === newestId ? " (newest)" : ""}`).join(", ")
@@ -233,7 +239,7 @@ function PondRow({
     <li className={mine ? "minipond__row minipond__row--mine" : "minipond__row"}>
       <span className="sr-only">{said}</span>
       <span className="minipond__who" aria-hidden>
-        <span className="minipond__wind">{tileGlyph(seatWind(seat))}</span>
+        <span className="minipond__wind">{tileGlyph(seatWind(seat, dealer))}</span>
         <span className="minipond__name">{mine ? "You" : name}</span>
       </span>
       <span className="minipond__tiles" aria-hidden>

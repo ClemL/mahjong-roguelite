@@ -80,9 +80,23 @@ export function nextSeat(seat: Seat, step = 1): Seat {
   return (((seat + step) % 4) + 4) % 4 as Seat;
 }
 
-/** The wind tile code matching a seat. */
-export function seatWind(seat: Seat): TileCode {
-  return WINDS[seat];
+/**
+ * How far round from the dealer a seat is: 0 is East. The winds belong to the
+ * deal, not the chair, so each time the deal passes everybody's wind moves on —
+ * and the player who dealt first is East again once it has been all the way round.
+ */
+export function windPosition(seat: Seat, dealer: Seat): Seat {
+  return nextSeat(seat, -dealer);
+}
+
+/** The wind tile code matching a seat while `dealer` is dealing. */
+export function seatWind(seat: Seat, dealer: Seat = 0): TileCode {
+  return WINDS[windPosition(seat, dealer)];
+}
+
+/** The seat's wind in words: "East" for whoever is dealing. */
+export function windName(seat: Seat, dealer: Seat = 0): string {
+  return SEAT_NAMES[windPosition(seat, dealer)];
 }
 
 /** The seat a bonus (flower/season) tile belongs to, or null if not a bonus tile. */

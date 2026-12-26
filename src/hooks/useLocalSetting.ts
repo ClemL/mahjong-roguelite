@@ -140,7 +140,7 @@ export function useTabletDisplay(): TabletDisplay {
 }
 
 /** The panes beside a squared felt, each of which the tablet can close. */
-export const SIDE_PANES = ["round", "scores", "scoring", "join", "settings"] as const;
+export const SIDE_PANES = ["objectives", "round", "scores", "scoring", "settings"] as const;
 export type SidePane = (typeof SIDE_PANES)[number];
 
 const HIDDEN_PANES_KEY = "hk-mahjong.side-hidden";
@@ -254,9 +254,6 @@ export interface PhoneDisplay {
   /** A line under three tiles in the hand that already make a set — one of the assists. */
   setHints: OnOff;
   setSetHints: (value: OnOff) => void;
-  /** The hurry-up button, and this screen flashing when someone presses theirs. */
-  hurry: OnOff;
-  setHurry: (value: OnOff) => void;
   /** The ♿ button that lists what finishes each set the hand has started. */
   helper: OnOff;
   setHelper: (value: OnOff) => void;
@@ -276,7 +273,7 @@ export interface PhoneDisplay {
 const ASSISTED = new Set(["zaid", "lucy"]);
 
 /**
- * The assists — set hints, hurry up, the helper and take back — start off for
+ * The assists — set hints, the helper and take back — start off for
  * everyone but the players in `ASSISTED`. A choice made in settings always
  * wins, except that take back is never off for Louis.
  */
@@ -299,11 +296,9 @@ export function usePhoneDisplay(name?: string | null): PhoneDisplay {
   const [ponds, setPonds] = useLocalSetting<OnOff>("hk-mahjong.ponds", "off", ON_OFF);
   const [pondOrder, setPondOrder] = useLocalSetting<PondOrder>("hk-mahjong.pond-order", "thrown", POND_ORDERS);
   const [setHintsChoice, setSetHints] = useStoredChoice<OnOff>("hk-mahjong.set-hints", ON_OFF);
-  const [hurryChoice, setHurry] = useStoredChoice<OnOff>("hk-mahjong.hurry", ON_OFF);
   const [helperChoice, setHelper] = useStoredChoice<OnOff>("hk-mahjong.helper", ON_OFF);
   const [takeBackChoice, setTakeBack] = useStoredChoice<OnOff>("hk-mahjong.take-back", ON_OFF);
   const setHints = setHintsChoice ?? assistsDefault(name);
-  const hurry = hurryChoice ?? assistsDefault(name);
   const helper = helperChoice ?? assistsDefault(name);
   const takeBackLocked = alwaysTakesBack(name);
   const takeBack = takeBackLocked ? "on" : (takeBackChoice ?? assistsDefault(name));
@@ -322,8 +317,6 @@ export function usePhoneDisplay(name?: string | null): PhoneDisplay {
     setKeepAwake,
     setHints,
     setSetHints,
-    hurry,
-    setHurry,
     helper,
     setHelper,
     takeBack,

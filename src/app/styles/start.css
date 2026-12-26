@@ -41,8 +41,7 @@
   line-height: 1.5;
 }
 
-.bench__label,
-.bench__legend {
+.bench__label {
   font-size: calc(11px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -51,103 +50,6 @@
 }
 
 /* ------------------------------------------------------------ the tables */
-
-.bench__tables {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bench__legend {
-  padding: 0;
-  margin-bottom: 8px;
-}
-
-.bench__table {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 60px;
-  padding: 0 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--raise-0);
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
-}
-
-/* The radio carries the choice; the gold frame repeats it for the eye. */
-.bench__table--on {
-  padding: 0 13px;
-  border: 2px solid var(--gold);
-  background: var(--accent-wash);
-}
-
-.bench__table:has(:focus-visible) {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .bench__table:not(.bench__table--on):hover {
-    background: var(--raise-1);
-    border-color: var(--line-strong);
-  }
-}
-
-.bench__radio {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--gold);
-}
-
-.bench__table-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.bench__table-name {
-  font-size: calc(15px * var(--text-scale, 1));
-  font-weight: 700;
-}
-
-.bench__table-status {
-  font-size: calc(12px * var(--text-scale, 1));
-  color: var(--ink-dim);
-}
-
-.bench__table--on .bench__table-status {
-  color: var(--ink);
-}
-
-/* A filled disc for a player, a ring for an empty chair: shape, not just colour. */
-.bench__dots {
-  flex: none;
-  display: flex;
-  gap: 4px;
-}
-
-.bench__dot {
-  width: 9px;
-  height: 9px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 1.5px solid var(--line-strong);
-}
-
-.bench__dot--on {
-  border-color: var(--gold);
-  background: var(--gold);
-}
 
 /* ------------------------------------------------------------- ways in */
 
@@ -205,10 +107,6 @@
   }
 }
 
-.bench__way-short {
-  display: none;
-}
-
 .bench__aside {
   display: flex;
   align-items: center;
@@ -219,8 +117,7 @@
   flex: 1;
 }
 
-.bench__film,
-.bench__reset {
+.bench__film {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -239,18 +136,7 @@
   color: var(--gold);
 }
 
-.bench__reset {
-  padding: 0 12px;
-  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
-}
-
-.bench__reset:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.bench__film:focus-visible,
-.bench__reset:focus-visible {
+.bench__film:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
@@ -258,10 +144,6 @@
 @media (hover: hover) and (pointer: fine) {
   .bench__film:hover {
     background: var(--raise-1);
-  }
-
-  .bench__reset:hover:not(:disabled) {
-    background: var(--chip-neg);
   }
 }
 
@@ -410,12 +292,6 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-}
-
-.bench__rules {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
 }
 
 /* -------------------------------------------------------- table & tiles */
@@ -763,46 +639,8 @@
   }
 
   .bench__lead,
-  .bench__preview,
-  .bench__dots {
+  .bench__preview {
     display: none;
-  }
-
-  .bench__legend {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .bench__tables {
-    gap: 6px;
-  }
-
-  .bench__table {
-    gap: 10px;
-    min-height: 48px;
-    padding: 0 12px;
-    border-radius: 10px;
-  }
-
-  .bench__table--on {
-    padding: 0 11px;
-  }
-
-  .bench__radio {
-    width: 16px;
-    height: 16px;
-  }
-
-  .bench__table-name {
-    font-size: calc(14px * var(--text-scale, 1));
-  }
-
-  .bench__table-status {
-    font-size: calc(11px * var(--text-scale, 1));
   }
 
   .bench__ways {
@@ -842,14 +680,6 @@
     font-weight: 800;
   }
 
-  .bench__way-long {
-    display: none;
-  }
-
-  .bench__way-short {
-    display: inline;
-  }
-
   .bench__aside {
     gap: 8px;
   }
@@ -858,16 +688,6 @@
     min-height: 36px;
     padding: 0 10px;
     font-size: calc(12px * var(--text-scale, 1));
-  }
-
-  /* A quiet link here: on a phone it is the least likely thing to need. */
-  .bench__reset {
-    min-height: 36px;
-    padding: 0 4px;
-    border: 0;
-    color: var(--ink-dim);
-    font-size: calc(12px * var(--text-scale, 1));
-    text-decoration: underline;
   }
 
   .bench__start .build-info {
@@ -914,7 +734,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bench__table,
   .bench__way {
     transition: none;
   }
@@ -945,8 +764,4 @@
 .phone__toggle[aria-pressed="true"] {
   color: var(--gold);
   border-color: var(--gold);
-}
-
-.phone__more-time {
-  flex: none;
 }

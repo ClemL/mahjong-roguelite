@@ -106,11 +106,11 @@ export const LINES: Line[] = [
   { at: 245.6, text: "Then the tiles go back in, and you do the whole thing again." },
   { at: 249.2, text: "" },
 
-  { at: 250.6, text: "This table is on your screen." },
-  { at: 254.2, text: "Three computer opponents will play the other seats." },
-  { at: 259.2, text: "Or lay a tablet in the middle —" },
-  { at: 262.6, text: "— and everyone scans the chair they are sitting in." },
-  { at: 268.2, text: "Four phones, one table, nothing to install." },
+  { at: 250.6, text: "Lay a tablet in the middle. That is the table." },
+  { at: 255.6, text: "Three computer opponents play the other seats." },
+  { at: 259.2, text: "Your phone holds your hand." },
+  { at: 262.6, text: "Scan the code on the tablet to sit down as East." },
+  { at: 267.6, text: "Clear four rounds, each with more objectives than the last." },
   { at: 272.6, text: "Take a seat." },
 ];
 

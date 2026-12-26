@@ -1,0 +1,548 @@
+/* ============================================================== the run == */
+
+/* The run's own pieces — the code that seats the phone, the objectives, the
+   rounds and the player's progress — wherever on either screen they appear. */
+
+/* ---- notices, errors and names ---- */
+
+.notice {
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  width: min(100%, 560px);
+}
+
+.notice__title {
+  margin: 0;
+  font-size: calc(24px * var(--text-scale, 1));
+}
+
+.notice__text {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.notice__text a {
+  color: var(--gold);
+}
+
+.lobby__error,
+.lobby__warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.lobby__error {
+  background: var(--chip-neg);
+}
+
+.lobby__warn {
+  background: var(--accent-wash-2);
+}
+
+.field__input {
+  font: inherit;
+  /* Never under 16px: Safari on an iPhone zooms in on a smaller box as it is
+     tapped and stays zoomed, and the controller then opens with its hand off
+     the bottom right of the screen. */
+  font-size: calc(18px * var(--text-scale, 1));
+  color: var(--ink);
+  background: var(--raise-1);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  width: 100%;
+}
+
+.btn--deal {
+  font-size: calc(18px * var(--text-scale, 1));
+  padding: 14px 32px;
+  border-radius: 12px;
+}
+
+/* ---- the code ---- */
+
+/* The base of every code on a page: black on white, never scaled past what a
+   phone can read. */
+.qr {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+/* Large enough to scan from a chair: the ticket is long, so the code is dense. */
+.qr--join {
+  width: min(360px, 52cqh, 100%);
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.qr--pending {
+  aspect-ratio: 1;
+  opacity: 0.2;
+}
+
+/* ---- before the first run ---- */
+
+.gather {
+  display: flex;
+  gap: clamp(14px, 2.2cqw, 28px);
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+}
+
+.gather__join {
+  flex: 0 0 clamp(300px, 40%, 460px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2cqh, 18px);
+  padding: clamp(14px, 2.6cqh, 26px);
+  border-radius: 22px;
+  border: 2px solid var(--gold);
+  background: var(--accent-wash);
+  text-align: center;
+}
+
+.gather__join-title {
+  margin: 0;
+  font-size: calc(clamp(20px, 3.4cqh, 28px) * var(--text-scale, 1));
+}
+
+.gather__seated {
+  display: grid;
+  place-items: center;
+  width: clamp(96px, 24cqh, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: calc(clamp(48px, 12cqh, 84px) * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.gather__note {
+  margin: 0;
+  max-width: 36ch;
+  font-size: calc(15px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+
+.gather__side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2cqh, 20px);
+}
+
+.gather__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gather__home {
+  text-decoration: none;
+}
+
+.gather__title {
+  margin: auto 0 0;
+  font-size: calc(clamp(24px, 5cqh, 40px) * var(--text-scale, 1));
+}
+
+.gather__steps {
+  margin: 0 0 auto;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 54ch;
+  font-size: calc(clamp(15px, 2.4cqh, 19px) * var(--text-scale, 1));
+  line-height: 1.5;
+}
+
+.gather__steps li::marker {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+.gather__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.gather__count {
+  margin-right: auto;
+  color: var(--ink-dim);
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+.gather__db {
+  margin: 0;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+  text-align: right;
+}
+
+/* The seat emptied mid-run: the code over everything, since nothing moves without it. */
+.join-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--backdrop);
+}
+
+.join-cover__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 420px;
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 20px;
+  border: 2px solid var(--gold);
+  background: var(--modal-bg);
+  text-align: center;
+}
+
+.join-cover__title {
+  margin: 0;
+  font-size: calc(24px * var(--text-scale, 1));
+}
+
+.join-cover__note {
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* ---- the phone, sitting down ---- */
+
+.phone-join {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px 28px;
+  width: min(100%, 900px);
+  margin: auto;
+  align-items: start;
+}
+
+.phone-join__form,
+.phone-join__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.phone-join__fields {
+  gap: 8px;
+}
+
+.phone-join__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.phone-join__title {
+  margin: 0;
+  font-size: calc(22px * var(--text-scale, 1));
+}
+
+.phone-join__progress {
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--raise-0);
+}
+
+.phone-join__heading {
+  margin: 0 0 10px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+/* ---- the player's progress ---- */
+
+.progress {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px 14px;
+}
+
+.progress__fact {
+  display: flex;
+  flex-direction: column;
+}
+
+.progress__fact dt {
+  font-size: calc(11px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.progress__fact dd {
+  margin: 0;
+  font-size: calc(17px * var(--text-scale, 1));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__none {
+  margin: 8px 0 0;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.progress__none:first-of-type {
+  margin-top: 0;
+}
+
+/* ---- objectives ---- */
+
+.objectives {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.objective {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raise-0);
+}
+
+/* A ring to fill, a tick or a cross: the shape says it before the colour does. */
+.objective__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1;
+}
+
+.objective--met .objective__mark {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.objective--holding .objective__mark {
+  border-color: var(--gold);
+}
+
+.objective--failed .objective__mark {
+  border-color: var(--danger);
+  background: var(--chip-neg);
+}
+
+.objective--failed {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+}
+
+.objective__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.objective__title {
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.objective__progress,
+.objective__state {
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.objective__state {
+  flex: none;
+  font-weight: 700;
+}
+
+.objective--met .objective__state {
+  color: var(--gold);
+}
+
+.objective--failed .objective__state {
+  color: var(--ink);
+}
+
+/* Side by side in one or two lines, over a phone's hand and in a corner's menu. */
+.objectives--compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.objectives--compact .objective {
+  gap: 6px;
+  padding: 3px 9px 3px 4px;
+  border-radius: 999px;
+}
+
+.objectives--compact .objective__mark {
+  width: 18px;
+  height: 18px;
+  font-size: calc(10px * var(--text-scale, 1));
+}
+
+.objectives--compact .objective__text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.objectives--compact .objective__title {
+  font-size: calc(12px * var(--text-scale, 1));
+}
+
+.objectives--compact .objective__progress {
+  font-size: calc(11px * var(--text-scale, 1));
+}
+
+/* The mark says met or missed; the word stays for a screen reader. */
+.objectives--compact .objective__state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.objectives__count {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+/* ---- the rounds of the run ---- */
+
+.run-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.run-track__round {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1.5px dashed var(--line-strong);
+  color: var(--ink-dim);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.run-track__round--now {
+  border: 2px solid var(--gold);
+  color: var(--ink);
+}
+
+.run-track__round--cleared {
+  border: 0;
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.run-track__round--missed {
+  border: 1.5px solid var(--danger);
+  background: var(--chip-neg);
+  color: var(--ink);
+}
+
+.side__run,
+.phone-summary__run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ---- on the phone's controller ---- */
+
+.phone__objectives-count {
+  margin-left: 5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone__onward {
+  min-height: 48px;
+  padding-inline: 24px;
+}
+
+.phone-result__table > .phone__onward {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+/* A bar under the words drains with the seconds left to take the tile back. */
+.phone__take-back {
+  flex: none;
+  box-sizing: border-box;
+  width: 8.6em;
+  padding-inline: 4px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.phone__take-back::after {
+  content: "";
+  display: block;
+  height: 3px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold) calc(var(--left, 1) * 100%), var(--line) 0);
+}

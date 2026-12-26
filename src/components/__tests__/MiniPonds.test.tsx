@@ -17,7 +17,7 @@ function player(seat: Seat, codes: TileCode[], taken: PublicPlayer["taken"] = []
     flowers: [],
     discards: codes.map((code, i) => ({ id: `${code}#${seat}${i}`, code })),
     taken,
-    occupant: { kind: "human", name: NAMES[seat], away: false },
+    occupant: { kind: "human", name: NAMES[seat] },
   };
 }
 
@@ -38,7 +38,7 @@ const tilesIn = (row: HTMLElement) =>
 function show(order: PondOrder, you: Seat = 1, onClose?: () => void, sorting = true) {
   const onOrder = vi.fn();
   render(
-    <MiniPonds
+    <MiniPonds dealer={0}
       players={players}
       you={you}
       newestId="m3#32"
@@ -96,7 +96,7 @@ describe("MiniPonds", () => {
 
   it("keeps copies of a tile together, counted for a screen reader, with a break before the next kind", () => {
     const doubled = [player(0, ["p5", "p2"]), player(1, ["p5"]), player(2, []), player(3, [])];
-    render(<MiniPonds players={doubled} you={0} newestId={null} order="pooled" onOrder={vi.fn()} nameOf={(s) => NAMES[s]} />);
+    render(<MiniPonds dealer={0} players={doubled} you={0} newestId={null} order="pooled" onOrder={vi.fn()} nameOf={(s) => NAMES[s]} />);
     const dots = rows()[1];
     expect(tilesIn(dots)).toEqual(["p2", "p5", "p5"]);
     const breaks = [...dots.querySelectorAll(".minipond__tile")].map((el) => el.classList.contains("minipond__tile--kind"));

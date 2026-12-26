@@ -9,7 +9,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicPlayer, RoomView } from "@/game/room";
 import { SEAT_NAMES, roundName } from "@/game/tiles";
-import { tableName } from "@/game/tables";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { AppearanceApi } from "@/hooks/useAppearance";
 import type { FullscreenApi } from "@/hooks/useFullscreen";
@@ -19,11 +18,12 @@ import type { WakeLockState } from "@/hooks/useWakeLock";
 import { isLastHand } from "./TableResult";
 import { SettingsMenu } from "./SettingsMenu";
 import { TableSettings } from "./TableSettings";
+import { nextStep, roundLabel } from "./runText";
 import { useBackToClose } from "./backToClose";
 
-/** Who sits in a chair: a person's name, the computer's Robot name, or nobody yet. */
+/** Who sits in a chair: the player's name, the computer's Robot name, or nobody while no phone is in it. */
 export function occupantName(player: PublicPlayer): string {
-  return player.occupant.name ?? (player.occupant.kind === "open" ? "Open" : SEAT_NAMES[player.seat]);
+  return player.occupant.name ?? (player.occupant.kind === "open" ? "Your seat" : SEAT_NAMES[player.seat]);
 }
 
 /** Said only when the screen may go dark mid-hand. */
@@ -51,6 +51,7 @@ export function TableActions({
   sheet: { aside: boolean; show: () => void };
 }) {
   const live = view.started && (view.phase === "action" || view.phase === "claiming");
+  const running = view.run?.status === "playing" || view.run?.status === "cleared";
   return (
     <>
       {live ? (
@@ -58,14 +59,14 @@ export function TableActions({
           type="button"
           className={`btn btn--sm${view.paused ? " btn--primary" : ""}`}
           disabled={api.busy}
-          onClick={() => void api.control({ type: "pause", value: !view.paused })}
+          onClick={() => void api.control({ type: view.paused ? "resume" : "pause" })}
         >
           {view.paused ? "Resume" : "Pause"}
         </button>
       ) : null}
       {sheet.aside ? (
         <button type="button" className="btn btn--sm" onClick={sheet.show}>
-          {view.phase === "gameOver" ? "Final scores" : "Result"}
+          {view.phase === "gameOver" ? "Round summary" : "Result"}
         </button>
       ) : null}
       {view.phase === "handOver" ? (
@@ -73,46 +74,39 @@ export function TableActions({
           type="button"
           className="btn btn--sm btn--primary"
           disabled={api.busy}
-          onClick={() => void api.control({ type: "nextHand" })}
+          onClick={() => void api.control({ type: "advance" })}
         >
-          {isLastHand(view) ? "Final scores" : "Next hand"}
+          {nextStep(view, isLastHand(view)).label}
         </button>
       ) : null}
-      <button
-        type="button"
-        className="btn btn--sm"
-        disabled={api.busy}
-        onClick={() => void api.control({ type: "redeal" })}
-      >
-        Redeal
-      </button>
-      {view.phase !== "gameOver" ? (
+      {running ? (
         <button
           type="button"
           className="btn btn--sm btn--ghost"
           disabled={api.busy}
           onClick={() => {
-            const unscored = view.phase === "handOver" ? "" : " The hand being played is not scored.";
-            if (confirm(`End the game now and show the final scores?${unscored}`)) {
-              void api.control({ type: "endGame" });
+            if (confirm("Give up this run? The rounds you have cleared still count. The one being played does not.")) {
+              void api.control({ type: "giveUp" });
             }
           }}
         >
-          End game
+          Give up run
         </button>
       ) : null}
-      <button
-        type="button"
-        className="btn btn--sm btn--ghost"
-        disabled={api.busy}
-        onClick={() => {
-          if (confirm("Reset all scores and go back to the seating screen?")) {
-            void api.control({ type: "restart" });
-          }
-        }}
-      >
-        Restart
-      </button>
+      {view.seated ? (
+        <button
+          type="button"
+          className="btn btn--sm btn--ghost"
+          disabled={api.busy}
+          onClick={() => {
+            if (confirm("Change phone? This frees your seat and shows the code again. The hand waits as it is.")) {
+              void api.control({ type: "changePhone" });
+            }
+          }}
+        >
+          Change phone
+        </button>
+      ) : null}
     </>
   );
 }
@@ -143,7 +137,7 @@ export function TableMenu({
       <SettingsMenu
         sheet={{
           title: "Table settings",
-          subtitle: `${tableName(view.roomId)} · Hand ${view.handNumber} · ${roundName(view.roundWind)} round`,
+          subtitle: `${roundLabel(view.run)} · ${roundName(view.roundWind)} wind · hand ${view.handNumber}`,
         }}
       >
         <TableSettings api={api} view={view} sound={sound} appearance={appearance} display={display} />

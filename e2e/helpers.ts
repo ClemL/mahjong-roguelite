@@ -1,5 +1,4 @@
-import { type APIRequestContext, type Page, expect } from "@playwright/test";
-import { RESET_KEY } from "./resetKey";
+import { type Browser, type BrowserContext, type Page, expect } from "@playwright/test";
 
 /** Phone held upright, and the landscape controller a seated phone becomes. */
 export const PHONE_PORTRAIT = { width: 390, height: 844 };
@@ -21,17 +20,6 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
-/** The start page's stored choices, written before the app reads them. */
-export async function presetPreferences(page: Page, prefs: Record<string, unknown>): Promise<void> {
-  await page.addInitScript((stored) => {
-    window.localStorage.setItem(
-      "hk-mahjong.prefs",
-      JSON.stringify({ muted: true, ...stored, version: 4 }),
-    );
-    window.localStorage.setItem("hk-mahjong.muted", "1");
-  }, prefs);
-}
-
 /** Nothing may push the page sideways — the phone-grid bug looked exactly like this. */
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
@@ -42,27 +30,120 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
 }
 
 /**
- * Seats and resets are rate-limited per address, and on a local run every
+ * Tables and seats are rate-limited per address, and on a local run every
  * request arrives from the same one. Each device a spec opens gets an address
  * of its own, as it would at a real table, so no spec spends another's
  * allowance and a new test cannot push an old one over the limit.
  */
 let devices = 0;
-export function deviceAddress(): string {
+function deviceAddress(): string {
   devices += 1;
   return `10.1.${Math.floor(devices / 256) % 256}.${devices % 256}`;
 }
 
-/**
- * Empty a table, whatever an earlier spec left on it. A game still being played
- * there can only be reset by its table or by whoever holds the deployment's
- * reset key, which the test server is started with.
- */
-export async function resetTable(request: APIRequestContext, room: string): Promise<void> {
-  const response = await request.post(`/api/rooms/${room}/reset`, {
-    headers: { "x-forwarded-for": deviceAddress(), "x-reset-key": RESET_KEY },
+export interface Device {
+  context: BrowserContext;
+  page: Page;
+  errors: string[];
+}
+
+export interface DeviceOptions {
+  touch?: boolean;
+  /** Animations off, as the device's own setting. */
+  still?: boolean;
+  /** Settings this device already keeps. */
+  stored?: Record<string, string>;
+}
+
+/** One tablet or phone, with storage of its own. */
+export async function open(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  { touch = false, still = false, stored = {} }: DeviceOptions = {},
+): Promise<Device> {
+  const context = await browser.newContext({
+    viewport,
+    hasTouch: touch,
+    isMobile: touch,
+    reducedMotion: still ? "reduce" : "no-preference",
+    extraHTTPHeaders: { "x-forwarded-for": deviceAddress() },
   });
-  expect(response.ok(), await response.text()).toBe(true);
+  const page = await context.newPage();
+  await page.addInitScript((settings: Record<string, string>) => {
+    // Only what is not there yet: a reload keeps what the test has changed since.
+    for (const [key, value] of Object.entries(settings)) {
+      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value);
+    }
+  }, { "hk-mahjong.muted": "1", ...stored });
+  return { context, page, errors: watchErrors(page) };
+}
+
+/** The table as its own tablet is sent it. */
+export async function tableState(table: Page): Promise<{
+  ticket: string | null;
+  handNumber: number;
+  players: { melds: { claimedFrom?: number }[] }[];
+}> {
+  return table.evaluate(async () => {
+    const handle = window.localStorage.getItem("hk-mahjong.run-table");
+    const response = await fetch("/api/runs/state", { headers: { Authorization: `Bearer ${handle}` } });
+    return response.json();
+  });
+}
+
+/** The address in the tablet's code. A test cannot point a camera at it, so it asks for the ticket the code carries. */
+export async function scan(table: Page): Promise<string> {
+  await expect(table.getByRole("img", { name: "Scan with your phone to sit down" })).toBeVisible();
+  const { ticket } = await tableState(table);
+  expect(ticket).toBeTruthy();
+  return `/play#t=${ticket}`;
+}
+
+export async function sitDown(phone: Page, address: string, name = "Kris"): Promise<void> {
+  await phone.goto(address);
+  await phone.getByLabel("Your name").fill(name);
+  await phone.getByRole("button", { name: "Sit down" }).click();
+}
+
+/** A tablet with a table set up, and the one phone that plays at it, seated. */
+export async function gather(
+  browser: Browser,
+  {
+    tablet = TABLET,
+    phone = PHONE_LANDSCAPE,
+    tabletOptions,
+    phoneOptions,
+  }: {
+    tablet?: { width: number; height: number };
+    phone?: { width: number; height: number };
+    tabletOptions?: DeviceOptions;
+    phoneOptions?: DeviceOptions;
+  } = {},
+): Promise<{ table: Device; kris: Device }> {
+  const table = await open(browser, tablet, tabletOptions);
+  await table.page.goto("/table");
+  const kris = await open(browser, phone, { touch: true, ...phoneOptions });
+  await sitDown(kris.page, await scan(table.page));
+  await expect(kris.page.getByRole("heading", { name: "Seated as Kris" })).toBeVisible();
+  await expect(table.page.getByRole("heading", { name: "Kris is seated" })).toBeVisible();
+  return { table, kris };
+}
+
+/** Start the run from the tablet, past the dealing. */
+export async function startRun(table: Page, phone: Page): Promise<void> {
+  await table.getByRole("button", { name: "Start the run" }).click();
+  await expect(table.locator(".tabletop")).toBeVisible();
+  const skip = table.getByRole("button", { name: "Skip the deal" });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await expect(phone.locator(".phone__hand")).toBeVisible();
+}
+
+/** Close every device, once none of them has complained. */
+export async function finish(...all: Device[]): Promise<void> {
+  for (const { errors, context } of all) {
+    expect(errors, errors.join("\n")).toEqual([]);
+    await context.close();
+  }
 }
 
 /**

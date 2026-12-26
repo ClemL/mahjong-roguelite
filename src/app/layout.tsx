@@ -5,9 +5,9 @@ import { TEXT_SIZE_INIT_SCRIPT } from "@/hooks/textSize";
 import { INSTALL_CAPTURE_SCRIPT } from "@/components/install";
 
 export const metadata: Metadata = {
-  title: "Hong Kong Mahjong",
+  title: "Mahjong Roguelite",
   description:
-    "Play Hong Kong old-style mahjong against three computer opponents — full 144-tile set, chow/pung/kong claims and faan scoring.",
+    "A solo roguelite run of Hong Kong old-style mahjong: a tablet is the table, a phone holds your hand, and every round asks for one more objective.",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type Earned, achievement } from "@/game/achievements";
 import type { RoomView } from "@/game/room";
-import type { Seat } from "@/game/tiles";
 
 /** How long a toast stays up. */
 export const TOAST_MS = 4500;
@@ -16,25 +15,23 @@ type Shown = { key: string; earned: Earned };
  * Small pop-ups for achievements as they are earned, read off the room view:
  * the newest entries in its list since this screen last looked. A screen that
  * has just opened, or come back, shows none of the ones it missed — they are
- * on the final scores. `mine` keeps a phone to its own player's.
+ * in the round's summary.
  */
-export function AchievementToasts({ view, mine }: { view: RoomView; mine?: Seat }) {
+export function AchievementToasts({ view }: { view: RoomView }) {
   const [shown, setShown] = useState<Shown[]>([]);
-  const seen = useRef<{ game: number; count: number } | null>(null);
+  const seen = useRef<{ run: string; count: number } | null>(null);
   const list = view.achievements;
+  const run = view.run?.id ?? "";
 
   useEffect(() => {
     const before = seen.current;
-    seen.current = { game: view.gameId, count: list.length };
+    seen.current = { run, count: list.length };
     if (before === null) return;
-    // A new game's list starts again from nothing.
-    const from = before.game === view.gameId ? before.count : 0;
-    const fresh = list
-      .map((earned, i) => ({ key: `${view.gameId}:${i}`, earned }))
-      .slice(from)
-      .filter(({ earned }) => mine === undefined || earned.seat === mine);
+    // A new run's list starts again from nothing.
+    const from = before.run === run ? before.count : 0;
+    const fresh = list.map((earned, i) => ({ key: `${run}:${i}`, earned })).slice(from);
     if (fresh.length > 0) setShown((current) => [...current, ...fresh].slice(-MAX_SHOWN));
-  }, [list, view.gameId, mine]);
+  }, [list, run]);
 
   return (
     <div className="toasts" aria-live="polite">
@@ -42,7 +39,6 @@ export function AchievementToasts({ view, mine }: { view: RoomView; mine?: Seat 
         <Toast
           key={key}
           earned={earned}
-          yours={mine !== undefined}
           onDone={() => setShown((current) => current.filter((s) => s.key !== key))}
         />
       ))}
@@ -50,7 +46,7 @@ export function AchievementToasts({ view, mine }: { view: RoomView; mine?: Seat 
   );
 }
 
-function Toast({ earned, yours, onDone }: { earned: Earned; yours: boolean; onDone: () => void }) {
+function Toast({ earned, onDone }: { earned: Earned; onDone: () => void }) {
   const a = achievement(earned.id);
   // The latest onDone, so a re-render does not restart the clock.
   const done = useRef(onDone);
@@ -67,7 +63,7 @@ function Toast({ earned, yours, onDone }: { earned: Earned; yours: boolean; onDo
         {a.icon}
       </span>
       <span className="toast__text">
-        <span className="toast__kicker">{yours ? "Achievement" : `${earned.name} earned`}</span>
+        <span className="toast__kicker">Achievement</span>
         <span className="toast__title">{a.title}</span>
         <span className="toast__detail">{a.detail}</span>
       </span>

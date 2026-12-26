@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { RoomView } from "@/game/room";
+import { PLAYER_SEAT, type RoomView } from "@/game/room";
 import type { Seat } from "@/game/tiles";
 
 export type HapticCue = "turn" | "claim" | "win";
@@ -60,10 +60,9 @@ export function useHaptics(view: RoomView | null, enabled: boolean): void {
     const before = previous.current;
     previous.current = view;
     if (!view || !enabled || !canVibrate()) return;
-    const seat = view.you.seat;
-    if (seat === null) return;
-    const cue = hapticCue(before, view, seat);
-    if (!cue) return;
+    const cue = hapticCue(before, view, PLAYER_SEAT);
+    // Refused, with a complaint in the console, until the page has been touched.
+    if (!cue || navigator.userActivation?.hasBeenActive === false) return;
     try {
       navigator.vibrate(HAPTIC_PATTERNS[cue]);
     } catch {

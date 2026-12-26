@@ -16,6 +16,7 @@ import {
   isTerminalOrHonor,
   seatWind,
   suitOf,
+  windPosition,
 } from "./tiles";
 import type { Meld } from "./melds";
 import { type Decomposition, analyzeShape } from "./winning";
@@ -46,6 +47,8 @@ export interface WinContext {
   flowers: Tile[];
   winningTile: TileCode;
   seat: Seat;
+  /** Who is dealing, which is what makes a seat East. The first seat if left out. */
+  dealer?: Seat;
   roundWind: TileCode;
   selfDrawn: boolean;
   /** 搶槓 — won by robbing an added kong. */
@@ -75,10 +78,15 @@ const SEASON_SET = ["f5", "f6", "f7", "f8"];
  * flower or season, or any tile of a group the seat holds all four of. Lets
  * the table ghost the rest, which only came along with the draw.
  */
-export function bonusTileScores(code: TileCode, seat: Seat, held: readonly TileCode[]): boolean {
+export function bonusTileScores(
+  code: TileCode,
+  seat: Seat,
+  held: readonly TileCode[],
+  dealer: Seat = 0,
+): boolean {
   for (const group of [FLOWER_SET, SEASON_SET]) {
     if (!group.includes(code)) continue;
-    return code === group[seat] || group.every((c) => held.includes(c));
+    return code === group[windPosition(seat, dealer)] || group.every((c) => held.includes(c));
   }
   return false;
 }
@@ -118,8 +126,8 @@ function scoreFlowers(ctx: WinContext, hits: PatternHit[]): void {
   }
   if (hasAllFlowers && hasAllSeasons) return;
 
-  const ownFlower = FLOWER_SET[ctx.seat];
-  const ownSeason = SEASON_SET[ctx.seat];
+  const ownFlower = FLOWER_SET[windPosition(ctx.seat, ctx.dealer ?? 0)];
+  const ownSeason = SEASON_SET[windPosition(ctx.seat, ctx.dealer ?? 0)];
   if (!hasAllFlowers && codes.includes(ownFlower)) {
     hits.push({ key: "ownFlower", chinese: "正花", name: "Own Flower", faan: 1 });
   }
@@ -234,7 +242,7 @@ function scoreDecomposition(ctx: WinContext, decomposition: Decomposition): Patt
   } else if (windPungs.length === 3 && pairIsWind) {
     hits.push({ key: "smallFourWinds", chinese: "小四喜", name: "Small Four Winds", faan: f.smallFourWinds });
   } else {
-    const own = seatWind(ctx.seat);
+    const own = seatWind(ctx.seat, ctx.dealer);
     for (const w of windPungs) {
       if (w.codes[0] === own) {
         hits.push({ key: "seatWind", chinese: "門風", name: "Seat Wind Triplet", faan: f.honorTriplet });

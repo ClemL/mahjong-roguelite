@@ -11,7 +11,7 @@
 import type { Meld } from "./melds";
 import { type RuleConfig, flowersInPlay } from "./rules";
 import { handShanten, standardShanten } from "./shanten";
-import { DRAGONS, type Seat, type Suit, SUITS, type TileCode, isHonor, seatWind, suitOf } from "./tiles";
+import { DRAGONS, type Seat, type Suit, SUITS, type TileCode, isHonor, seatWind, suitOf, windPosition } from "./tiles";
 import { CODE_INDEX, type CountVector } from "./winning";
 
 export type Route =
@@ -31,6 +31,8 @@ export interface RoutePlan {
 /** Who is playing the hand and under which rules — what the faan depends on beyond the tiles. */
 export interface Seating {
   seat: Seat;
+  /** Who is dealing; the first seat if left out. */
+  dealer?: Seat;
   roundWind: TileCode;
   flowers: TileCode[];
   config: RuleConfig;
@@ -61,7 +63,8 @@ function settledFaan(counts: CountVector, melds: Meld[], seating: Seating): numb
   const { config } = seating;
   let faan = 0;
   if (flowersInPlay(config)) {
-    const own = [`f${seating.seat + 1}`, `f${seating.seat + 5}`];
+    const wind = windPosition(seating.seat, seating.dealer ?? 0);
+    const own = [`f${wind + 1}`, `f${wind + 5}`];
     faan += seating.flowers.filter((code) => own.includes(code)).length;
     if (seating.flowers.length === 0) faan += config.faan.noBonus;
   }
@@ -69,7 +72,7 @@ function settledFaan(counts: CountVector, melds: Meld[], seating: Seating): numb
     counts[CODE_INDEX.get(code)!] >= 3 ||
     melds.some((m) => m.type !== "chow" && m.tiles[0]?.code === code);
   // The seat's own wind in its own round counts twice, as it scores.
-  for (const code of [...DRAGONS, seatWind(seating.seat), seating.roundWind]) {
+  for (const code of [...DRAGONS, seatWind(seating.seat, seating.dealer), seating.roundWind]) {
     if (held(code)) faan += config.faan.honorTriplet;
   }
   return faan;

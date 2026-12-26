@@ -196,6 +196,7 @@ export const greedyAi: AiStrategy = {
 function seatingOf(state: GameState, seat: Seat): Seating {
   return {
     seat,
+    dealer: state.dealer,
     roundWind: state.roundWind,
     flowers: state.players[seat].flowers.map((t) => t.code),
     config: state.config,

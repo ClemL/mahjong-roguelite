@@ -1,0 +1,57 @@
+/** The run in words, said the same way on the tablet, the phone and the picture of the scores. */
+import type { RoomView } from "@/game/room";
+import type { RunView } from "@/game/run";
+
+/** "Round 2 of 4", or "Round 5" for a won run carried on past its last. */
+export function roundLabel(run: RunView | null): string {
+  if (!run) return "No run yet";
+  return run.round <= run.roundsToWin ? `Round ${run.round} of ${run.roundsToWin}` : `Round ${run.round}`;
+}
+
+export function objectivesMet(run: RunView): number {
+  return run.objectives.filter((o) => o.status === "met").length;
+}
+
+export interface RunHeadline {
+  title: string;
+  detail: string;
+}
+
+/** What the end of a round comes to: cleared, won, missed or given up. */
+export function runHeadline(run: RunView): RunHeadline {
+  const missed = run.objectives.filter((o) => o.status !== "met");
+  const beyond = run.round > run.roundsToWin;
+  if (run.status === "cleared") {
+    if (run.round === run.roundsToWin) {
+      return { title: "Run won", detail: "All four rounds cleared. You can carry on for as long as you last, or stop here." };
+    }
+    return {
+      title: `Round ${run.round} cleared`,
+      detail: beyond
+        ? "The run is already won. The next round asks for more."
+        : `${run.roundsToWin - run.round} to go. The next round has one more objective.`,
+    };
+  }
+  if (run.status === "abandoned") {
+    return {
+      title: run.won ? "Run won" : "Run given up",
+      detail: run.won ? "Stopped with all four rounds cleared." : `You stopped in round ${run.round}.`,
+    };
+  }
+  return {
+    title: run.won ? "Run won" : "Run over",
+    detail:
+      missed.length === 1
+        ? `Round ${run.round} ended with one objective missed.`
+        : `Round ${run.round} ended with ${missed.length} objectives missed.`,
+  };
+}
+
+/** What pressing on from a settled hand brings up. */
+export function nextStep(view: RoomView, last: boolean): { label: string; note: string } {
+  if (view.run?.roundLost) {
+    return { label: "End the round", note: "An objective can no longer be met, so the round ends here." };
+  }
+  if (last) return { label: "Finish the round", note: "The deal is back with you. That was the last hand of the round." };
+  return { label: "Next hand", note: "" };
+}

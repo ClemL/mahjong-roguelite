@@ -13,7 +13,11 @@ const SLIDE_MS = 220;
  *
  * Places are layout offsets, not screen boxes, so a tile already moving or
  * lifted measures where it belongs, and a row turned on its side still slides
- * along itself. `enabled` false keeps measuring without moving anything, for
+ * along itself. They are taken from the row itself: a row is only its tiles'
+ * offset parent while an animation of its own holds a transform on it, and
+ * places read before and after that ended would differ by the row's own place
+ * on the page, sending every tile across the screen from under a finger.
+ * `enabled` false keeps measuring without moving anything, for
  * while a finger is placing tiles itself.
  */
 export function useFlip(container: RefObject<HTMLElement | null>, enabled = true): void {
@@ -30,7 +34,8 @@ export function useFlip(container: RefObject<HTMLElement | null>, enabled = true
     for (const el of root.querySelectorAll<HTMLElement>("[data-tile-id]")) {
       const id = el.dataset.tileId;
       if (!id) continue;
-      const at = { x: el.offsetLeft, y: el.offsetTop };
+      const own = el.offsetParent === root;
+      const at = { x: el.offsetLeft - (own ? 0 : root.offsetLeft), y: el.offsetTop - (own ? 0 : root.offsetTop) };
       next.set(id, at);
       const was = places.current.get(id);
       if (!was || !enabled || still || typeof el.animate !== "function") continue;

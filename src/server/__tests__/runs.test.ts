@@ -1,0 +1,212 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+// @ts-expect-error — a plain script, shared with the browser tests.
+import { startMockUpstash } from "../../../scripts/mock-upstash.mjs";
+import type { RunSummary } from "@/game/run";
+import { readProgress, saveRun, validProfile } from "../progress";
+import { type DeviceView, act, control, createTable, joinTable, readTable } from "../runs";
+import { open } from "../seal";
+import { MemoryStore, RedisStore, type TableStore } from "../store";
+
+/**
+ * The whole service against a stand-in for Upstash in front of a real
+ * redis-server: provisioning, compare-and-set in Lua, and progress in the
+ * regular database, over HTTP as in production.
+ */
+interface Mock {
+  base: string;
+  regular: string;
+  regularToken: string;
+  provisioned(): number;
+  stop(): Promise<void>;
+}
+
+let mock: Mock;
+const PROFILE = "0f5e1a52-7a0c-4b7e-9d3a-3f6f0c6b1a11";
+
+beforeAll(async () => {
+  mock = await startMockUpstash();
+});
+afterAll(async () => mock.stop());
+
+function online(): void {
+  vi.stubEnv("UPSTASH_START_REDIS_URL", `${mock.base}/start-redis`);
+  vi.stubEnv("UPSTASH_REDIS_REST_URL", mock.regular);
+  vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", mock.regularToken);
+}
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const full = (view: unknown) => view as DeviceView;
+
+async function seated(profile: string | null = PROFILE) {
+  const table = await createTable({});
+  const phone = await joinTable(table.view.ticket, { name: "Kris", profile });
+  return { table: table.handle, phone: phone.handle, ticket: table.view.ticket! };
+}
+
+/** The store and id behind a handle, to look at or change what is kept. */
+function behind(handle: string): { store: TableStore; id: string } {
+  const h = open(handle)!;
+  return { store: "m" in h.d ? new MemoryStore() : new RedisStore({ url: h.d.u, token: h.d.t }), id: h.g };
+}
+
+describe("a table", () => {
+  it("gets a new database of its own each time, and none of its credentials reach a screen", async () => {
+    online();
+    const before = mock.provisioned();
+    const { table, phone, ticket } = await seated();
+    const other = await createTable({});
+    expect(mock.provisioned()).toBe(before + 2);
+    const mine = open(table)!.d as { u: string; t: string };
+    expect(open(other.handle)!.d).not.toEqual(mine);
+    await act(phone, { type: "start" });
+    for (const handle of [table, phone]) {
+      const wire = JSON.stringify(await readTable(handle));
+      for (const secret of [mine.u, mine.t, mock.regularToken + '"', PROFILE]) expect(wire).not.toContain(secret);
+    }
+    expect(full(await readTable(table)).db!.source).toBe("start-redis");
+    expect(full(await readTable(phone)).ticket).toBeNull();
+    // The code on the tablet holds still.
+    expect(full(await readTable(table)).ticket).toBe(ticket);
+  });
+
+  it("falls back to the regular database when none can be had, and says so on the tablet", async () => {
+    online();
+    vi.stubEnv("UPSTASH_START_REDIS_URL", `${mock.base}/not-there`);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { view } = await createTable({});
+    expect(view.db!.source).toBe("env");
+  });
+
+  it("refuses to be kept in memory on a deployment", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UPSTASH_START_REDIS_URL", `${mock.base}/not-there`);
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(createTable({})).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+describe("the one phone", () => {
+  it("is let in once; a second phone is refused, and the first may scan again", async () => {
+    vi.stubEnv("MAHJONG_STORE", "memory");
+    const { phone, ticket } = await seated();
+    await expect(joinTable(ticket, { name: "Srini" })).rejects.toThrow(/already playing/);
+    const again = await joinTable(ticket, { name: "Kris", current: phone });
+    expect(again.handle).toBe(phone);
+  });
+
+  it("is let go when the tablet changes phones, and the next one picks the hand up", async () => {
+    vi.stubEnv("MAHJONG_STORE", "memory");
+    const { table, phone, ticket } = await seated();
+    await act(phone, { type: "start" });
+    const hand = full(await readTable(phone)).players[0].hand;
+    await control(table, { type: "changePhone" });
+    await expect(readTable(phone)).rejects.toMatchObject({ status: 403 });
+    const next = await joinTable(ticket, { name: "Kris", current: phone });
+    expect(next.handle).not.toBe(phone);
+    expect(next.view.players[0].hand).toEqual(hand);
+    await expect(act(phone, { type: "advance" })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("cannot do what only the tablet may, nor the tablet what only the phone may, nor a ticket either", async () => {
+    vi.stubEnv("MAHJONG_STORE", "memory");
+    const { table, phone, ticket } = await seated();
+    await expect(control(phone, { type: "changePhone" })).rejects.toMatchObject({ status: 401 });
+    await expect(act(table, { type: "win" })).rejects.toMatchObject({ status: 401 });
+    await expect(readTable(ticket)).rejects.toMatchObject({ status: 401 });
+    await expect(joinTable(phone, {})).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("playing over the wire", () => {
+  it("answers a poll that is up to date in a few bytes, and plays a move that has come due", async () => {
+    online();
+    const { phone, table } = await seated();
+    await act(phone, { type: "start" });
+    await control(table, { type: "speed", value: 5 });
+    await control(table, { type: "skipOpening" });
+    const view = full(await readTable(phone));
+    expect(await readTable(phone, view.version)).toEqual({ version: view.version, unchanged: true });
+    const thrown = full(await act(phone, { type: "discard", tileId: view.players[0].hand[0].id }));
+    await vi.waitFor(
+      async () => {
+        const later = await readTable(table, thrown.version);
+        expect(later.version).toBeGreaterThan(thrown.version);
+      },
+      { timeout: 5_000, interval: 100 },
+    );
+  });
+
+  it("lets only one of two writes at once through on a version, and the other starts again", async () => {
+    online();
+    const { table } = await seated();
+    const { store, id } = behind(table);
+    const room = (await store.load(id))!;
+    const next = { ...room, version: room.version + 1 };
+    expect(await Promise.all([store.compareAndSet(next, room.version), store.compareAndSet(next, room.version)]).then((r) => r.filter(Boolean))).toHaveLength(1);
+    // Through the service both land, one after the other.
+    await Promise.all([control(table, { type: "rotate" }), control(table, { type: "speed", value: 1 })]);
+    expect(full(await readTable(table)).settings).toMatchObject({ rotation: 1, speed: 1 });
+  });
+
+  it("says when a table has gone", async () => {
+    vi.stubEnv("MAHJONG_STORE", "memory");
+    const { table } = await seated();
+    (globalThis as { __mahjongTables?: Map<string, string> }).__mahjongTables!.clear();
+    await expect(readTable(table)).rejects.toMatchObject({ status: 410 });
+  });
+});
+
+describe("the player's progress", () => {
+  const summary: RunSummary = {
+    id: "run-1",
+    startedAt: 5,
+    endedAt: null,
+    outcome: "playing",
+    roundsCleared: 1,
+    objectivesMet: 1,
+    handsPlayed: 4,
+    handsWon: 2,
+    bestFaan: 3,
+  };
+
+  it("is kept in the regular database, each run written over itself as it goes on", async () => {
+    online();
+    const profile = "11111111-1111-4111-8111-111111111111";
+    await saveRun(profile, summary);
+    await saveRun(profile, { ...summary, roundsCleared: 2, outcome: "lost" });
+    await saveRun(profile, { ...summary, id: "run-2", startedAt: 9 });
+    const progress = await readProgress(profile);
+    expect(progress).toMatchObject({ kept: true, totals: { runs: 2, bestRound: 2, roundsCleared: 3 } });
+    expect(progress.recent.map((r) => r.id)).toEqual(["run-2", "run-1"]);
+  });
+
+  it("is saved from the start of a run, and outlives the table's own database", async () => {
+    online();
+    const profile = "22222222-2222-4222-8222-222222222222";
+    const { phone } = await seated(profile);
+    await act(phone, { type: "start" });
+    await act(phone, { type: "giveUp" });
+    expect((await readProgress(profile)).recent).toMatchObject([{ outcome: "abandoned", roundsCleared: 0 }]);
+  });
+
+  it("never holds the table up when it cannot be saved, and is saved with the next step", async () => {
+    online();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const profile = "33333333-3333-4333-8333-333333333333";
+    const { phone } = await seated(profile);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "wrong");
+    expect((await act(phone, { type: "start" }))!.progressSaved).toBe(false);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", mock.regularToken);
+    expect((await act(phone, { type: "giveUp" }))!.progressSaved).toBe(true);
+    expect((await readProgress(profile)).totals.runs).toBe(1);
+  });
+
+  it("belongs to a random id and to nothing else a phone might send", () => {
+    expect(validProfile(PROFILE)).toBe(PROFILE);
+    for (const bad of ["", "kris", `${PROFILE}x`, "*", 5, null]) expect(validProfile(bad)).toBeNull();
+  });
+});

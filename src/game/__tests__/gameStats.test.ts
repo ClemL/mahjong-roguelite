@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../engine";
-import { QUICK_TURN_MS, addTurn, countPlays, emptyStats, leaders, noteHurry, publicStats, uncountTurn } from "../gameStats";
+import { QUICK_TURN_MS, addTurn, countPlays, emptyStats, leaders, publicStats, uncountTurn } from "../gameStats";
 
 const play = (id: number, seat: 0 | 1 | 2 | 3, kind: NonNullable<LogEntry["play"]>["kind"]): LogEntry => ({
   id,
@@ -45,14 +45,8 @@ describe("game stats", () => {
     expect(stats.turns[2]).toBe(1);
   });
 
-  it("counts hurry-ups both ways, and keeps its bookkeeping off the wire", () => {
-    const stats = emptyStats();
-    noteHurry(stats, 0, 3);
-    noteHurry(stats, 0, 3);
-    expect(stats.hurriesSent).toEqual([2, 0, 0, 0]);
-    expect(stats.hurriesReceived).toEqual([0, 0, 0, 2]);
-    expect(Object.keys(publicStats(stats))).not.toContain("logSeen");
-    expect(Object.keys(publicStats(stats))).not.toContain("lastTurn");
+  it("keeps its bookkeeping off the wire", () => {
+    expect(Object.keys(publicStats(emptyStats()))).toEqual(["turnMs", "turns", "quick", "pungs", "chows", "kongs"]);
   });
 
   it("names everyone level at the top, and nobody when nobody has any", () => {

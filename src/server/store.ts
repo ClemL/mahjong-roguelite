@@ -1,179 +1,124 @@
 import "server-only";
 
 import { deflateRawSync, inflateRawSync } from "node:zlib";
-import { Redis } from "@upstash/redis";
-import type { Room } from "@/game/room";
-import { GAMES_KEPT, type GameRecord } from "@/game/history";
+import { type Room, nextMoveAt } from "@/game/room";
+import { type RedisCreds, command } from "./redis";
 
 /**
- * Room persistence.
+ * Where a table's state is kept: one key in the table's own database.
  *
- * Rooms live in Upstash Redis, written with a compare-and-set on the room's
- * version so two players acting at the same moment cannot clobber each other —
- * the loser is told to retry against the state that actually won.
+ *   mahjong:table:<id>  "v<version>;d<nextMoveAt>;<deflated JSON of the room>"
  *
- * Without Upstash credentials the store falls back to process memory, which is
- * enough to run and test the whole flow locally. It is NOT enough in
- * production: serverless invocations do not share memory, so a deployed room
- * would appear to reset at random. The lobby says so, and `isPersistent()`
- * lets the UI warn.
+ * The version and the time the computer next moves sit in plain text in front,
+ * so the poll both devices run every second or so can read them with a
+ * GETRANGE of a few dozen bytes and stop there, which is nearly always. The
+ * room behind them is deflated: late in a round it is tens of kilobytes of
+ * JSON and about five packed. Writes are a compare-and-set on the version, in
+ * Lua, because the REST API has no WATCH across calls.
  */
-
-/**
- * Rooms are stored deflated. Every poll reads the whole room, which reaches
- * 28 KB of JSON late in a game, and at five devices polling about once a second
- * that bandwidth was the first of Upstash's free-tier limits a table ran into.
- * Deflated it is about 5 KB. The version is kept readable in front, so the
- * compare-and-set script can check it without inflating anything.
- */
-export function encodeRoom(room: Room): string {
-  return `v${room.version}:${deflateRawSync(JSON.stringify(room)).toString("base64")}`;
+export interface Peek {
+  version: number;
+  dueAt: number;
 }
 
-/**
- * Reads either form: a room written before compression is plain JSON, which
- * the Upstash client may already have parsed into an object.
- */
-export function decodeRoom(raw: string | Room): Room {
-  if (typeof raw !== "string") return raw;
-  const prefix = /^v\d+:/.exec(raw);
-  if (!prefix) return JSON.parse(raw) as Room;
-  const packed = Buffer.from(raw.slice(prefix[0].length), "base64");
-  return JSON.parse(inflateRawSync(packed).toString("utf8")) as Room;
-}
-
-export interface RoomStore {
-  get(id: string): Promise<Room | null>;
+export interface TableStore {
+  /** Fails when the id is already taken. */
   create(room: Room): Promise<boolean>;
-  /** Writes only if the stored version still matches `expectedVersion`. */
-  compareAndSet(room: Room, expectedVersion: number): Promise<boolean>;
-  /** Removes a room, so the next arrival deals a fresh table. */
-  delete(id: string): Promise<void>;
-  isPersistent(): boolean;
-  /** Keep a finished game, newest first, the oldest dropped past `GAMES_KEPT`. */
-  addGame(id: string, game: GameRecord): Promise<void>;
-  /** The table's finished games, newest first. */
-  games(id: string): Promise<GameRecord[]>;
+  peek(id: string): Promise<Peek | null>;
+  load(id: string): Promise<Room | null>;
+  /** Writes only if the stored version is still `expected`. */
+  compareAndSet(room: Room, expected: number): Promise<boolean>;
 }
 
-const ROOM_TTL_SECONDS = 60 * 60 * 12;
-/**
- * A room lapses after half a day without a move; the games it finished are
- * kept far longer, under a key of their own, so a table that meets once a week
- * still has last week's results.
- */
-const GAMES_TTL_SECONDS = 60 * 60 * 24 * 180;
-const key = (id: string) => `mahjong:room:${id}`;
-const gamesKey = (id: string) => `mahjong:games:${id}`;
+/** A table is forgotten a day after its last move, whichever database it is in. */
+export const TABLE_TTL_SECONDS = 24 * 60 * 60;
 
-class MemoryStore implements RoomStore {
-  private rooms = new Map<string, string>();
-  private finished = new Map<string, GameRecord[]>();
+export const tableKey = (id: string) => `mahjong:table:${id}`;
 
-  async addGame(id: string, game: GameRecord): Promise<void> {
-    const kept = (this.finished.get(id) ?? []).filter((g) => g.id !== game.id);
-    this.finished.set(id, [game, ...kept].slice(0, GAMES_KEPT));
-  }
+const PREFIX = /^v(\d+);d(\d+);/;
+/** Covers the longest prefix: two 15-digit numbers and their markers. */
+const PEEK_BYTES = 40;
 
-  async games(id: string): Promise<GameRecord[]> {
-    return [...(this.finished.get(id) ?? [])];
-  }
-
-  async get(id: string): Promise<Room | null> {
-    const raw = this.rooms.get(key(id));
-    return raw ? decodeRoom(raw) : null;
-  }
-
-  async create(room: Room): Promise<boolean> {
-    if (this.rooms.has(key(room.id))) return false;
-    this.rooms.set(key(room.id), encodeRoom(room));
-    return true;
-  }
-
-  async compareAndSet(room: Room, expectedVersion: number): Promise<boolean> {
-    const raw = this.rooms.get(key(room.id));
-    if (!raw) return false;
-    if (decodeRoom(raw).version !== expectedVersion) return false;
-    this.rooms.set(key(room.id), encodeRoom(room));
-    return true;
-  }
-
-  async delete(id: string): Promise<void> {
-    this.rooms.delete(key(id));
-  }
-
-  isPersistent(): boolean {
-    return false;
-  }
+export function encodeRoom(room: Room): string {
+  const packed = deflateRawSync(JSON.stringify(room)).toString("base64");
+  return `v${room.version};d${Math.max(0, Math.floor(nextMoveAt(room)))};${packed}`;
 }
 
-/**
- * Swap the stored value only when its version is the one we read — from the
- * prefix of a deflated room, or the field of one written as plain JSON.
- */
+export function decodeRoom(raw: string): Room {
+  const prefix = PREFIX.exec(raw);
+  if (!prefix) throw new Error("Not a stored table");
+  return JSON.parse(inflateRawSync(Buffer.from(raw.slice(prefix[0].length), "base64")).toString("utf8")) as Room;
+}
+
+export function peekPrefix(raw: string): Peek | null {
+  const prefix = PREFIX.exec(raw);
+  return prefix ? { version: Number(prefix[1]), dueAt: Number(prefix[2]) } : null;
+}
+
 export const CAS_SCRIPT = `
 local current = redis.call('GET', KEYS[1])
 if current == false then return 0 end
-local version = string.match(current, '^v(%d+):') or string.match(current, '"version":(%d+)')
-if tonumber(version) ~= tonumber(ARGV[1]) then return 0 end
+local version = string.match(current, '^v(%d+);')
+if version == nil or tonumber(version) ~= tonumber(ARGV[1]) then return 0 end
 redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3]))
 return 1
-`;
+`.trim();
 
-class UpstashStore implements RoomStore {
-  constructor(private redis: Redis) {}
-
-  async addGame(id: string, game: GameRecord): Promise<void> {
-    const pipeline = this.redis.pipeline();
-    pipeline.lpush(gamesKey(id), JSON.stringify(game));
-    pipeline.ltrim(gamesKey(id), 0, GAMES_KEPT - 1);
-    pipeline.expire(gamesKey(id), GAMES_TTL_SECONDS);
-    await pipeline.exec();
-  }
-
-  async games(id: string): Promise<GameRecord[]> {
-    const raw = await this.redis.lrange<string | GameRecord>(gamesKey(id), 0, GAMES_KEPT - 1);
-    // The client may hand back each entry already parsed.
-    return raw.map((entry) => (typeof entry === "string" ? (JSON.parse(entry) as GameRecord) : entry));
-  }
-
-  async get(id: string): Promise<Room | null> {
-    const raw = await this.redis.get<string | Room>(key(id));
-    return raw ? decodeRoom(raw) : null;
-  }
+export class RedisStore implements TableStore {
+  constructor(private creds: RedisCreds) {}
 
   async create(room: Room): Promise<boolean> {
-    const result = await this.redis.set(key(room.id), encodeRoom(room), {
-      nx: true,
-      ex: ROOM_TTL_SECONDS,
-    });
-    return result === "OK";
+    return (await command(this.creds, ["SET", tableKey(room.id), encodeRoom(room), "NX", "EX", TABLE_TTL_SECONDS])) === "OK";
   }
 
-  async compareAndSet(room: Room, expectedVersion: number): Promise<boolean> {
-    const result = await this.redis.eval(
-      CAS_SCRIPT,
-      [key(room.id)],
-      [String(expectedVersion), encodeRoom(room), String(ROOM_TTL_SECONDS)],
-    );
-    return result === 1;
+  async peek(id: string): Promise<Peek | null> {
+    const raw = await command(this.creds, ["GETRANGE", tableKey(id), 0, PEEK_BYTES - 1]);
+    return typeof raw === "string" && raw ? peekPrefix(raw) : null;
   }
 
-  async delete(id: string): Promise<void> {
-    await this.redis.del(key(id));
+  async load(id: string): Promise<Room | null> {
+    const raw = await command(this.creds, ["GET", tableKey(id)]);
+    return typeof raw === "string" ? decodeRoom(raw) : null;
   }
 
-  isPersistent(): boolean {
-    return true;
+  async compareAndSet(room: Room, expected: number): Promise<boolean> {
+    const args = ["EVAL", CAS_SCRIPT, 1, tableKey(room.id), expected, encodeRoom(room), TABLE_TTL_SECONDS];
+    return Number(await command(this.creds, args)) === 1;
   }
 }
 
-let cached: RoomStore | null = null;
+/**
+ * Process memory, for local runs and the unit tests. On a deployment each
+ * function instance would hold its own copy, so the service only falls back to
+ * it outside production. Kept on globalThis because Next bundles each route
+ * separately, and they must all see the same tables.
+ */
+export class MemoryStore implements TableStore {
+  private get data(): Map<string, string> {
+    const holder = globalThis as { __mahjongTables?: Map<string, string> };
+    return (holder.__mahjongTables ??= new Map());
+  }
 
-export function roomStore(): RoomStore {
-  if (cached) return cached;
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  cached = url && token ? new UpstashStore(new Redis({ url, token })) : new MemoryStore();
-  return cached;
+  async create(room: Room): Promise<boolean> {
+    if (this.data.has(room.id)) return false;
+    this.data.set(room.id, encodeRoom(room));
+    return true;
+  }
+
+  async peek(id: string): Promise<Peek | null> {
+    const raw = this.data.get(id);
+    return raw ? peekPrefix(raw) : null;
+  }
+
+  async load(id: string): Promise<Room | null> {
+    const raw = this.data.get(id);
+    return raw ? decodeRoom(raw) : null;
+  }
+
+  async compareAndSet(room: Room, expected: number): Promise<boolean> {
+    const raw = this.data.get(room.id);
+    if (!raw || peekPrefix(raw)?.version !== expected) return false;
+    this.data.set(room.id, encodeRoom(room));
+    return true;
+  }
 }

@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import type { RoomView } from "@/game/room";
-import { summarizeGame } from "@/game/summary";
 import { type Seat, tileName } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { WinningHand, isLastHand, joinNames, signed, winnersOf, winningTile, youFirst } from "./TableResult";
-import { endedEarly } from "./scoreCard";
-import { ShareScores } from "./ShareScores";
+import { MetCount, ObjectiveList, ProgressTotals, RunTrack } from "./Objectives";
+import { nextStep, roundLabel, runHeadline } from "./runText";
+import { useProgress } from "@/hooks/useProgress";
 import { YourGame } from "./GameStats";
 
 const SEATS: Seat[] = [0, 1, 2, 3];
@@ -53,22 +53,22 @@ function yourShare(view: RoomView, seat: Seat, nameOf: (s: Seat) => string): str
 /**
  * The end of a hand on a phone, in the space above the hand: what it cost or
  * paid you and why, the winner's hand with the tile it went out on ringed,
- * the faan it scored, and where everyone's chips now stand. At the end of the
- * game, the final standings instead. The hand stays where it always is.
+ * the faan it scored, and where everyone's chips now stand. At the end of a
+ * round, its objectives instead. The hand stays where it always is.
  */
 export function PhoneResult({
   view,
   seat,
   nameOf,
   onHide,
-  ready,
+  onward,
 }: {
   view: RoomView;
   seat: Seat;
   nameOf: (s: Seat) => string;
   onHide: () => void;
-  /** Saying you are ready for the next hand, while one is settled. */
-  ready?: ReactNode;
+  /** The button to whatever comes next. */
+  onward: ReactNode;
 }) {
   const result = view.result;
   const hide = (
@@ -77,43 +77,39 @@ export function PhoneResult({
     </button>
   );
 
-  if (view.phase === "gameOver") {
-    const { standings, place } = summarizeGame(view.history);
-    const top = standings.filter((s) => place[s] === 1);
+  // Read once the round is over, and again as each one ends.
+  const progress = useProgress(view.phase === "gameOver", `${view.gameId}:${view.run?.status}`);
+  if (view.phase === "gameOver" && view.run) {
+    const headline = runHeadline(view.run);
     return (
-      <section className="phone-result phone-result--game" aria-label="Game complete">
+      <section className="phone-result phone-result--game" aria-label="Round summary">
         <div className="phone-result__you">
-          <span className="phone-result__kicker">
-            {endedEarly(view) ? "Game ended early" : "Game complete"} · your place
-          </span>
-          <span className="phone-result__big">{ordinal(place[seat])}</span>
+          <span className="phone-result__kicker">{roundLabel(view.run)}</span>
+          <span className="phone-result__big">{headline.title}</span>
+          <span className="phone-result__why">{headline.detail}</span>
+          <div className="phone-summary__run">
+            <RunTrack run={view.run} />
+            <MetCount run={view.run} />
+          </div>
+          <ObjectiveList objectives={view.run.objectives} />
+        </div>
+        <div className="phone-result__table">
+          {onward}
+          <div className="phone-result__head">
+            <h2 className="phone-result__title">This round</h2>
+            {hide}
+          </div>
           <span className="phone-result__chips">
             {chipsOf(view.scores[seat])} chips · {signed(view.scores[seat])}
           </span>
-          <span className="phone-result__why">
-            {top.length === 1 ? `${nameOf(top[0])} takes the table.` : "A shared win at the top."} The table
-            can start a new game with everyone seated.
-          </span>
           <YourGame view={view} seat={seat} />
-        </div>
-        <div className="phone-result__table">
-          <div className="phone-result__head">
-            <h2 className="phone-result__title">Final chips</h2>
-            <ShareScores view={view} name={nameOf} className="btn btn--sm btn--ghost phone-result__share" />
-            {hide}
-          </div>
-          <ol className="phone-result__rows">
-            {standings.map((s) => (
-              <li key={s} className={`phone-result__row${s === seat ? " phone-result__row--you" : ""}`}>
-                <span className="phone-result__name">
-                  {place[s]}. {nameOf(s)}
-                  {s === seat ? <span className="phone-result__tag">You</span> : null}
-                </span>
-                <span className="phone-result__delta">{signed(view.scores[s])}</span>
-                <span className="phone-result__count">{chipsOf(view.scores[s])}</span>
-              </li>
-            ))}
-          </ol>
+          <h2 className="phone-result__title">Your progress</h2>
+          {view.progressSaved ? null : (
+            <span className="phone-result__note" role="status">
+              This round is not saved yet. It is tried again when you go on.
+            </span>
+          )}
+          <ProgressTotals progress={progress} />
         </div>
       </section>
     );
@@ -126,6 +122,7 @@ export function PhoneResult({
   const shown = winners.find((w) => w.winner === seat) ?? winners[0];
   const delta = result.payments[seat] ?? 0;
   const code = won ? winningTile(view) : null;
+  const next = nextStep(view, isLastHand(view));
   const nextDealer = (result.dealerKeeps ? view.dealer : (view.dealer + 1) % 4) as Seat;
   const ringNote =
     won && code
@@ -166,6 +163,7 @@ export function PhoneResult({
           </div>
           <WinningHand
             player={view.players[shown.winner]}
+            dealer={view.dealer}
             score={shown.score}
             winning={code ? { code, note: "" } : null}
             labels={false}
@@ -194,7 +192,8 @@ export function PhoneResult({
 
       <div className="phone-result__table">
         {/* First in its column, where it is seen without scrolling. */}
-        {ready}
+        {onward}
+        {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
         <div className="phone-result__head">
           <h2 className="phone-result__title">The table</h2>
           {hide}
@@ -214,15 +213,9 @@ export function PhoneResult({
             ))}
         </ul>
         <span className="phone-result__next">
-          {isLastHand(view)
-            ? "That was the last hand. The final scores come next, once everyone is ready."
-            : `Hand ${view.handNumber + 1} is dealt once everyone is ready. ${nameOf(nextDealer)} deals.`}
+          {next.note || `${nextDealer === seat ? "You deal" : `${nameOf(nextDealer)} deals`} hand ${view.handNumber + 1}.`}
         </span>
       </div>
     </section>
   );
-}
-
-function ordinal(n: number): string {
-  return n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 }

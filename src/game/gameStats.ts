@@ -5,9 +5,9 @@ import type { Seat } from "./tiles";
 export const QUICK_TURN_MS = 3000;
 
 /**
- * What a game is remembered by besides its scores: how long each person took
- * over their turns, the hurry-ups, and the sets everyone claimed. Kept by the
- * room for the game in hand and started again with the next.
+ * What a round is remembered by besides its scores: how long each person took
+ * over their turns, and the sets everyone claimed. Kept by the
+ * room for the round in hand and started again with the next.
  */
 export interface GameStats {
   /** Time each person spent on their own turns, in ms. The computer's turns are not timed. */
@@ -16,8 +16,6 @@ export interface GameStats {
   turns: number[];
   /** Of those, the ones thrown within QUICK_TURN_MS. */
   quick: number[];
-  hurriesSent: number[];
-  hurriesReceived: number[];
   /** Sets claimed off a discard, or kongs declared, by every seat, the computer's included. */
   pungs: number[];
   chows: number[];
@@ -38,8 +36,6 @@ export function emptyStats(): GameStats {
     turnMs: four(),
     turns: four(),
     quick: four(),
-    hurriesSent: four(),
-    hurriesReceived: four(),
     pungs: four(),
     chows: four(),
     kongs: four(),
@@ -71,11 +67,6 @@ export function uncountTurn(stats: GameStats, seat: Seat): void {
   stats.turns[seat] = Math.max(0, stats.turns[seat] - 1);
   if (last.quick) stats.quick[seat] = Math.max(0, stats.quick[seat] - 1);
   stats.lastTurn = null;
-}
-
-export function noteHurry(stats: GameStats, by: Seat, at: Seat): void {
-  stats.hurriesSent[by] += 1;
-  stats.hurriesReceived[at] += 1;
 }
 
 /**

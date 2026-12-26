@@ -153,18 +153,6 @@
   list-style: none;
 }
 
-.achievements__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-}
-
-.achievements__who {
-  min-width: 6em;
-  font-weight: 700;
-}
-
 .achievements__list,
 .your-game__achievements {
   display: flex;

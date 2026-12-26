@@ -13,11 +13,10 @@ import {
   useState,
 } from "react";
 import type { ClaimOption } from "@/game/engine";
-import { HURRY_COOLDOWN_MS, HURRY_GRACE_MS, MORE_TIME_MS, TAKE_BACK_MS, type RoomView } from "@/game/room";
+import { PLAYER_SEAT, TAKE_BACK_MS, type RoomView } from "@/game/room";
 import { findSets } from "@/game/sets";
 import type { RoomApi } from "@/hooks/useRoom";
-import { SEAT_NAMES, type Seat, type Tile, type TileCode, seatWind, suitOf, tileGlyph, tileName } from "@/game/tiles";
-import { tableName } from "@/game/tables";
+import { SEAT_NAMES, type Seat, type Tile, type TileCode, seatWind, suitOf, tileGlyph, tileName, windName } from "@/game/tiles";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
 import { usePhoneLayout } from "@/hooks/usePhoneLayout";
@@ -27,7 +26,6 @@ import { useHandOrder } from "@/hooks/useHandOrder";
 import { useFlip } from "@/hooks/useFlip";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useDealIn } from "@/hooks/useDealIn";
-import { useHurryFlash } from "@/hooks/useHurry";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useTableLook } from "@/hooks/useTableLook";
 import { HelperButton, HelperPanel, sacredWaits } from "./HelperPanel";
@@ -41,11 +39,12 @@ import { SettingsMenu } from "./SettingsMenu";
 import { PhoneSettings } from "./PhoneSettings";
 import { PlayLog } from "./PlayLog";
 import { PhoneResult } from "./PhoneResult";
-import { ReadyUp } from "./ReadyUp";
+import { ObjectiveList } from "./Objectives";
+import { nextStep, objectivesMet, runHeadline } from "./runText";
 import { FormingMeld, useFormingMeld } from "./FormingMeld";
 import { useTakeBackAssist } from "@/hooks/useTakeBackAssist";
 import { FaanPreview, FaanToggle } from "./FaanPreview";
-import { joinNames, winnersOf, youFirst } from "./TableResult";
+import { isLastHand, joinNames, winnersOf, youFirst } from "./TableResult";
 import { usePhoneDisplay } from "@/hooks/useLocalSetting";
 import { ClaimChoices } from "./ClaimChoices";
 import { intoFrame, screenAngle } from "./screenFrame";
@@ -120,13 +119,12 @@ function EyeIcon({ open }: { open: boolean }) {
   );
 }
 
-/** A cup: the chips and achievements, on the button that brings them in. */
-function TrophyIcon() {
+/** A flag: the round's objectives, on the button that brings them in. */
+function ObjectivesIcon() {
   return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
-      <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4" />
-      <path d="M12 13v4M9 20h6M10 17h4" />
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 21V4" />
+      <path d="M5 4h12l-2.5 4L17 12H5" />
     </svg>
   );
 }
@@ -195,7 +193,7 @@ export function PhoneView({
   view: RoomView;
   sound?: SoundToggle;
 }) {
-  const seat = view.you.seat!;
+  const seat = PLAYER_SEAT;
   const me = view.players[seat];
   const coarse = useCoarsePointer();
   const appearance = useAppearance();
@@ -205,16 +203,8 @@ export function PhoneView({
   useHaptics(view, display.vibrate === "on");
   const wakeLock = useWakeLock(display.keepAwake === "on");
   useTableLook(view, appearance);
-  // Flashed whatever this phone's own Hurry up setting says: that setting is
-  // the button for hurrying others, not a way out of being hurried.
-  const hurriedBy = useHurryFlash(view, display.vibrate === "on");
   useTakeBackAssist(view, api, display.takeBack === "on");
   const [helperOpen, setHelperOpen] = useState(false);
-  // The table resting after anyone's hurry-up: every button waits it out,
-  // rather than inviting presses the server will refuse.
-  const hurryLeft = useCountdown(view.hurryCooldown?.left ?? null, !view.paused, view.version);
-  // Nor is anybody hurried in the first moments of their turn.
-  const graceLeft = useCountdown(view.hurryGraceLeft > 0 ? view.hurryGraceLeft : null, !view.paused, view.version);
   const takeBackLeft = useCountdown(view.takeBackIn > 0 ? view.takeBackIn : null, true, view.version);
   const order = useHandOrder(me.hand, view.drawnTileId, `${view.roomId}:${view.gameId}:${view.handNumber}`);
   const shelves = layout.layout === "shelves";
@@ -241,7 +231,6 @@ export function PhoneView({
   // A set just made from this hand: shown forming in the middle of the
   // screen, then marked where it lands among the open sets.
   const forming = useFormingMeld(me.melds, view.handNumber);
-  const ready = () => void api.act({ type: "ready" });
   const [sent, setSent] = useState<Sent | null>(null);
   // The claim being pressed or hovered, whose tiles the hand lifts.
   const [preview, setPreview] = useState<ClaimOption | null>(null);
@@ -252,7 +241,7 @@ export function PhoneView({
   const roomy = useRoomyScreen();
   const docked = roomy && display.ponds === "on";
   // The screens a swipe right moves through: the hand, everyone's discards
-  // (unless they are already kept beside it), then the chips and achievements.
+  // (unless they are already kept beside it), then the objectives, chips and achievements.
   // A swipe left goes back one.
   const [page, setPage] = useState<Page>("hand");
   const pages: Page[] = docked ? ["hand", "summary"] : ["hand", "discards", "summary"];
@@ -265,13 +254,6 @@ export function PhoneView({
   const summaryOpen = page === "summary";
   // The hand's result, put aside to look at the table, by the hand and phase it was for.
   const [resultAside, setResultAside] = useState<string | null>(null);
-  // How many of the computer's turns for you have been acknowledged. The room
-  // starts counting from nothing again once you move, and so does this.
-  const [standInSeen, setStandInSeen] = useState(0);
-  useEffect(() => {
-    if (view.stoodIn === 0) setStandInSeen(0);
-  }, [view.stoodIn]);
-  const standIn = view.stoodIn > standInSeen ? view.stoodIn : 0;
   // The patterns behind a win on offer, opened from the faan beside Win.
   const [faanOpen, setFaanOpen] = useState(false);
   useEffect(() => {
@@ -342,11 +324,9 @@ export function PhoneView({
     fullscreen.enter();
   };
 
-  const toPlay = view.turn === seat && view.phase === "action" && view.actions?.canDiscard;
-  // Paused, the turn is still yours and its clock still shows, stopped, but
-  // nothing can be played until the table picks the hand up.
-  const yourTurn = toPlay && !view.paused;
-  const turnLeft = useCountdown(toPlay ? view.turnDeadlineIn : null, !view.paused, view.version);
+  // Paused, the turn is still yours, but nothing can be played until the
+  // tablet picks the hand up.
+  const yourTurn = view.turn === seat && view.phase === "action" && view.actions?.canDiscard && !view.paused;
 
   // ---- dragging tiles into your own order, or flicking one away ---------
   const handRef = useRef<HTMLDivElement>(null);
@@ -607,7 +587,7 @@ export function PhoneView({
   const marks = useMemo(() => {
     const byTile = new Map<string, SetMark>();
     if (display.setHints !== "on") return byTile;
-    findSets(me.hand, seatWind(seat), view.roundWind, view.config).forEach((found, set) => {
+    findSets(me.hand, seatWind(seat, view.dealer), view.roundWind, view.config).forEach((found, set) => {
       const kind = found.type === "chow" ? "run" : found.faan > 0 ? "score" : "set";
       for (const id of found.tileIds) byTile.set(id, { kind, faan: found.faan, set });
     });
@@ -654,31 +634,18 @@ export function PhoneView({
       : result?.type === "win" && result.winner !== null && result.score
         ? `${result.winner === seat ? "You win" : `${nameOf(result.winner)} wins`} with ${result.score.scoredFaan} faan.`
         : "Washed-out hand.";
-  // During a claim the turn still belongs to whoever discarded, but the table
-  // is waiting on the person being asked about it.
-  const deciding = view.awaitingClaimSeats[0];
   let prompt: string;
-  if (view.phase === "gameOver") prompt = result ? `${winText} That is the game.` : "The table ended the game.";
-  else if (view.phase === "handOver") prompt = `${winText} Tap Ready for the next one.`;
-  else if (view.paused) prompt = "Paused — the table will pick the hand back up.";
+  if (view.phase === "gameOver") prompt = view.run ? `${runHeadline(view.run).title}. ${runHeadline(view.run).detail}` : "The round is over.";
+  else if (view.phase === "handOver") prompt = winText;
+  else if (view.paused) prompt = "Paused. Press Resume on the tablet to carry on.";
   else if (view.claim && view.claim.declared.length > 0)
     prompt = `${joinNames(view.claim.declared.map(nameOf))} won on ${tileName(view.lastDiscard!.tile.code)} — you can win on it too`;
   else if (view.claim) prompt = `${nameOf(view.lastDiscard!.from)} discarded ${tileName(view.lastDiscard!.tile.code)}`;
   else if (view.actions?.canWin) prompt = `You can win for ${view.actions.winScore?.scoredFaan} faan.`;
   else if (yourTurn) prompt = "Your turn — discard a tile.";
-  else if (view.phase === "claiming" && deciding !== undefined && view.lastDiscard)
-    prompt = `Waiting for ${nameOf(deciding)} to decide on ${tileName(view.lastDiscard.tile.code)}…`;
   // The beat after your own throw, while it can still be taken back.
   else if (view.turn === seat && view.lastDiscard?.from === seat) prompt = `You threw ${tileName(view.lastDiscard.tile.code)}.`;
   else prompt = `Waiting for ${nameOf(view.turn)}…`;
-  // Whoever is being waited on has already been hurried, and by whom: nobody
-  // else need ask again, and nobody wonders whether anyone has.
-  const waitedOn = view.phase === "claiming" ? deciding : view.turn;
-  const hurriedNote =
-    view.hurried && view.hurried.seat === waitedOn && waitedOn !== seat && prompt.startsWith("Waiting for")
-      ? `Hurried by ${view.hurried.by === seat ? "you" : nameOf(view.hurried.by)}`
-      : null;
-
   // The newest discard at the table, who threw it and where they sit from
   // here, and how many of it this seat can already see — enough to decide on
   // it without looking up at the shared screen.
@@ -705,7 +672,7 @@ export function PhoneView({
       <span className="phone__last-text">
         <span className="phone__last-who">
           <span className="phone__last-from" aria-hidden>
-            {tileGlyph(seatWind(played.from))}
+            {tileGlyph(seatWind(played.from, view.dealer))}
           </span>
           <span className="sr-only">from </span>
           {played.from === seat ? "You" : nameOf(played.from)}
@@ -721,48 +688,6 @@ export function PhoneView({
     </span>
   ) : null;
 
-  // The person the table is waiting on, when it is someone else at the table:
-  // the one deciding on a discard, or else whoever is on turn and has not thrown.
-  const onTurn = view.players[view.turn].occupant;
-  const waitingOn =
-    view.phase === "claiming"
-      ? (deciding ?? null)
-      : view.phase === "action" && view.lastDiscard === null && onTurn.kind === "human" && !onTurn.away
-        ? view.turn
-        : null;
-  // The count can outlive the view's cooldown by a render, so both are checked.
-  const cooldown = view.hurryCooldown !== null && hurryLeft !== null && hurryLeft > 0 ? view.hurryCooldown : null;
-  const cooldownSeconds = Math.ceil((hurryLeft ?? 0) / 1000);
-  const settling = cooldown === null && graceLeft !== null && graceLeft > 0;
-  const graceSeconds = Math.ceil((graceLeft ?? 0) / 1000);
-  const restingStyle: CSSProperties & { "--left": number } = {
-    "--left": cooldown
-      ? Math.min(1, (hurryLeft ?? 0) / HURRY_COOLDOWN_MS)
-      : Math.min(1, (graceLeft ?? 0) / HURRY_GRACE_MS),
-  };
-  const hurryButton =
-    display.hurry === "on" && waitingOn !== null && waitingOn !== seat && !view.paused ? (
-      <button
-        type="button"
-        className={`btn btn--sm btn--ghost phone__hurry-btn${cooldown || settling ? " phone__hurry-btn--resting" : ""}`}
-        style={cooldown || settling ? restingStyle : undefined}
-        disabled={api.busy || cooldown !== null || settling}
-        aria-label={
-          cooldown
-            ? `${cooldown.by === seat ? "You" : nameOf(cooldown.by)} hurried ${nameOf(cooldown.seat)}: hurry up again in ${cooldownSeconds} seconds`
-            : settling
-              ? `${nameOf(waitingOn)}'s turn has only just started: hurry up in ${graceSeconds} seconds`
-              : `Hurry up ${nameOf(waitingOn)}: flash their screen`
-        }
-        onClick={() => void api.act({ type: "hurry" })}
-      >
-        {/* "Hurried" while it is this wait that was nudged; once the turn has
-            moved on, the button is only resting. */}
-        {cooldown?.seat === waitingOn ? "Hurried" : "Hurry up"}
-        {cooldown ? ` ${cooldownSeconds}s` : settling ? ` ${graceSeconds}s` : null}
-      </button>
-    ) : null;
-
   // A win on offer, off the discard or self-drawn, with what it would score.
   const winOnOffer = view.claim?.options.find((o) => o.type === "win")?.score ?? view.actions?.winScore ?? null;
   const faanToggle = winOnOffer ? (
@@ -774,7 +699,7 @@ export function PhoneView({
     takeBackLeft !== null && takeBackLeft > 0 ? (
       <button
         type="button"
-        className="btn btn--sm phone__hurry-btn phone__hurry-btn--resting phone__take-back"
+        className="btn btn--sm phone__take-back"
         style={{ "--left": Math.min(1, takeBackLeft / TAKE_BACK_MS) } as CSSProperties}
         disabled={api.busy}
         aria-label={`Take back ${view.lastDiscard ? tileName(view.lastDiscard.tile.code) : "your discard"}`}
@@ -797,30 +722,22 @@ export function PhoneView({
     return sacredWaits(waits, seat, view.players, view.config).size > 0;
   }, [helperAvailable, hidden, view.config, view.players, me.hand, me.melds, seat]);
 
-  const allowance =
-    view.turnAllowance || view.settings.turnLimit * 1000 + (view.turnExtended ? MORE_TIME_MS : 0);
-  const timerStyle: CSSProperties & { "--left": number } = {
-    "--left": turnLeft !== null ? Math.min(1, turnLeft / allowance) : 1,
-  };
-  const turnTimer =
-    turnLeft !== null ? (
-      <>
-        <span className="phone__timer" style={timerStyle} role="timer" aria-label="Time left to discard">
-          {Math.ceil(turnLeft / 1000)}s
-        </span>
-        {view.turnExtended ? null : (
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost phone__more-time"
-            disabled={api.busy || view.paused}
-            aria-label={`More time: add ${MORE_TIME_MS / 1000} seconds, once per turn`}
-            onClick={() => void api.act({ type: "moreTime" })}
-          >
-            +{MORE_TIME_MS / 1000}s
-          </button>
-        )}
-      </>
-    ) : null;
+  // The way on from a settled hand or a finished round, here as well as on the tablet.
+  const cleared = view.run?.status === "cleared";
+  const onward = over ? (
+    <button
+      type="button"
+      className="btn btn--primary phone__onward"
+      disabled={api.busy}
+      onClick={() => void api.act({ type: view.phase === "handOver" || cleared ? "advance" : "start" })}
+    >
+      {view.phase === "handOver"
+        ? nextStep(view, isLastHand(view)).label
+        : cleared
+          ? `Start round ${view.run!.round + 1}`
+          : "New run"}
+    </button>
+  ) : null;
 
   const resultKey = `${view.handNumber}-${view.phase}`;
   // The end of the game has its standings to show even when it was ended mid-hand.
@@ -828,7 +745,6 @@ export function PhoneView({
   const promptLine = (
     <p className={`phone__prompt${yourTurn || view.claim ? " phone__prompt--live" : ""}`}>
       {prompt}
-      {hurriedNote ? <span className="phone__hurried-note">{hurriedNote}</span> : null}
       {over && (result || view.phase === "gameOver") && !showResult ? (
         <button type="button" className="btn btn--sm phone__result-open" onClick={() => setResultAside(null)}>
           Result
@@ -850,7 +766,7 @@ export function PhoneView({
       {me.flowers.length > 0 ? (
         <span className="meld phone__flowers">
           {me.flowers.map((t) => (
-            <TileFace key={t.id} code={t.code} size="sm" className={bonusClass(t.code, me)} />
+            <TileFace key={t.id} code={t.code} size="sm" className={bonusClass(t.code, me, view.dealer)} />
           ))}
         </span>
       ) : null}
@@ -937,7 +853,6 @@ export function PhoneView({
         // Your move — your turn or your call on a discard — lit in the same
         // colour the table lights your rack with.
         yourTurn || view.claim ? "phone--acting" : "",
-        hurriedBy !== null ? "phone--hurried" : "",
         showResult ? "phone--result" : "",
         display.stretch === "on" && !shelves ? "phone--stretch" : "",
         docked ? "phone--ponds" : "",
@@ -955,29 +870,23 @@ export function PhoneView({
       <header className="phone__bar">
         <span className="phone__seat">
           <span className="phone__wind" aria-hidden>
-            {tileGlyph(seatWind(seat))}
+            {tileGlyph(seatWind(seat, view.dealer))}
           </span>
           <span className="phone__name">{nameOf(seat)}</span>
-          <span> · {SEAT_NAMES[seat]}</span>
+          <span> · {windName(seat, view.dealer)}</span>
           {view.dealer === seat ? " · dealer" : ""}
         </span>
-        {view.tablePresent ? (
-          <span className="phone__score phone__chips">
-            <ChipStack count={chipsOf(view.scores[seat])} label="Your chips" />
-            {settled !== null && settled !== 0 ? (
-              <span
-                key={`delta-${view.handNumber}`}
-                className={`chip-delta ${settled > 0 ? "chip-delta--up" : "chip-delta--down"}`}
-              >
-                {settled > 0 ? `+${settled}` : settled}
-              </span>
-            ) : null}
-          </span>
-        ) : (
-          <span className="phone__score">
-            {view.scores[seat] > 0 ? `+${view.scores[seat]}` : view.scores[seat]}
-          </span>
-        )}
+        <span className="phone__score phone__chips">
+          <ChipStack count={chipsOf(view.scores[seat])} label="Your chips" />
+          {settled !== null && settled !== 0 ? (
+            <span
+              key={`delta-${view.handNumber}`}
+              className={`chip-delta ${settled > 0 ? "chip-delta--up" : "chip-delta--down"}`}
+            >
+              {settled > 0 ? `+${settled}` : settled}
+            </span>
+          ) : null}
+        </span>
         <span className="phone__wall">{view.wallCount} left</span>
         <span className="phone__bar-gap" />
         {/* Which screen this is, of the ones a swipe moves through. */}
@@ -1010,11 +919,20 @@ export function PhoneView({
           type="button"
           className="btn btn--sm btn--ghost phone__toggle phone__summary-btn"
           aria-pressed={summaryOpen}
-          aria-label={summaryOpen ? "Put away chips and achievements" : "Show chips and achievements"}
-          title="Chips and achievements — or swipe right past the discards"
+          aria-label={
+            view.run
+              ? `${summaryOpen ? "Put away" : "Show"} objectives: ${objectivesMet(view.run)} of ${view.run.objectives.length} met`
+              : "Objectives"
+          }
+          title="Objectives, chips and achievements — or swipe right past the discards"
           onClick={() => setPage((current) => (current === "summary" ? "hand" : "summary"))}
         >
-          <TrophyIcon />
+          <ObjectivesIcon />
+          {view.run ? (
+            <span className="phone__objectives-count" aria-hidden>
+              {objectivesMet(view.run)}/{view.run.objectives.length}
+            </span>
+          ) : null}
         </button>
         <button
           type="button"
@@ -1040,9 +958,8 @@ export function PhoneView({
               layout={layout}
               display={display}
               sort={order}
-              table={tableName(view.roomId)}
               name={me.occupant.name ?? ""}
-              onRename={(next) => api.control({ type: "rename", seat, name: next })}
+              onRename={(next) => api.act({ type: "rename", name: next })}
               busy={api.busy}
               error={api.error}
               onLeave={() => void api.leave()}
@@ -1051,16 +968,10 @@ export function PhoneView({
         ) : null}
       </header>
 
-      {/* The play: the tile in question, what to do, and the clock. */}
+      {/* The play: the tile in question, and what to do. */}
       <div className="phone__status phone__now">
         {lastPlayed}
         {promptLine}
-        {/* Always there, empty or not, so the clock or Hurry up arriving in it
-            never moves the tile and the words above. */}
-        <span className="phone__now-row">
-          {turnTimer}
-          {hurryButton}
-        </span>
       </div>
 
       {exposed}
@@ -1068,6 +979,7 @@ export function PhoneView({
       {docked || pondsOpen ? (
         <MiniPonds
           players={view.players}
+          dealer={view.dealer}
           you={seat}
           newestId={view.lastPlayed?.tile.id ?? null}
           order={display.pondOrder}
@@ -1087,23 +999,17 @@ export function PhoneView({
         {/* The skip link's target: past the bar, to the moves and the hand. */}
         <SkipTarget />
         <div className="phone__controls">
+          {/* What the round asks for, in the space the buttons use while there is nothing to decide. */}
+          {idle && !armed && view.run ? (
+            <ObjectiveList objectives={view.run.objectives} compact />
+          ) : null}
           {display.playLog === "on" && idle ? (
             <PlayLog log={view.log} hand={view.handNumber} players={view.players} />
           ) : null}
           {faanOpen && winOnOffer ? <FaanPreview score={winOnOffer} /> : null}
           {view.paused ? (
             <div className="confirm-bar confirm-bar--note phone__paused" role="status">
-              <span className="confirm-bar__text">Paused by the table. Your clock has stopped.</span>
-            </div>
-          ) : null}
-          {standIn > 0 ? (
-            <div className="confirm-bar confirm-bar--note" role="status">
-              <span className="confirm-bar__text">
-                The computer played {standIn} {standIn === 1 ? "turn" : "turns"} for you.
-              </span>
-              <button type="button" className="btn btn--sm btn--ghost" onClick={() => setStandInSeen(standIn)}>
-                OK
-              </button>
+              <span className="confirm-bar__text">Paused on the tablet. The hand waits as it is.</span>
             </div>
           ) : null}
           {armedTile && yourTurn ? (
@@ -1128,12 +1034,7 @@ export function PhoneView({
               <ClaimChoices
                 options={view.claim.options}
                 discard={view.lastDiscard.tile.code}
-                deadlineIn={view.claim.deadlineIn}
-                fresh={view.version}
-                allowance={view.claim.allowance}
-                onMoreTime={view.claim.canExtend ? () => void api.act({ type: "moreTime" }) : undefined}
                 busy={api.busy || view.paused}
-                running={!view.paused}
                 onClaim={(optionId) => {
                   setPreview(null);
                   void api.act({ type: "claim", optionId });
@@ -1144,9 +1045,7 @@ export function PhoneView({
               />
             ) : (
               <>
-                {view.phase === "handOver" ? (
-                  <ReadyUp view={view} seat={seat} nameOf={nameOf} busy={api.busy} onReady={ready} />
-                ) : null}
+                {onward}
                 {view.actions?.canWin ? (
                   <button
                     type="button"
@@ -1189,7 +1088,7 @@ export function PhoneView({
             hand={me.hand}
             melds={me.melds}
             seats={view.players}
-            seatWind={seatWind(seat)}
+            seatWind={seatWind(seat, view.dealer)}
             roundWind={view.roundWind}
             config={view.config}
           />
@@ -1254,17 +1153,8 @@ export function PhoneView({
           seat={seat}
           nameOf={nameOf}
           onHide={() => setResultAside(resultKey)}
-          ready={
-            view.phase === "handOver" ? (
-              <ReadyUp view={view} seat={seat} nameOf={nameOf} busy={api.busy} onReady={ready} />
-            ) : null
-          }
+          onward={onward}
         />
-      ) : null}
-      {hurriedBy !== null ? (
-        <div className="phone__hurry" role="alert">
-          <span className="phone__hurry-text">{hurriedBy} says hurry up!</span>
-        </div>
       ) : null}
       {zoomed && hasSets ? (
         <button
@@ -1274,7 +1164,7 @@ export function PhoneView({
           onClick={() => setZoomed(false)}
         >
           <span className="phone__zoom-sets">{sets}</span>
-          {me.flowers.some((t) => bonusClass(t.code, me)) ? (
+          {me.flowers.some((t) => bonusClass(t.code, me, view.dealer)) ? (
             <span className="phone__zoom-note">Faded flowers score nothing for your seat.</span>
           ) : null}
         </button>
@@ -1288,7 +1178,7 @@ export function PhoneView({
           style={{ left: "50%", top: "45%" }}
         />
       ) : null}
-      <AchievementToasts view={view} mine={seat} />
+      <AchievementToasts view={view} />
       {forming && !forming.landed ? (
         <FormingMeld key={forming.key} meld={forming.meld} onDone={forming.land} />
       ) : null}

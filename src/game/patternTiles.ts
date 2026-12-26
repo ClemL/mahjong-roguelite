@@ -5,7 +5,7 @@
  * — a flush, all sets, a concealed hand — is the hand itself, already shown.
  */
 import type { PatternHit } from "./scoring";
-import { DRAGONS, type Seat, type TileCode, seatWind } from "./tiles";
+import { DRAGONS, type Seat, type TileCode, seatWind, windPosition } from "./tiles";
 
 /** The most tiles shown beside one pattern: a kong. */
 export const PATTERN_TILE_LIMIT = 4;
@@ -17,6 +17,8 @@ export interface ScoredHand {
   /** The tile the hand was won on, when it is known. */
   winningTile: TileCode | null;
   seat: Seat;
+  /** Who was dealing; the first seat if left out. */
+  dealer?: Seat;
   roundWind: TileCode;
 }
 
@@ -40,16 +42,16 @@ export function patternTiles(patterns: readonly PatternHit[], hand: ScoredHand):
         tiles = dragonSets[dragons++]?.codes ?? null;
         break;
       case "seatWind":
-        tiles = tripletOf(seatWind(hand.seat));
+        tiles = tripletOf(seatWind(hand.seat, hand.dealer));
         break;
       case "roundWind":
         tiles = tripletOf(hand.roundWind);
         break;
       case "ownFlower":
-        tiles = held(FLOWER_SET[hand.seat]);
+        tiles = held(FLOWER_SET[windPosition(hand.seat, hand.dealer ?? 0)]);
         break;
       case "ownSeason":
-        tiles = held(SEASON_SET[hand.seat]);
+        tiles = held(SEASON_SET[windPosition(hand.seat, hand.dealer ?? 0)]);
         break;
       case "flowerSet":
         tiles = FLOWER_SET;

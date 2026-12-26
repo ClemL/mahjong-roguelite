@@ -16,12 +16,10 @@
 @import "./styles/changelog.css";
 @import "./styles/themes.css";
 @import "./styles/appearance.css";
-@import "./styles/lobby.css";
 @import "./styles/table-view.css";
 @import "./styles/phone.css";
 @import "./styles/device.css";
 @import "./styles/pacing.css";
-@import "./styles/gathering.css";
 @import "./styles/settings.css";
 @import "./styles/film.css";
 @import "./styles/felt.css";
@@ -32,7 +30,7 @@
 @import "./styles/results.css";
 @import "./styles/wall.css";
 @import "./styles/tile-reference.css";
-@import "./styles/hurry.css";
+@import "./styles/run.css";
 @import "./styles/ponds.css";
 @import "./styles/achievements.css";
 @import "./styles/phone-layouts.css";

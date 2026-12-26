@@ -1,28 +1,24 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 import type { RoomView, SpeedLevel } from "@/game/room";
-import { type RuleConfig, othersPayHalfInPlay, roundsInGame } from "@/game/rules";
-import { SEAT_NAMES, type Seat, WINDS, roundName, seatWind, tileGlyph } from "@/game/tiles";
-import { tableName } from "@/game/tables";
+import { type RuleConfig, othersPayHalfInPlay } from "@/game/rules";
+import { type Seat, roundName, seatWind, tileGlyph } from "@/game/tiles";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { AppearanceApi } from "@/hooks/useAppearance";
 import type { FullscreenApi } from "@/hooks/useFullscreen";
 import { SIDE_PANES, type SidePane, type TabletDisplay, useFoldedPanes, useHiddenPanes } from "@/hooks/useLocalSetting";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
-import { QrCode } from "./QrCode";
+import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { roundLabel } from "./runText";
 import { Segmented, SwitchRow } from "./SettingControls";
 import { TableActions, TableMenu, WakeNote, occupantName } from "./TableControls";
-import { DIFFICULTY_OPTIONS, LIMITS, SPEEDS, rulesInForce } from "./TableSettings";
+import { SPEEDS, rulesInForce } from "./TableSettings";
 import { chipsOf } from "./TableEffects";
 import { joinNames, winnersOf } from "./TableResult";
-import { positionOf } from "./tableLayout";
 
 const SEATS: Seat[] = [0, 1, 2, 3];
-
-/** Screen edges by position; which seat is at which follows the table's rotation. */
-const EDGES = ["bottom", "right", "top", "left"];
 
 const ORDINALS = ["1st", "2nd", "3rd", "4th"];
 
@@ -39,24 +35,14 @@ export function standings(scores: readonly number[]): number[] {
   return scores.map((score) => scores.filter((other) => other > score).length);
 }
 
-/**
- * Where the game is: which dealership of how many. Four dealerships to each
- * wind round; a dealer who keeps the deal plays another hand in the same one.
- */
-export function gameProgress(view: Pick<RoomView, "roundWind" | "dealership" | "config">): {
-  deal: number;
-  total: number;
-} {
-  const total = roundsInGame(view.config) * 4;
-  const deal = Math.max(0, WINDS.indexOf(view.roundWind)) * 4 + view.dealership + 1;
-  return { deal: Math.min(deal, total), total };
-}
+/** Dealerships in a round: one for each seat, the player's first. */
+const DEALERSHIPS = 4;
 
 const PANE_TITLES: Record<SidePane, string> = {
   round: "Round",
   scores: "Scores",
   scoring: "Scoring",
-  join: "Join in",
+  objectives: "Objectives",
   settings: "Settings",
 };
 
@@ -128,10 +114,10 @@ function Card({
 /** The round, the dealership, the wall, and who the table is waiting on. */
 function RoundCard({ view, controls }: { view: RoomView; controls: PaneControls }) {
   const name = (seat: Seat) => occupantName(view.players[seat]);
-  const { deal, total } = gameProgress(view);
+  const deal = Math.min(view.dealership + 1, DEALERSHIPS);
   const doing =
     view.phase === "gameOver"
-      ? "The game is over"
+      ? "The round is over"
       : view.phase === "handOver"
         ? view.result?.type === "win" && view.result.winner !== null
           ? `${joinNames(winnersOf(view.result).map((w) => name(w.winner)))} won the hand`
@@ -148,27 +134,41 @@ function RoundCard({ view, controls }: { view: RoomView; controls: PaneControls 
         </span>
         <span className="side__roundtext">
           <strong>
-            {roundName(view.roundWind)} round · hand {view.handNumber}
+            {roundLabel(view.run)} · hand {view.handNumber}
           </strong>
           <span className="seat__meta">
-            Dealer {name(view.dealer)} · dealership {deal} of {total}
+            {roundName(view.roundWind)} wind · {name(view.dealer)} deals, {deal} of {DEALERSHIPS}
           </span>
           <span className="side__now">
             {view.wallCount} tiles left · <strong>{doing}</strong>
           </span>
         </span>
       </div>
-      {/* One pip per dealership, four to a wind: done, this one, still to come.
-          Told apart by shape as well as fill, and said in words above. */}
+      {/* One pip per dealership: done, this one, still to come. The round ends
+          when the deal has been past all four. Told apart by shape as well as
+          fill, and said in words above. */}
       <ol className="side__deals" aria-hidden>
-        {Array.from({ length: total }, (_, i) => (
+        {Array.from({ length: DEALERSHIPS }, (_, i) => (
           <li
             key={i}
             className={i + 1 < deal ? "side__deal side__deal--done" : i + 1 === deal ? "side__deal side__deal--now" : "side__deal"}
-            style={{ "--wind": Math.floor(i / 4) } as CSSProperties}
           />
         ))}
       </ol>
+    </Card>
+  );
+}
+
+/** What the round asks for, how each stands, and how far the run has got. */
+function ObjectivesCard({ view, controls }: { view: RoomView; controls: PaneControls }) {
+  if (!view.run) return null;
+  return (
+    <Card pane="objectives" controls={controls}>
+      <div className="side__run">
+        <RunTrack run={view.run} />
+        <MetCount run={view.run} />
+      </div>
+      <ObjectiveList objectives={view.run.objectives} />
     </Card>
   );
 }
@@ -210,18 +210,16 @@ function ScoreCard({ view, controls }: { view: RoomView; controls: PaneControls 
         </thead>
         <tbody>
           {SEATS.map((seat) => {
-            const occupant = view.players[seat].occupant;
             const change = last ? (last.payments[seat] ?? 0) : null;
             return (
               <tr key={seat} className={place[seat] === 0 ? "side__row side__row--lead" : "side__row"}>
                 <th scope="row">
                   <span className="side__who">
                     <span className="side__wind" aria-hidden>
-                      {tileGlyph(seatWind(seat))}
+                      {tileGlyph(seatWind(seat, view.dealer))}
                     </span>
                     <span className="side__name">{name(seat)}</span>
                     {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
-                    {occupant.away ? <span className="seat__badge">Away</span> : null}
                   </span>
                 </th>
                 <td className="side__num side__chips">{chipsOf(view.scores[seat])}</td>
@@ -281,77 +279,6 @@ function RulesCard({ config, controls }: { config: RuleConfig; controls: PaneCon
   );
 }
 
-/**
- * One code at a time, for a chair the computer is playing. Scanning it opens
- * that chair on the phone with a box for the newcomer's name; sitting down
- * takes the seat over, hand and all, and the next computer chair round the
- * table comes up. One code is what the person scanning needs: four would
- * leave them to work out which is theirs.
- */
-function JoinCard({
-  view,
-  seats,
-  controls,
-}: {
-  view: RoomView;
-  seats: Seat[];
-  controls: PaneControls;
-}) {
-  // Built in the browser: the page has no idea what host it is served from.
-  const [origin, setOrigin] = useState<string | null>(null);
-  useEffect(() => setOrigin(window.location.origin), []);
-
-  // The chair last asked for. Once somebody sits in it, the next computer
-  // chair after it takes its place.
-  const [wanted, setWanted] = useState<Seat>(seats[0]);
-  const after = (from: Seat) => seats.find((s) => s > from) ?? seats[0];
-  const seat = seats.includes(wanted) ? wanted : after(wanted);
-  const name = occupantName(view.players[seat]);
-  const more = seats.length - 1;
-
-  return (
-    <Card pane="join" controls={controls}>
-      <div className="side__code">
-        {origin ? (
-          <QrCode
-            value={`${origin}/room/${view.roomId}?pick=${seat}`}
-            label={`Scan to take over seat ${seat + 1}, ${SEAT_NAMES[seat]}, from ${name}`}
-            className="qr--side"
-          />
-        ) : (
-          <span className="qr qr--side qr--pending" aria-hidden />
-        )}
-        <div className="side__code-text">
-          <span className="side__code-name">
-            <span className="side__wind" aria-hidden>
-              {tileGlyph(seatWind(seat))}
-            </span>{" "}
-            {name}
-          </span>
-          <span className="seat__meta">
-            Seat {seat + 1} · {SEAT_NAMES[seat]} · {EDGES[positionOf(seat, view.settings.rotation)]} edge
-          </span>
-          <p className="side__note">Scan to take this chair over from the computer. You type your name on your phone.</p>
-          {more > 0 ? (
-            <>
-              <p className="side__note">
-                {more} more computer {more === 1 ? "chair" : "chairs"}: the next comes up once somebody sits here.
-              </p>
-              <button
-                type="button"
-                className="btn btn--sm btn--ghost side__another"
-                onClick={() => setWanted(after(seat))}
-              >
-                Another chair ›
-              </button>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 /** The settings touched mid-game; the rest stay behind the Settings button. */
 function SettingsCard({
   api,
@@ -383,22 +310,10 @@ function SettingsCard({
         onChange={(on) => display.setTurnGlow(on ? "on" : "off")}
       />
       <Segmented
-        label="Computer difficulty"
-        options={DIFFICULTY_OPTIONS}
-        value={view.settings.difficulty ?? "normal"}
-        onChange={(value) => void api.control({ type: "difficulty", value })}
-      />
-      <Segmented
         label="Computer speed"
         options={SPEEDS}
         value={`${view.settings.speed}` as `${SpeedLevel}`}
         onChange={(value) => void api.control({ type: "speed", value: Number(value) })}
-      />
-      <Segmented
-        label="Turn time limit"
-        options={LIMITS}
-        value={String(view.settings.turnLimit)}
-        onChange={(value) => void api.control({ type: "turnLimit", value: Number(value) })}
       />
     </Card>
   );
@@ -406,9 +321,8 @@ function SettingsCard({
 
 /**
  * Beside the squared felt on a widescreen tablet: the bar's controls, and
- * what there was no room for — where the game stands, the scores, the rules a
- * win is paid under, the settings reached for mid-game, and a code for each
- * chair the computer is playing so somebody arriving late can take it over.
+ * what there was no room for — the round's objectives, where it stands, the
+ * chips, the rules a win is paid under, and the settings reached for mid-game.
  */
 export function TableSide({
   api,
@@ -429,16 +343,15 @@ export function TableSide({
   display: TabletDisplay;
   fullscreen: FullscreenApi;
 }) {
-  const computer = SEATS.filter((seat) => view.players[seat].occupant.kind === "ai");
   const panes = useHiddenPanes();
   const folds = useFoldedPanes();
   const shown = (pane: SidePane) => !panes.hidden.includes(pane);
   const controls: PaneControls = { onHide: panes.hide, folded: folds.folded, onFold: folds.toggle };
 
   return (
-    <aside className="side" aria-label={`${tableName(view.roomId)}: the game`}>
+    <aside className="side" aria-label="The run">
       <header className="side__head">
-        <span className="tableview__code">{tableName(view.roomId)}</span>
+        <span className="tableview__code">{roundLabel(view.run)}</span>
         <span className="topbar__spacer" />
         <div className="actions">
           <TableActions api={api} view={view} sheet={sheet} />
@@ -456,14 +369,12 @@ export function TableSide({
       <div className="side__body">
         <div className="side__cols">
           <div className="side__col">
+            {shown("objectives") ? <ObjectivesCard view={view} controls={controls} /> : null}
             {shown("round") ? <RoundCard view={view} controls={controls} /> : null}
             {shown("scores") ? <ScoreCard view={view} controls={controls} /> : null}
-            {shown("scoring") ? <RulesCard config={view.config} controls={controls} /> : null}
           </div>
           <div className="side__col">
-            {shown("join") && computer.length > 0 ? (
-              <JoinCard view={view} seats={computer} controls={controls} />
-            ) : null}
+            {shown("scoring") ? <RulesCard config={view.config} controls={controls} /> : null}
             {shown("settings") ? (
               <SettingsCard api={api} view={view} sound={sound} display={display} controls={controls} />
             ) : null}

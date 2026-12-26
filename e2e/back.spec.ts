@@ -1,22 +1,8 @@
-import { type Browser, type Page, expect, test } from "@playwright/test";
-import { PHONE_LANDSCAPE, TABLET, deviceAddress, presetPreferences, resetTable, watchErrors } from "./helpers";
+import { type Page, expect, test } from "@playwright/test";
+import { TABLET, finish, gather, open, startRun } from "./helpers";
 
-/** Shared with the lobby and phone-fit specs; specs run one at a time and each resets it first. */
-const ROOM = "TABLE1";
 /** Close to square: the felt runs edge to edge and the table's controls sit in its corners. */
 const FOLDABLE = { width: 930, height: 780 };
-
-async function open(browser: Browser, viewport: { width: number; height: number }, touch: boolean) {
-  const context = await browser.newContext({
-    viewport,
-    hasTouch: touch,
-    isMobile: touch,
-    extraHTTPHeaders: { "x-forwarded-for": deviceAddress() },
-  });
-  const page = await context.newPage();
-  await presetPreferences(page, {});
-  return { context, page, errors: watchErrors(page) };
-}
 
 /** Back closes the dialog, and the page under it stays where it was. */
 async function backCloses(page: Page, name: string | RegExp) {
@@ -44,7 +30,7 @@ async function expectSkipLink(page: Page, landsBefore: string) {
 }
 
 test("Back closes the start page's changelog, tile sheet and film, and leaves the page alone", async ({ browser }) => {
-  const start = await open(browser, TABLET, false);
+  const start = await open(browser, TABLET);
   await start.page.goto("/");
   await start.page.locator(".build-info__latest").click();
   await backCloses(start.page, "Changelog");
@@ -56,12 +42,11 @@ test("Back closes the start page's changelog, tile sheet and film, and leaves th
   await start.page.locator(".build-info__latest").click();
   await start.page.getByRole("dialog", { name: "Changelog" }).getByRole("button", { name: "Close" }).click();
   await expect.poll(() => start.page.evaluate(() => history.state?.__overlay ?? null)).toBeNull();
-  expect(start.errors).toEqual([]);
-  await start.context.close();
+  await finish(start);
 });
 
 test("closing the changelog, by Back or Escape, leaves the start page where it was scrolled while it was open", async ({ browser }) => {
-  const start = await open(browser, TABLET, false);
+  const start = await open(browser, TABLET);
   await start.page.goto("/");
   await start.page.addStyleTag({ content: "body { min-height: 400vh; }" });
   const changelog = start.page.getByRole("dialog", { name: "Changelog" });
@@ -80,64 +65,38 @@ test("closing the changelog, by Back or Escape, leaves the start page where it w
     expect(await start.page.evaluate(() => Math.round(window.scrollY)), `after ${close}`).toBe(900);
     expect(await start.page.evaluate(() => history.scrollRestoration)).toBe("auto");
   }
-  expect(start.errors).toEqual([]);
-  await start.context.close();
+  await finish(start);
 });
 
-test("on a phone, Back closes the settings drawer and the film opened from it; the skip link reaches the seats", async ({
-  browser,
-  request,
-}) => {
-  await resetTable(request, ROOM);
-  const kris = await open(browser, PHONE_LANDSCAPE, true);
-  await kris.page.goto(`/room/${ROOM}?seat=0&name=Kris`);
-  await expect(kris.page.getByRole("list", { name: "Seats" })).toBeVisible();
-
-  await expectSkipLink(kris.page, '[aria-label="Seats"]');
-
+test("on the phone, Back closes the settings drawer and the film opened from it", async ({ browser }) => {
+  const { table, kris } = await gather(browser);
+  await startRun(table.page, kris.page);
   await kris.page.getByRole("button", { name: "Settings" }).first().click();
   await backCloses(kris.page, "Settings");
   await kris.page.getByRole("button", { name: "Settings" }).first().click();
   await kris.page.getByRole("button", { name: "Watch the film" }).click();
   await backCloses(kris.page, "How mahjong works");
   await expect(kris.page.getByRole("dialog")).toHaveCount(0);
-  expect(kris.errors).toEqual([]);
-  await kris.context.close();
+  await finish(table, kris);
 });
 
-test("in a game, the phone's skip link lands on its moves, and Back closes the table's corner menu", async ({
-  browser,
-  request,
-}) => {
-  await resetTable(request, ROOM);
-  const kris = await open(browser, PHONE_LANDSCAPE, true);
-  await kris.page.goto(`/room/${ROOM}?seat=0&name=Kris`);
-  const table = await open(browser, FOLDABLE, false);
-  await table.page.goto(`/room/${ROOM}?seat=table`);
-  await expect(table.page.getByText("1 of 4 seated")).toBeVisible();
-
-  await expectSkipLink(table.page, '[aria-label="Seats"]');
-
-  await table.page.getByRole("button", { name: /^(Deal|Play the computer)$/ }).click();
-  const skipDeal = table.page.getByRole("button", { name: "Skip the deal" });
-  if (await skipDeal.isVisible().catch(() => false)) await skipDeal.click();
-  await expect(kris.page.locator(".phone__hand")).toBeVisible();
+test("the skip links land past the controls, and Back closes the table's corner menu", async ({ browser }) => {
+  const { table, kris } = await gather(browser, { tablet: FOLDABLE });
+  await table.page.reload();
+  await expect(table.page.getByRole("heading", { name: "Kris is seated" })).toBeVisible();
+  await expectSkipLink(table.page, ".gather__foot");
+  await startRun(table.page, kris.page);
 
   // A fresh load, so Tab starts from the top rather than from the last press.
   await kris.page.reload();
   await expect(kris.page.locator(".phone__hand")).toBeVisible();
   await expectSkipLink(kris.page, ".phone__dock");
 
-  const menu = table.page.getByRole("button", { name: /^Table menu/ });
-  await menu.click();
-  await expect(table.page.getByRole("button", { name: "Redeal" })).toBeVisible();
+  await table.page.getByRole("button", { name: /^Table menu/ }).click();
+  await expect(table.page.getByRole("button", { name: "Change phone" })).toBeVisible();
   const url = table.page.url();
   await table.page.goBack();
-  await expect(table.page.getByRole("button", { name: "Redeal" })).toHaveCount(0);
+  await expect(table.page.getByRole("button", { name: "Change phone" })).toHaveCount(0);
   expect(table.page.url()).toBe(url);
-
-  for (const side of [table, kris]) {
-    expect(side.errors, side.errors.join("\n")).toEqual([]);
-    await side.context.close();
-  }
+  await finish(table, kris);
 });

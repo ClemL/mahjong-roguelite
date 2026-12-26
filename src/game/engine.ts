@@ -13,10 +13,9 @@ import {
   type TileCode,
   WINDS,
   buildTileSet,
-  flowerOwner,
   isFlower,
   nextSeat,
-  seatWind,
+  windName,
   sortTiles,
   tileName,
 } from "./tiles";
@@ -168,8 +167,10 @@ export interface GameOptions {
   config?: RuleConfig;
   /** Seat controlled by the player. Defaults to East. */
   humanSeat?: Seat;
+  /** The wind the game opens in. Defaults to East. */
+  roundWind?: TileCode;
   /**
-   * Deal the first hand straight away. A multiplayer room opens undealt and
+   * Deal the first hand straight away. A table opens undealt and
    * waits in its lobby until everyone has sat down, so it passes `false`.
    */
   deal?: boolean;
@@ -242,7 +243,7 @@ function replaceFlowers(state: GameState, seat: Seat): boolean {
     if (!flower) return true;
     p.hand = p.hand.filter((t) => t.id !== flower.id);
     p.flowers.push(flower);
-    log(state, seat, `${SEAT_NAMES[seat]} reveals ${tileName(flower.code)}`);
+    log(state, seat, `${windName(seat, state.dealer)} reveals ${tileName(flower.code)}`);
     const replacement = drawBack(state);
     if (!replacement) return false;
     p.hand.push(replacement);
@@ -269,7 +270,7 @@ export function createGame(options: GameOptions = {}): GameState {
     })),
     wall: [],
     dealer: 0,
-    roundWind: WINDS[0],
+    roundWind: options.roundWind ?? WINDS[0],
     dealership: 0,
     handNumber: 0,
     turn: 0,
@@ -332,7 +333,7 @@ export function startHand(previous: GameState): GameState {
   log(
     state,
     null,
-    `Hand ${state.handNumber} — ${SEAT_NAMES[state.dealer]} deals, ${SEAT_NAMES[WINDS.indexOf(state.roundWind) as Seat]} round`,
+    `Hand ${state.handNumber} — ${windName(state.dealer, state.dealer)} deals, ${SEAT_NAMES[WINDS.indexOf(state.roundWind) as Seat]} round`,
   );
 
   // The dealer takes the 14th tile and opens play.
@@ -437,6 +438,7 @@ function buildWinContext(
     flowers: p.flowers,
     winningTile,
     seat,
+    dealer: state.dealer,
     roundWind: state.roundWind,
     selfDrawn,
     robbingKong,
@@ -525,7 +527,7 @@ export function discard(previous: GameState, seat: Seat, tileId: string): GameSt
   state.lastDiscard = { tile, from: seat };
   state.drawnTileId = null;
   state.drawWasReplacement = false;
-  log(state, seat, `${SEAT_NAMES[seat]} discards ${tileName(tile.code)}`, {
+  log(state, seat, `${windName(seat, state.dealer)} discards ${tileName(tile.code)}`, {
     kind: "discard",
     tiles: [tile.code],
   });
@@ -544,7 +546,7 @@ export function declareConcealedKong(previous: GameState, seat: Seat, code: Tile
   if (!tiles) return state;
   p.hand = removeTiles(p.hand, tiles);
   p.melds.push({ type: "kong", tiles, concealed: true });
-  log(state, seat, `${SEAT_NAMES[seat]} declares a concealed kong of ${tileName(code)}`, {
+  log(state, seat, `${windName(seat, state.dealer)} declares a concealed kong of ${tileName(code)}`, {
     kind: "kong",
     tiles: tiles.map((t) => t.code),
   });
@@ -568,7 +570,7 @@ export function declareAddedKong(previous: GameState, seat: Seat, code: TileCode
     state.lastDiscard = { tile: tiles[0], from: seat };
     state.pendingClaims = robbers;
     state.phase = "claiming";
-    log(state, seat, `${SEAT_NAMES[seat]} adds to the kong of ${tileName(code)}`);
+    log(state, seat, `${windName(seat, state.dealer)} adds to the kong of ${tileName(code)}`);
     return state;
   }
 
@@ -577,7 +579,7 @@ export function declareAddedKong(previous: GameState, seat: Seat, code: TileCode
   pung.tiles.push(tiles[0]);
   pung.fromAddedKong = true;
   pung.claimedTileId = tiles[0].id;
-  log(state, seat, `${SEAT_NAMES[seat]} adds to the kong of ${tileName(code)}`, {
+  log(state, seat, `${windName(seat, state.dealer)} adds to the kong of ${tileName(code)}`, {
     kind: "kong",
     tiles: pung.tiles.map((t) => t.code),
   });
@@ -599,7 +601,7 @@ function finishAddedKong(state: GameState, seat: Seat, tile: Tile): void {
   state.lastDiscard = null;
   state.pendingClaims = [];
   // Noted as a play, as an unrobbable added kong is, so a replay of the hand has the set.
-  log(state, seat, `${SEAT_NAMES[seat]} completes the kong of ${tileName(tile.code)}`, {
+  log(state, seat, `${windName(seat, state.dealer)} completes the kong of ${tileName(tile.code)}`, {
     kind: "kong",
     tiles: pung.tiles.map((t) => t.code),
   });
@@ -664,6 +666,7 @@ function winOptionFor(
     flowers: p.flowers,
     winningTile: tile.code,
     seat,
+    dealer: state.dealer,
     roundWind: state.roundWind,
     selfDrawn: false,
     robbingKong,
@@ -875,7 +878,7 @@ export function resolveClaims(previous: GameState, decisions: ClaimDecision[]): 
   log(
     state,
     winner.seat,
-    `${SEAT_NAMES[winner.seat]} claims ${tileName(tile.code)} for a ${winner.option.type}`,
+    `${windName(winner.seat, state.dealer)} claims ${tileName(tile.code)} for a ${winner.option.type}`,
     { kind: meld.type, tiles: meld.tiles.map((t) => t.code), from: discarder },
   );
 
@@ -942,6 +945,7 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
       flowers: p.flowers,
       winningTile: tile.code,
       seat,
+      dealer: state.dealer,
       roundWind: state.roundWind,
       selfDrawn: false,
       robbingKong: robbing,
@@ -997,7 +1001,7 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
   state.pendingClaims = [];
   state.robbingKongTile = null;
   for (const { winner, score } of wins) {
-    log(state, winner, `${SEAT_NAMES[winner]} wins ${score.faan} faan (${score.value} points) off ${SEAT_NAMES[discarder]}`, {
+    log(state, winner, `${windName(winner, state.dealer)} wins ${score.faan} faan (${score.value} points) off ${windName(discarder, state.dealer)}`, {
       kind: "win",
       tiles: [tile.code],
       from: discarder,
@@ -1056,7 +1060,7 @@ function settleWin(
   log(
     state,
     winner,
-    `${SEAT_NAMES[winner]} wins ${score.faan} faan (${value} points) ${selfDrawn ? "self-drawn" : `off ${SEAT_NAMES[from!]}`}`,
+    `${windName(winner, state.dealer)} wins ${score.faan} faan (${value} points) ${selfDrawn ? "self-drawn" : `off ${windName(from!, state.dealer)}`}`,
     {
       kind: "win",
       tiles: !selfDrawn && state.lastDiscard ? [state.lastDiscard.tile.code] : [],
@@ -1284,12 +1288,6 @@ export function nextHand(previous: GameState): GameState {
 
 export function handSizeTarget(p: PlayerState): number {
   return 13 - 3 * p.melds.length;
-}
-
-export function seatLabel(state: GameState, seat: Seat): string {
-  const wind = seatWind(seat);
-  const isDealer = state.dealer === seat;
-  return `${SEAT_NAMES[seat]}${isDealer ? " (dealer)" : ""}${wind === state.roundWind ? "" : ""}`;
 }
 
 export { log as appendLog };

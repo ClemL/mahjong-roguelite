@@ -17,23 +17,15 @@ const ENTRY_MS = 420;
 const FLOWER_MS = 650;
 /** Between the tiles of one stack of four, so the stack reads as four tiles. */
 const WITHIN_STACK_MS = 45;
-/** Without a table screen nothing waits for the deal, so it runs short. */
-const QUICK_STEP_MS = 260;
-const QUICK_FLOWER_MS = 420;
-
 /**
  * When each of this seat's four stacks lands, in milliseconds from the deal:
- * three stacks of four tiles and a last single tile. With a table screen they
- * land when the table's deal reaches this seat's rack — dealer first, round
- * the table — so the phone fills as the table shows the stacks arriving.
+ * three stacks of four tiles and a last single tile. They land when the
+ * tablet's deal reaches this seat's rack — dealer first, round the table — so
+ * the phone fills as the table shows the stacks arriving.
  */
-export function stackLandings(seat: Seat, dealer: Seat, withTable: boolean): number[] {
+export function stackLandings(seat: Seat, dealer: Seat): number[] {
   const turn = (((seat - dealer) % 4) + 4) % 4;
-  return [0, 1, 2, 3].map((k) =>
-    withTable
-      ? WALL_BUILD_MS + (k * 4 + turn) * DEAL_STEP_MS + DEAL_FLIGHT_MS
-      : 200 + k * QUICK_STEP_MS,
-  );
+  return [0, 1, 2, 3].map((k) => WALL_BUILD_MS + (k * 4 + turn) * DEAL_STEP_MS + DEAL_FLIGHT_MS);
 }
 
 /** Which stack the tile in this place in the hand arrived in: four, four, four, then the rest. */
@@ -42,12 +34,11 @@ export function stackOf(slot: number): number {
 }
 
 /**
- * When an opening flower is laid down. With a table screen, at its turn in
- * the table's order — every seat's flowers, dealer first — once the deal is
- * done; without one, one after another as soon as this hand has landed.
+ * When an opening flower is laid down: at its turn in the table's order —
+ * every seat's flowers, dealer first — once the deal is done.
  */
-export function flowerLanding(order: number, ownIndex: number, withTable: boolean, lastStack: number): number {
-  return withTable ? DEAL_MS + order * FLOWER_STEP_MS : lastStack + 400 + ownIndex * QUICK_FLOWER_MS;
+export function flowerLanding(order: number): number {
+  return DEAL_MS + order * FLOWER_STEP_MS;
 }
 
 function still(): boolean {
@@ -82,12 +73,12 @@ export function useDealIn(view: RoomView, seat: Seat, root: RefObject<HTMLElemen
       const s = ((view.dealer + i) % 4) as Seat;
       for (const t of view.players[s].flowers) order.set(t.id, order.size);
     }
-    // With a table screen the deal is the table's: the phone starts its clock
-    // where the table's is, and has nothing to show once the table is done.
-    let started: number | null = fresh ? Date.now() : null;
-    if (fresh && view.tablePresent) {
+    // The deal is the table's: the phone starts its clock where the table's is,
+    // and has nothing to show once the table is done.
+    let started: number | null = null;
+    if (fresh && view.openingLeft > 0) {
       const shown = DEAL_MS + order.size * FLOWER_STEP_MS;
-      started = view.openingLeft > 0 ? Date.now() - Math.max(0, shown - view.openingLeft) : null;
+      started = Date.now() - Math.max(0, shown - view.openingLeft);
     }
     // Flowers already out when a hand is first seen mid-play were laid down
     // before this phone was looking; only new ones rise.
@@ -109,8 +100,7 @@ export function useDealIn(view: RoomView, seat: Seat, root: RefObject<HTMLElemen
     running.current = [];
   }, []);
 
-  const withTable = view.tablePresent;
-  const landings = stackLandings(seat, view.dealer, withTable);
+  const landings = stackLandings(seat, view.dealer);
 
   // The hand: every tile in it, face up or face down, placed by where it sits.
   useLayoutEffect(() => {
@@ -152,7 +142,7 @@ export function useDealIn(view: RoomView, seat: Seat, root: RefObject<HTMLElemen
       const el = tiles[i];
       if (!el || still() || typeof el.animate !== "function") return;
       const opening = started !== null && order.has(flower.id);
-      const at = opening ? flowerLanding(order.get(flower.id)!, i, withTable, landings[3]) - elapsed : FLOWER_MS;
+      const at = opening ? flowerLanding(order.get(flower.id)!) - elapsed : FLOWER_MS;
       const delay = at - FLOWER_MS;
       if (delay + FLOWER_MS <= 0) return;
       running.current.push(
@@ -171,7 +161,7 @@ export function useDealIn(view: RoomView, seat: Seat, root: RefObject<HTMLElemen
   // Once anyone has thrown, or the table has finished or skipped its deal,
   // play is under way: nothing is left waiting to arrive.
   const thrown = view.players.some((p) => p.discards.length > 0 || p.melds.length > 0);
-  const tableDone = view.tablePresent && view.openingLeft === 0;
+  const tableDone = view.openingLeft === 0;
   useLayoutEffect(() => {
     if (thrown || tableDone) finish();
   }, [thrown, tableDone, finish]);

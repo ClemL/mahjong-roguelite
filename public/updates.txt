@@ -136,3 +136,4 @@
 2026-11-28T18:23:00Z - New app icon: a fanned hand of three tiles on the felt, on the home screen, in the browser tab and in the installed app
 2026-11-29T00:10:00Z - Android Back closes what is open instead of leaving the table: the settings drawer, the changelog, the tile sheet, the film, the table's corner menu and the hand replay; and a Skip to content link leads past the lobby's header and the phone's bar to the seats and the hand
 2026-12-13T16:07:00Z - Closing a menu or dialog no longer scrolls the page back to where it was when it opened
+2026-12-26T17:02:00Z - Mahjong Roguelite: a solo run played on a tablet and one phone. Open every round as East, meet its objectives before the deal comes back to you, and clear four rounds to win; each round asks for one more. Your progress is kept between runs, and playing with other people is gone

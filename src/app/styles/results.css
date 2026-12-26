@@ -162,11 +162,27 @@
   margin: 0 auto;
 }
 
+/* Held to the foot of the screen while the card runs past it: a round with
+   several objectives is taller than a tablet, and the way on must stay in reach. */
 .result-sheet__actions {
+  position: sticky;
+  bottom: -12px;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 10px;
+  margin: 0 -24px -18px;
+  padding: 10px 24px 18px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0 0 18px 18px;
+  background: var(--modal-bg);
+}
+
+/* Two abreast where there is room for both. */
+.result-sheet__objectives .objectives {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
 }
 
 .result-sheet__actions .btn {
@@ -1116,54 +1132,4 @@
   }
 }
 
-/* --------------------------------------------------- ready for the next */
 
-/* Each phone says it is ready; the last one deals. Ticked in words as well as
-   in colour, so it never rests on the green. */
-.ready {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-
-.ready__btn {
-  min-height: 40px;
-  padding-inline: 18px;
-}
-
-.ready__note {
-  font-size: calc(12px * var(--text-scale, 1));
-  font-weight: 500;
-  color: var(--ink-dim);
-}
-
-.ready--done {
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--chip-pos);
-  color: var(--ink);
-  font-size: calc(13px * var(--text-scale, 1));
-  font-weight: 700;
-}
-
-/* At the head of the result's table column, across its width. */
-.phone-result__table > .ready {
-  margin-bottom: 4px;
-}
-
-.phone-result__table > .ready > .ready__btn {
-  flex: 1 1 100%;
-}
-
-.phone-result__table > .ready--done {
-  justify-content: center;
-  text-align: center;
-}
-
-.result-sheet__ready {
-  display: block;
-  margin-top: 2px;
-  font-size: calc(12px * var(--text-scale, 1));
-  color: var(--ink-dim);
-}

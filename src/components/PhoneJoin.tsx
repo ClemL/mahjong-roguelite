@@ -1,0 +1,159 @@
+"use client";
+
+import { type FormEvent, useEffect, useId, useState } from "react";
+import { DEFAULT_PLAYER_NAME, NAME_LENGTH } from "@/game/room";
+import { primeAudio } from "@/game/sound";
+import { PLAYER_NAME, SEAT_HANDLE, profileId, recall, remember } from "@/hooks/device";
+import { useAppearance } from "@/hooks/useAppearance";
+import { useFullscreen } from "@/hooks/useFullscreen";
+import { usePhoneDisplay } from "@/hooks/useLocalSetting";
+import { usePhoneLayout } from "@/hooks/usePhoneLayout";
+import { useProgress } from "@/hooks/useProgress";
+import type { RoomApi } from "@/hooks/useRoom";
+import type { SoundToggle } from "@/hooks/useRoomSound";
+import { useTableLook } from "@/hooks/useTableLook";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import type { DeviceView } from "@/server/runs";
+import { ProgressTotals } from "./Objectives";
+import { PhoneSettings } from "./PhoneSettings";
+import { SettingsMenu } from "./SettingsMenu";
+
+/** Sitting down: a name, already filled in for anyone who has played before, and their record so far. */
+export function PhoneJoin({
+  ticket,
+  why,
+  onSeated,
+}: {
+  /** Out of the code just scanned; without one there is no table to sit at. */
+  ticket: string | null;
+  /** Why this phone is no longer in its seat, if it was in one. */
+  why: string | null;
+  onSeated: (handle: string) => void;
+}) {
+  const id = useId();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const progress = useProgress(true);
+  useEffect(() => setName(recall(PLAYER_NAME) ?? ""), []);
+
+  const sit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ticket || busy) return;
+    setBusy(true);
+    setError(null);
+    // The tap that sits down is the one that may start sound.
+    primeAudio();
+    try {
+      const response = await fetch("/api/runs/join", {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${ticket}` },
+        body: JSON.stringify({ name: name.trim(), profile: profileId(), current: recall(SEAT_HANDLE) }),
+      });
+      const body = (await response.json()) as { handle?: string; error?: string };
+      if (!response.ok || !body.handle) throw new Error(body.error ?? "Could not sit down");
+      remember(PLAYER_NAME, name.trim() || null);
+      onSeated(body.handle);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not reach the table");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="phone-join">
+      <section className="phone-join__form">
+        <h1 className="phone-join__title">{ticket ? "Sit down" : "Scan the tablet’s code"}</h1>
+        {why ? <p className="lobby__warn">{why}</p> : null}
+        {ticket ? (
+          <form onSubmit={(e) => void sit(e)} className="phone-join__fields">
+            <label className="field" htmlFor={id}>
+              <span className="field__label">Your name</span>
+            </label>
+            <input
+              id={id}
+              className="field__input"
+              value={name}
+              maxLength={NAME_LENGTH}
+              placeholder={DEFAULT_PLAYER_NAME}
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button type="submit" className="btn btn--primary btn--deal" disabled={busy}>
+              {busy ? "Sitting down…" : "Sit down"}
+            </button>
+          </form>
+        ) : (
+          <p className="notice__text">
+            Open this site on a tablet, press “Be the table”, and point this phone’s camera at the code it
+            shows. Your hand comes up here. <a href="/">Start page</a>
+          </p>
+        )}
+        {error ? <p className="lobby__error">{error}</p> : null}
+      </section>
+      <section className="phone-join__progress" aria-labelledby={`${id}-progress`}>
+        <h2 className="phone-join__heading" id={`${id}-progress`}>
+          Your progress
+        </h2>
+        <ProgressTotals progress={progress} />
+      </section>
+    </div>
+  );
+}
+
+/** Seated, with no run dealt yet: either screen can start one. */
+export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceView; sound: SoundToggle }) {
+  const appearance = useAppearance();
+  const layout = usePhoneLayout();
+  const fullscreen = useFullscreen("landscape");
+  const name = view.players[0].occupant.name ?? DEFAULT_PLAYER_NAME;
+  const display = usePhoneDisplay(name);
+  const wakeLock = useWakeLock(display.keepAwake === "on");
+  const progress = useProgress(true);
+  useTableLook(view, appearance);
+  return (
+    <div className="phone-join">
+      <section className="phone-join__form">
+        <div className="phone-join__bar">
+          <h1 className="phone-join__title">Seated as {name}</h1>
+          <SettingsMenu>
+            <PhoneSettings
+              sound={sound}
+              config={view.config}
+              appearance={appearance}
+              layout={layout}
+              display={display}
+              fullscreen={fullscreen}
+              wakeLock={display.keepAwake === "on" ? wakeLock : undefined}
+              tableTakeBack={view.settings.takeBack !== false}
+              name={name}
+              onRename={(next) => api.act({ type: "rename", name: next })}
+              busy={api.busy}
+              error={api.error}
+              onLeave={() => void api.leave()}
+            />
+          </SettingsMenu>
+        </div>
+        <p className="notice__text">
+          You are East. Set the tablet in the middle, hold this phone sideways, and start when you are ready.
+        </p>
+        <button
+          type="button"
+          className="btn btn--primary btn--deal"
+          disabled={api.busy}
+          onClick={() => void api.act({ type: "start" })}
+        >
+          Start the run
+        </button>
+      </section>
+      <section className="phone-join__progress" aria-labelledby="waiting-progress">
+        <h2 className="phone-join__heading" id="waiting-progress">
+          Your progress
+        </h2>
+        <ProgressTotals progress={progress} />
+      </section>
+    </div>
+  );
+}

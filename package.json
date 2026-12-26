@@ -1,5 +1,5 @@
 {
-  "name": "hk-mahjong",
+  "name": "mahjong-roguelite",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -12,8 +12,6 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@upstash/ratelimit": "^2.0.8",
-    "@upstash/redis": "^1.38.3",
     "next": "15.5.31",
     "qrcode-generator": "^2.0.4",
     "react": "19.1.1",

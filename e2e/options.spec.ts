@@ -1,49 +1,15 @@
-import { type Browser, expect, test } from "@playwright/test";
-import {
-  PHONE_LANDSCAPE,
-  TABLET,
-  deviceAddress,
-  expectNoSidewaysScroll,
-  presetPreferences,
-  resetTable,
-  settleHand,
-  watchErrors,
-} from "./helpers";
+import { expect, test } from "@playwright/test";
+import { PHONE_LANDSCAPE, TABLET, expectNoSidewaysScroll, finish, gather, settleHand, startRun } from "./helpers";
 
-/** Shared with the room spec; specs run one at a time and each resets it first. */
-const ROOM = "TABLE2";
-
-async function open(browser: Browser, viewport: { width: number; height: number }, touch: boolean, stored = {}) {
-  const context = await browser.newContext({
-    viewport,
-    hasTouch: touch,
-    isMobile: touch,
-    extraHTTPHeaders: { "x-forwarded-for": deviceAddress() },
-  });
-  const page = await context.newPage();
-  await presetPreferences(page, {});
-  await page.addInitScript((settings: Record<string, string>) => {
-    for (const [key, value] of Object.entries(settings)) window.localStorage.setItem(key, value);
-  }, stored);
-  return { context, page, errors: watchErrors(page) };
-}
-
-test("a phone stretches its hand to the edges, and the table can end the game early", async ({ browser, request }) => {
-  await resetTable(request, ROOM);
-
-  const kris = await open(browser, PHONE_LANDSCAPE, true, {
-    "hk-mahjong.hand-stretch": "on",
-    // Take back is one of the assists, off unless the phone turns it on.
-    "hk-mahjong.take-back": "on",
-  });
-  await kris.page.goto(`/room/${ROOM}?seat=0&name=Kris`);
-  // The table deals in its own look, and every phone starts the game in it.
+test("the phone stretches its hand, takes a tile back and is paused, and the run can be given up", async ({ browser }) => {
+  // The tablet's look is the table's, and the phone takes it up as it sits down.
   const tableLook = { theme: "midnight", suits: "classic", tiles: "western", body: "bone", backs: "crimson", rev: 2 };
-  const table = await open(browser, TABLET, false, { "hk-mahjong.appearance": JSON.stringify(tableLook) });
-  await table.page.goto(`/room/${ROOM}?seat=table`);
-  await expect(table.page.getByText("Kris").first()).toBeVisible();
-  await table.page.getByRole("button", { name: /^(Deal|Play the computer)$/ }).click();
-  await table.page.getByRole("button", { name: "Skip the deal" }).click();
+  const { table, kris } = await gather(browser, {
+    tabletOptions: { stored: { "hk-mahjong.appearance": JSON.stringify(tableLook) } },
+    // Take back is one of the assists, off unless the phone turns it on.
+    phoneOptions: { stored: { "hk-mahjong.hand-stretch": "on", "hk-mahjong.take-back": "on" } },
+  });
+  await startRun(table.page, kris.page);
   await expect(kris.page.getByText("Your turn — discard a tile.")).toBeVisible();
   await expect
     .poll(() => kris.page.evaluate(() => ({ ...document.documentElement.dataset })))
@@ -72,7 +38,10 @@ test("a phone stretches its hand to the edges, and the table can end the game ea
 
   // A tile thrown can be taken back in the moment after, and the table waits for it.
   const thrown = tiles.first();
+  await settleHand(kris.page);
   await thrown.tap();
+  // The very first touch of a hand just turned up counts: nothing slides out from under it.
+  await expect(kris.page.locator(".tile--armed")).toHaveCount(1);
   await thrown.tap();
   await expect(tiles).toHaveCount(13);
   // Up beside the flowers and open sets, away from the hand and the buttons for the next move.
@@ -86,7 +55,7 @@ test("a phone stretches its hand to the edges, and the table can end the game ea
   // The table pauses the hand: the felt says so, and the phone can throw nothing until it resumes.
   await table.page.getByRole("button", { name: "Pause" }).first().click();
   await expect(table.page.locator(".felt__paused")).toBeVisible();
-  await expect(kris.page.getByText("Paused by the table. Your clock has stopped.")).toBeVisible();
+  await expect(kris.page.getByText("Paused. Press Resume on the tablet to carry on.")).toBeVisible();
   await expect(tiles.first()).toHaveAttribute("aria-disabled", "true");
   // Tapped anyway, twice, as a discard would be: nothing leaves the hand.
   await tiles.first().tap({ force: true });
@@ -108,25 +77,27 @@ test("a phone stretches its hand to the edges, and the table can end the game ea
   expect(gap).toBeLessThanOrEqual(0.5);
   await kris.page.getByRole("button", { name: "Close" }).tap();
 
-  // The table ends the game mid-hand: straight to the final scores, everywhere.
+  // Giving the run up goes straight to the round's summary, on both screens.
   table.page.once("dialog", (dialog) => void dialog.accept());
-  await table.page.getByRole("button", { name: "End game" }).first().click();
-  const sheet = table.page.getByRole("dialog", { name: "Game complete" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByText(/^Game ended early/)).toBeVisible();
-  await expect(table.page.getByRole("button", { name: "End game" })).toHaveCount(0);
-  await expect(kris.page.getByRole("region", { name: "Game complete" })).toBeVisible();
+  await table.page.getByRole("button", { name: "Give up run" }).first().click();
+  const sheet = table.page.getByRole("dialog", { name: "Round summary" });
+  await expect(sheet.getByRole("heading", { name: "Run given up" })).toBeVisible();
+  await expect(table.page.getByRole("button", { name: "Give up run" })).toHaveCount(0);
+  const summary = kris.page.getByRole("region", { name: "Round summary" });
+  await expect(summary).toContainText("Run given up");
+  // Kept in the regular database: one run started, none won.
+  await expect(summary.locator("dl")).toContainText(/Runs\s*1/);
 
-  // The final scores leave as a picture: saved, where there is no share sheet to hand it to.
+  // The scores leave as a picture: saved, where there is no share sheet to hand it to.
   const saved = table.page.waitForEvent("download");
   await sheet.getByRole("button", { name: "Share scores" }).click();
   const picture = await saved;
-  expect(picture.suggestedFilename()).toMatch(/^mahjong-[a-z0-9-]+-\d{8}_\d{4}\.png$/);
+  expect(picture.suggestedFilename()).toMatch(/^mahjong-round-1-\d{8}_\d{4}\.png$/);
   await expect(sheet.getByRole("button", { name: "Image saved" })).toBeVisible();
   if (process.env.SCORE_CARD_OUT) await picture.saveAs(process.env.SCORE_CARD_OUT);
 
   // On a screen too short for them, the final scores scroll under a heading
-  // that stays put with New game and Share scores in it, and the card's
+  // that stays put with New run and Share scores in it, and the card's
   // see-through colour runs the full length of the card.
   await table.page.setViewportSize({ width: TABLET.width, height: 460 });
   const short = await sheet.evaluate((card) => {
@@ -147,31 +118,30 @@ test("a phone stretches its hand to the edges, and the table can end the game ea
   expect(short.headInView).toBe(true);
   expect(short.cardFits).toBe(true);
   expect(short.backing).toBeGreaterThanOrEqual(short.content - 1);
-  await expect(sheet.getByRole("button", { name: "New game" })).toBeInViewport();
+  const again = sheet.getByRole("button", { name: "New run" });
+  await expect(again).toBeInViewport();
 
-  expect(kris.errors).toEqual([]);
-  expect(table.errors).toEqual([]);
-  await kris.context.close();
-  await table.context.close();
+  // Another run deals the same two devices back in at round 1.
+  await table.page.setViewportSize(TABLET);
+  await again.click();
+  await expect(table.page.getByRole("region", { name: "Round", exact: true })).toContainText("Round 1 of 4 · hand 1");
+  await expect(kris.page.locator(".phone__hand")).toBeVisible();
+  await finish(table, kris);
 });
 
 test("a foldable keeps everyone's discards beside the hand, a phone swipes right for them, and the table names each throw", async ({
   browser,
-  request,
 }) => {
-  await resetTable(request, ROOM);
   const FOLDABLE = { width: 930, height: 780 };
-  const kris = await open(browser, FOLDABLE, true, { "hk-mahjong.ponds": "on" });
-  await kris.page.goto(`/room/${ROOM}?seat=0&name=Kris`);
-  // Sorting the discards is one of the helper's assists, off for Srini unless asked for.
-  const srini = await open(browser, PHONE_LANDSCAPE, true, { "hk-mahjong.helper": "on" });
-  await srini.page.goto(`/room/${ROOM}?seat=1&name=Srini`);
   // The table's sound on, discards announced in English at normal speed, and
   // its voice swapped for one that writes down what it is asked to say.
-  const table = await open(browser, TABLET, false, {
-    "hk-mahjong.muted": "0",
-    "hk-mahjong.announce": "normal",
-    "hk-mahjong.speech-language": "english",
+  // Sorting the discards is one of the helper's assists, off unless asked for.
+  const { table, kris } = await gather(browser, {
+    phone: FOLDABLE,
+    phoneOptions: { stored: { "hk-mahjong.ponds": "on", "hk-mahjong.helper": "on" } },
+    tabletOptions: {
+      stored: { "hk-mahjong.muted": "0", "hk-mahjong.announce": "normal", "hk-mahjong.speech-language": "english" },
+    },
   });
   await table.page.addInitScript(() => {
     const said: { text: string; rate: number }[] = [];
@@ -187,10 +157,8 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
       },
     });
   });
-  await table.page.goto(`/room/${ROOM}?seat=table`);
-  await expect(table.page.getByText("2 of 4 seated")).toBeVisible();
-  await table.page.getByRole("button", { name: "Deal" }).click();
-  await table.page.getByRole("button", { name: "Skip the deal" }).click();
+  await table.page.reload();
+  await startRun(table.page, kris.page);
   await expect(kris.page.getByText("Your turn — discard a tile.")).toBeVisible();
 
   // Opened out, the discards sit in the middle right, between the header and the hand.
@@ -204,49 +172,54 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
   expect(box.y + box.height).toBeLessThanOrEqual(hand.y);
   await expect(kris.page.getByRole("button", { name: "Show everyone's discards" })).toHaveCount(0);
 
-  // A phone keeps them out of the way until a swipe right across the middle.
-  await expect(ponds(srini.page)).toHaveCount(0);
-  const middle = (await srini.page.locator(".phone__controls").boundingBox())!;
+  // Folded, a phone keeps them out of the way until a swipe right across the middle.
+  await kris.page.setViewportSize(PHONE_LANDSCAPE);
+  await expect(ponds(kris.page)).toHaveCount(0);
+  const middle = (await kris.page.locator(".phone__controls").boundingBox())!;
   const sweep = async (from: number, to: number) => {
     const y = middle.y + middle.height / 2;
-    await srini.page.mouse.move(from, y);
-    await srini.page.mouse.down();
-    for (let step = 1; step <= 8; step++) await srini.page.mouse.move(from + ((to - from) * step) / 8, y + 3);
-    await srini.page.mouse.up();
+    await kris.page.mouse.move(from, y);
+    await kris.page.mouse.down();
+    for (let step = 1; step <= 8; step++) await kris.page.mouse.move(from + ((to - from) * step) / 8, y + 3);
+    await kris.page.mouse.up();
   };
   await sweep(middle.x + 60, middle.x + 260);
-  await expect(ponds(srini.page)).toBeVisible();
+  await expect(ponds(kris.page)).toBeVisible();
   // A screen of its own under the header, its four rows sharing the height.
-  const sheet = (await ponds(srini.page).boundingBox())!;
-  const header = (await srini.page.locator(".phone__bar").boundingBox())!;
+  const sheet = (await ponds(kris.page).boundingBox())!;
+  const header = (await kris.page.locator(".phone__bar").boundingBox())!;
   expect(sheet.y).toBeGreaterThanOrEqual(header.y + header.height);
   expect(sheet.y + sheet.height).toBeGreaterThan(PHONE_LANDSCAPE.height - 20);
-  const rows = await ponds(srini.page).locator(".minipond__row").evaluateAll((els) =>
+  const rows = await ponds(kris.page).locator(".minipond__row").evaluateAll((els) =>
     els.map((el) => el.getBoundingClientRect().height),
   );
   expect(rows).toHaveLength(4);
   expect(Math.min(...rows) * 4, `rows: ${rows}`).toBeGreaterThan(sheet.height * 0.7);
-  await srini.page.getByRole("button", { name: "By suit" }).click();
-  await expect(srini.page.getByRole("button", { name: "By suit" })).toHaveAttribute("aria-pressed", "true");
-  await srini.page.getByRole("button", { name: "By tile" }).click();
-  await expect(ponds(srini.page).locator(".minipond__name")).toHaveText(["Characters", "Dots", "Bamboo", "Honours"]);
+  await kris.page.getByRole("button", { name: "By suit" }).click();
+  await expect(kris.page.getByRole("button", { name: "By suit" })).toHaveAttribute("aria-pressed", "true");
+  await kris.page.getByRole("button", { name: "By tile" }).click();
+  await expect(ponds(kris.page).locator(".minipond__name")).toHaveText(["Characters", "Dots", "Bamboo", "Honours"]);
   await sweep(middle.x + 300, middle.x + 100);
-  await expect(ponds(srini.page)).toHaveCount(0);
+  await expect(ponds(kris.page)).toHaveCount(0);
 
-  // Two swipes right go past the discards to the chips and achievements; two
+  // Two swipes right go past the discards to the objectives and achievements; two
   // swipes left come back to the hand.
-  const summary = srini.page.getByRole("region", { name: "Chips and achievements" });
+  const summary = kris.page.getByRole("region", { name: "Objectives, chips and achievements" });
   await sweep(middle.x + 60, middle.x + 260);
   await sweep(middle.x + 60, middle.x + 260);
   await expect(summary).toBeVisible();
-  await expect(summary.getByText(/Your achievements · 0 of 12/)).toBeVisible();
+  await expect(summary.getByText(/Your achievements · 0 of 10/)).toBeVisible();
   await sweep(middle.x + 300, middle.x + 100);
-  await expect(ponds(srini.page)).toBeVisible();
+  await expect(ponds(kris.page)).toBeVisible();
   await sweep(middle.x + 300, middle.x + 100);
-  await expect(ponds(srini.page)).toHaveCount(0);
+  await expect(ponds(kris.page)).toHaveCount(0);
   await expect(summary).toHaveCount(0);
 
-  // Kris throws, and his own pond shows it, ringed as the newest.
+  await kris.page.getByRole("button", { name: "Show everyone's discards" }).click();
+  await ponds(kris.page).getByRole("button", { name: "As thrown" }).click();
+
+  // Opened out again, a throw shows in the player's own pond, ringed as the newest.
+  await kris.page.setViewportSize(FOLDABLE);
   await kris.page.getByRole("button", { name: /Hand hidden/ }).tap();
   const live = kris.page.locator(".phone__hand [data-tile-id]:not([aria-disabled])");
   const tile = live.first();
@@ -256,7 +229,8 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
   await expect(kris.page.getByRole("status").filter({ hasText: /^Discard / })).toBeVisible();
   const thrown = await tile.getAttribute("title");
   await tile.tap();
-  await expect(ponds(kris.page).locator(".minipond__row--mine .minipond__tile")).toHaveCount(1);
+  // Or the space it left, if a computer seat claimed it before the next poll.
+  await expect(ponds(kris.page).locator(".minipond__row--mine").locator(".minipond__tile, .minipond__gap")).toHaveCount(1);
   await expect(ponds(kris.page).locator(".minipond__tile--newest")).toHaveCount(1);
 
   // The table says the tile aloud by its English name, a wind by its direction alone.
@@ -264,8 +238,5 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
     .poll(() => table.page.evaluate(() => (window as unknown as { said: { text: string; rate: number }[] }).said))
     .toContainEqual({ text: thrown!.replace(/ Wind$/, ""), rate: 1 });
 
-  for (const side of [kris, srini, table]) {
-    expect(side.errors).toEqual([]);
-    await side.context.close();
-  }
+  await finish(table, kris);
 });

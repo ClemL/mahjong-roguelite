@@ -18,7 +18,7 @@
 
 /* ------------------------------------------------------ always landscape */
 
-/* Every screen — the start page, the seat picker, the lobby, the table and the
+/* Every screen — the start page, the lobby, the table and the
    phone — is laid out landscape. In landscape the frame is not there at all. */
 .screen {
   display: contents;

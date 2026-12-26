@@ -3,13 +3,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Seat } from "@/game/tiles";
 import { SEAT_NAMES, seatWind, tileName } from "@/game/tiles";
-import { PLAYS_SENT_TO_PHONES, hurryUp, noteDiscard } from "@/game/room";
-import { discard } from "@/game/engine";
+import { PLAYER_SEAT, PLAYS_SENT_TO_PHONES, drain, play } from "@/game/room";
 import type { RoomView } from "@/game/room";
 import type { Meld } from "@/game/melds";
 import { PhoneView, shelfBreak } from "../PhoneView";
 import { PLAY_LOG_LINES } from "../PlayLog";
-import { NAMES, claimable, dealt, fakeApi, playerView, sound, underway } from "./fixtures";
+import { claimable, dealt, fakeApi, phoneView, sound } from "./fixtures";
 
 /** Phones in these tests are touch screens unless they say otherwise. */
 function touchScreen() {
@@ -36,11 +35,15 @@ function handButtons(container: HTMLElement) {
   return within(container.querySelector(".phone__hand") as HTMLElement).getAllByRole("button");
 }
 
-/** The seat whose turn it is in a fresh deal, and a view from their phone. */
+/** A fresh deal, with the player to throw. */
 function onTurn() {
   const room = dealt();
-  const seat = room.state.turn as Seat;
-  return { room, seat, view: playerView(room, seat) };
+  return { room, seat: PLAYER_SEAT, view: phoneView(room) };
+}
+
+/** The same phone while the computer to its right is playing: nothing to decide. */
+function waiting(view: RoomView = onTurn().view): RoomView {
+  return { ...view, turn: 1, actions: null, drawnTileId: null };
 }
 
 describe("PhoneView", () => {
@@ -161,7 +164,7 @@ describe("PhoneView", () => {
     expect(tile.className).toContain("tile--flung");
 
     // Off turn, the same movement is only a drag along the rack.
-    const other = playerView(room, ((seat + 1) % 4) as Seat);
+    const other = waiting(phoneView(room));
     const offApi = fakeApi(other);
     const { container: off } = render(<PhoneView api={offApi} view={other} sound={sound} />);
     const theirs = handButtons(off)[2];
@@ -194,16 +197,16 @@ describe("PhoneView", () => {
     const paused = { ...view, paused: true };
     const api = fakeApi(paused);
     const { container, unmount } = render(<PhoneView api={api} view={paused} sound={sound} />);
-    expect(screen.getByText("Paused — the table will pick the hand back up.")).toBeTruthy();
-    expect(screen.getByText("Paused by the table. Your clock has stopped.")).toBeTruthy();
+    expect(screen.getByText("Paused. Press Resume on the tablet to carry on.")).toBeTruthy();
+    expect(screen.getByText("Paused on the tablet. The hand waits as it is.")).toBeTruthy();
     const tile = handButtons(container)[0];
     fireEvent.click(tile);
     fireEvent.click(tile);
     expect(api.act).not.toHaveBeenCalled();
     unmount();
 
-    const { room, claimer } = claimable();
-    const asked = { ...playerView(room, claimer), paused: true };
+    const room = claimable();
+    const asked = { ...phoneView(room), paused: true };
     render(<PhoneView api={fakeApi(asked)} view={asked} sound={sound} />);
     const group = screen.getByRole("group", { name: /^Claim / });
     expect(within(group).getAllByRole("button").every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
@@ -253,37 +256,20 @@ describe("PhoneView", () => {
     expect(container.querySelector(".phone__hand [data-tile-id]")).toBeNull();
   });
 
-  it("asks for more time once, while the turn clock runs", () => {
-    const { view } = onTurn();
-    const timed = { ...view, turnDeadlineIn: 12_000, turnExtended: false };
-    const api = fakeApi(timed);
-    const { rerender } = render(<PhoneView api={api} view={timed} sound={sound} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /^More time/ }));
-    expect(api.act).toHaveBeenCalledWith({ type: "moreTime" });
-
-    const extended = { ...timed, turnDeadlineIn: 41_000, turnExtended: true };
-    rerender(<PhoneView api={api} view={extended} sound={sound} />);
-    expect(screen.queryByRole("button", { name: /^More time/ })).toBeNull();
-    expect(screen.getByRole("timer").textContent).toBe("41s");
-  });
-
   it("keeps the hand locked when it is somebody else's turn", () => {
-    const room = dealt();
-    const other = ((room.state.turn + 1) % 4) as Seat;
-    const view = playerView(room, other);
+    const view = waiting();
     const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
 
     // Locked, not disabled: a disabled button would swallow the drags that reorder the hand.
     for (const button of handButtons(container)) {
       expect(button.getAttribute("aria-disabled")).toBe("true");
     }
-    expect(screen.getByText(`Waiting for ${view.players[room.state.turn].occupant.name}…`)).toBeTruthy();
+    expect(screen.getByText(`Waiting for ${view.players[1].occupant.name}…`)).toBeTruthy();
   });
 
   it("offers the claims on a discard and sends the one chosen", () => {
-    const { room, claimer } = claimable();
-    const view = playerView(room, claimer);
+    const room = claimable();
+    const view = phoneView(room);
     const api = fakeApi(view);
     render(<PhoneView api={api} view={view} sound={sound} />);
 
@@ -299,8 +285,8 @@ describe("PhoneView", () => {
   });
 
   it("keeps the hand's own tiles out of the claims while it is face down", () => {
-    const { room, claimer } = claimable();
-    const view = playerView(room, claimer);
+    const room = claimable();
+    const view = phoneView(room);
     const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     const discard = view.lastDiscard!.tile.code;
     const group = () => screen.getByRole("group", { name: `Claim ${tileName(discard)}?` });
@@ -319,21 +305,21 @@ describe("PhoneView", () => {
   });
 
   it("says Discard on a tile only when a press would throw it", () => {
-    const { room, seat } = onTurn();
-    const waiting = playerView(room, ((seat + 1) % 4) as Seat);
-    const { container, unmount } = render(<PhoneView api={fakeApi(waiting)} view={waiting} sound={sound} />);
+    const { room } = onTurn();
+    const off = waiting(phoneView(room));
+    const { container, unmount } = render(<PhoneView api={fakeApi(off)} view={off} sound={sound} />);
     expect(handButtons(container).every((b) => !b.getAttribute("aria-label")!.startsWith("Discard"))).toBe(true);
     unmount();
 
-    const own = playerView(room, seat);
+    const own = phoneView(room);
     const mine = render(<PhoneView api={fakeApi(own)} view={own} sound={sound} />);
     expect(handButtons(mine.container).every((b) => b.getAttribute("aria-label")!.startsWith("Discard "))).toBe(true);
   });
 
   it("moves the focused tile along the hand with Alt and an arrow, and keeps it focused", () => {
     window.localStorage.clear();
-    const { seat, room } = onTurn();
-    const view = playerView(room, ((seat + 1) % 4) as Seat);
+    const { room } = onTurn();
+    const view = waiting(phoneView(room));
     const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     const ids = () => handButtons(container).map((b) => b.getAttribute("data-tile-id"));
     const before = ids();
@@ -362,8 +348,8 @@ describe("PhoneView", () => {
         { key: "seatFlower", chinese: "正花", name: "Seat flower", faan: 1 },
       ],
     };
-    const { room, claimer } = claimable();
-    const view = playerView(room, claimer);
+    const room = claimable();
+    const view = phoneView(room);
     const win = { id: "win", type: "win" as const, tileIds: [], codes: [view.lastDiscard!.tile.code], score };
     const offered = { ...view, claim: { ...view.claim!, options: [...view.claim!.options, win] } };
     const first = render(<PhoneView api={fakeApi(offered)} view={offered} sound={sound} />);
@@ -386,21 +372,6 @@ describe("PhoneView", () => {
     expect(within(screen.getByRole("region", { name: "What this win scores" })).getByText("Seat flower")).toBeTruthy();
   });
 
-  it("offers more time on a claim only when there are sets to choose between", () => {
-    const { room, claimer } = claimable();
-    const view = playerView(room, claimer);
-    const one = { ...view, claim: { ...view.claim!, canExtend: false } };
-    const first = render(<PhoneView api={fakeApi(one)} view={one} sound={sound} />);
-    expect(within(first.container).queryByRole("button", { name: /^More time to choose/ })).toBeNull();
-    first.unmount();
-
-    const several = { ...view, claim: { ...view.claim!, canExtend: true } };
-    const api = fakeApi(several);
-    const { container } = render(<PhoneView api={api} view={several} sound={sound} />);
-    fireEvent.click(within(container).getByRole("button", { name: "More time to choose: add 20 seconds, once for this tile" }));
-    expect(api.act).toHaveBeenCalledWith({ type: "moreTime" });
-  });
-
   it("stretches the hand to the edges when the phone asks, sized by the tiles it holds", () => {
     const { seat, view } = onTurn();
     const plain = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
@@ -416,8 +387,8 @@ describe("PhoneView", () => {
   });
 
   it("says who threw the tile in play, where they sit from here, and — with the helper on — how many of it are seen", () => {
-    const { room, claimer } = claimable();
-    const view = playerView(room, claimer);
+    const room = claimable();
+    const view = phoneView(room);
     const plain = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     expect(plain.container.querySelector(".phone__last")).not.toBeNull();
     expect(plain.container.querySelector(".phone__last-seen")).toBeNull();
@@ -430,7 +401,7 @@ describe("PhoneView", () => {
     const discard = view.lastDiscard!;
     const last = container.querySelector(".phone__now .phone__last")!;
     expect(last.querySelector(".phone__last-who")!.textContent).toContain(view.players[discard.from].occupant.name);
-    const where = ["you", "your right", "across", "your left"][(discard.from - claimer + 4) % 4];
+    const where = ["you", "your right", "across", "your left"][(discard.from - PLAYER_SEAT + 4) % 4];
     expect(last.querySelector(".phone__last-where")!.textContent).toBe(where);
     expect(last.querySelector(".phone__last-seen")!.textContent).toMatch(/^[1-4] of 4 seen$/);
     // The claim has the buttons' space to itself.
@@ -438,13 +409,13 @@ describe("PhoneView", () => {
   });
 
   it("shows the play log where the buttons go while there is nothing to decide", () => {
-    const { room } = claimable();
-    const thrower = room.state.dealer as Seat;
-    const view = playerView(room, thrower);
-    expect(view.claim).toBeNull();
+    const { room, seat } = onTurn();
+    play(room, { type: "discard", tileId: room.state.players[seat].hand[0].id }, Date.now());
+    drain(room, Date.now());
+    const view = { ...phoneView(room), claim: null };
     const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
 
-    const discard = view.lastDiscard!;
+    const discard = view.lastPlayed!;
     expect(container.querySelector(".phone__last-who")!.textContent).toContain("You");
     const rows = Array.from(container.querySelectorAll(".phone__controls .playlog__row"));
     expect(rows.at(-1)!.getAttribute("title")).toBe(
@@ -452,35 +423,17 @@ describe("PhoneView", () => {
     );
   });
 
-  it("tells a player coming back how many turns the computer played for them, until they say OK", () => {
-    const room = dealt();
-    room.stoodIn[0] = 3;
-    const view = playerView(room, 0);
-    const { rerender } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
-    expect(screen.getByText("The computer played 3 turns for you.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "OK" }));
-    expect(screen.queryByText(/The computer played/)).toBeNull();
-
-    // Another turn played for them while they still have not moved brings it back.
-    room.stoodIn[0] = 4;
-    const later = playerView(room, 0);
-    rerender(<PhoneView api={fakeApi(later)} view={later} sound={sound} />);
-    expect(screen.getByText("The computer played 4 turns for you.")).toBeTruthy();
-  });
-
-  it("offers to take back the tile just thrown, beside the flowers, only to whoever threw it with the assist on", () => {
+  it("offers to take back the tile just thrown, beside the flowers, with the assist on", () => {
     window.localStorage.setItem("hk-mahjong.take-back", "on");
     onTestFinished(() => window.localStorage.removeItem("hk-mahjong.take-back"));
     const { room, seat } = onTurn();
-    const occupant = room.seats[seat];
-    if (occupant.kind === "human") occupant.takeBack = true;
-    const before = room.state;
-    const tile = before.players[seat].hand.find((t) => !t.code.startsWith("f"))!;
-    room.state = discard(before, seat, tile.id);
-    noteDiscard(room, seat, before);
-    const view = playerView(room, seat);
+    const now = Date.now();
+    play(room, { type: "assist", takeBack: true }, now);
+    const tile = room.state.players[seat].hand[0];
+    play(room, { type: "discard", tileId: tile.id }, now);
+    const view = phoneView(room, now);
     const api = fakeApi(view);
-    const { container, unmount } = render(<PhoneView api={api} view={view} sound={sound} />);
+    const { container } = render(<PhoneView api={api} view={view} sound={sound} />);
     expect(screen.getByText(`You threw ${tileName(tile.code)}.`)).toBeTruthy();
     const button = screen.getByRole("button", { name: `Take back ${tileName(tile.code)}` });
     // Up in the open sets' row, after the flowers: nowhere near the hand.
@@ -490,21 +443,12 @@ describe("PhoneView", () => {
     expect(api.act).toHaveBeenCalledWith({ type: "takeBack" });
     // The phone already said it has the assist on, so it does not say so again.
     expect(api.act).not.toHaveBeenCalledWith(expect.objectContaining({ type: "assist" }));
-    unmount();
-
-    const other = ((seat + 1) % 4) as Seat;
-    const theirs = playerView(room, other);
-    render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-    expect(screen.queryByRole("button", { name: /^Take back/ })).toBeNull();
   });
 
-  it("tells the table when take back is turned on, and offers nothing to a phone without it", () => {
+  it("tells the table when take back is turned on, and offers nothing without it", () => {
     const { room, seat } = onTurn();
-    const before = room.state;
-    const tile = before.players[seat].hand.find((t) => !t.code.startsWith("f"))!;
-    room.state = discard(before, seat, tile.id);
-    noteDiscard(room, seat, before);
-    const view = playerView(room, seat);
+    play(room, { type: "discard", tileId: room.state.players[seat].hand[0].id }, Date.now());
+    const view = phoneView(room);
     const off = fakeApi(view);
     const first = render(<PhoneView api={off} view={view} sound={sound} />);
     expect(screen.queryByRole("button", { name: /^Take back/ })).toBeNull();
@@ -566,7 +510,7 @@ describe("PhoneView", () => {
 
   it("leaves alone the sets already laid out when it first looks, and forms nothing without motion", () => {
     const { room, seat } = onTurn();
-    const view = playerView(room, seat);
+    const view = phoneView(room);
     const meld: Meld = {
       type: "chow",
       concealed: false,
@@ -695,195 +639,31 @@ describe("shelfBreak", () => {
 });
 
 describe("PhoneView — whose move it is", () => {
-  it("keeps the row for the clock and Hurry up in the play card, empty or not, so nothing above it moves", () => {
-    const { room, seat } = onTurn();
-    const other = playerView(room, ((seat + 1) % 4) as Seat);
-    const waiting = render(<PhoneView api={fakeApi(other)} view={other} sound={sound} />);
-    const row = waiting.container.querySelector(".phone__now > .phone__now-row");
-    expect(row).not.toBeNull();
-    expect(row!.previousElementSibling!.className).toContain("phone__prompt");
-    waiting.unmount();
-
-    const mine = playerView(room, seat);
-    const { container } = render(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
-    expect(container.querySelector(".phone__now > .phone__now-row")).not.toBeNull();
+  it("lights the phone while the player has to discard or answer a claim, and not while the computer plays", () => {
+    const lit = (view: RoomView) => {
+      const { container, unmount } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
+      const acting = container.querySelector(".phone--acting") !== null;
+      unmount();
+      return acting;
+    };
+    const { view } = onTurn();
+    expect(lit(view)).toBe(true);
+    expect(lit(waiting(view))).toBe(false);
+    expect(lit(phoneView(claimable()))).toBe(true);
   });
 
-  it("lights the phone of the player to discard, and only theirs", () => {
-    const { room, seat, view } = onTurn();
-    const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
-    expect(container.querySelector(".phone--acting")).not.toBeNull();
-
-    const other = ((seat + 1) % 4) as Seat;
-    const theirs = playerView(room, other);
-    const { container: elsewhere } = render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-    expect(elsewhere.querySelector(".phone--acting")).toBeNull();
-  });
-
-  it("lights the phone being asked about a claim, and tells the others who they are waiting on", () => {
-    const { room, claimer } = claimable();
-    const asked = playerView(room, claimer);
-    const { container } = render(<PhoneView api={fakeApi(asked)} view={asked} sound={sound} />);
-    expect(container.querySelector(".phone--acting")).not.toBeNull();
-
-    const bystander = ([0, 1, 2, 3] as Seat[]).find(
-      (s) => s !== claimer && s !== room.state.lastDiscard!.from,
-    )!;
-    const theirs = playerView(room, bystander);
-    const { container: elsewhere } = render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-    expect(elsewhere.querySelector(".phone--acting")).toBeNull();
-    const name = theirs.players[claimer].occupant.name;
-    const tile = tileName(room.state.lastDiscard!.tile.code);
-    expect(within(elsewhere).getByText(`Waiting for ${name} to decide on ${tile}…`)).toBeTruthy();
-  });
-
-  it("hurries whoever is holding up the table, and flashes only their screen", () => {
-    window.localStorage.setItem("hk-mahjong.hurry", "on");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.hurry"));
-    const { room, seat } = onTurn();
-    underway(room);
-    const other = ((seat + 1) % 4) as Seat;
-    const theirs = playerView(room, other);
-    const api = fakeApi(theirs);
-    const { container: elsewhere } = render(<PhoneView api={api} view={theirs} sound={sound} />);
-    const name = theirs.players[seat].occupant.name;
-    fireEvent.click(within(elsewhere).getByRole("button", { name: `Hurry up ${name}: flash their screen` }));
-    expect(api.act).toHaveBeenCalledWith({ type: "hurry" });
-
-    expect(hurryUp(room, other)).toBeNull();
-    const mine = playerView(room, seat);
-    const { container } = render(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
-    expect(container.querySelector(".phone--hurried")).not.toBeNull();
-    expect(within(container).getByRole("alert").textContent).toBe(`${NAMES[other]} says hurry up!`);
-    // Nobody is offered a button to hurry themselves.
-    expect(within(container).queryByRole("button", { name: /^Hurry up/ })).toBeNull();
-  });
-
-  it("says beside the wait who has already hurried the person being waited on", () => {
-    const { room, seat } = onTurn();
-    underway(room);
-    const sender = ((seat + 1) % 4) as Seat;
-    const bystander = ((seat + 2) % 4) as Seat;
-    expect(hurryUp(room, sender)).toBeNull();
-    const theirs = playerView(room, bystander);
-    const { container } = render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-    expect(container.querySelector(".phone__prompt")!.textContent).toBe(
-      `Waiting for ${NAMES[seat]}…Hurried by ${NAMES[sender]}`,
-    );
-    const mine = playerView(room, sender);
-    const own = render(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
-    expect(own.container.querySelector(".phone__hurried-note")!.textContent).toBe("Hurried by you");
-    // The one being waited on has the flash; the note is for everyone else.
-    const target = playerView(room, seat);
-    const them = render(<PhoneView api={fakeApi(target)} view={target} sound={sound} />);
-    expect(them.container.querySelector(".phone__hurried-note")).toBeNull();
-  });
-
-  it("waits out the first three seconds of anybody's turn before it can hurry them", () => {
-    window.localStorage.setItem("hk-mahjong.hurry", "on");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.hurry"));
-    // Dealt just now: the turn on the table has only just begun.
-    const { room, seat } = onTurn();
-    room.lastStepAt = Date.now();
-    const other = ((seat + 1) % 4) as Seat;
-    const theirs = playerView(room, other);
-    expect(theirs.hurryGraceLeft).toBeGreaterThan(0);
-    const api = fakeApi(theirs);
-    const { container } = render(<PhoneView api={api} view={theirs} sound={sound} />);
-    const waiting = within(container).getByRole("button", {
-      name: new RegExp(`^${NAMES[seat]}'s turn has only just started: hurry up in [1-3] seconds$`),
-    });
-    expect(waiting).toHaveProperty("disabled", true);
-    expect(waiting.textContent).toMatch(/^Hurry up [1-3]s$/);
-    fireEvent.click(waiting);
-    expect(api.act).not.toHaveBeenCalled();
-    // The server holds to the same rule.
-    expect(hurryUp(room, other)).toMatch(/only just started/);
-  });
-
-  it("rests every Hurry up button at the table after anyone's, counting down the seconds", () => {
-    window.localStorage.setItem("hk-mahjong.hurry", "on");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.hurry"));
-    const { room, seat } = onTurn();
-    underway(room);
-    const sender = ((seat + 1) % 4) as Seat;
-    const bystander = ((seat + 2) % 4) as Seat;
-    const name = NAMES[seat];
-    expect(hurryUp(room, sender)).toBeNull();
-
-    const sent = playerView(room, sender);
-    const { container: theirs } = render(<PhoneView api={fakeApi(sent)} view={sent} sound={sound} />);
-    const own = within(theirs).getByRole("button", { name: new RegExp(`^You hurried ${name}: hurry up again in \\d+ seconds$`) });
-    expect(own).toHaveProperty("disabled", true);
-    expect(own.textContent).toMatch(/^Hurried \d+s$/);
-
-    // Only one at a time: someone else at the table waits it out too.
-    const other = playerView(room, bystander);
-    const { container: elsewhere } = render(<PhoneView api={fakeApi(other)} view={other} sound={sound} />);
-    const theirButton = within(elsewhere).getByRole("button", { name: new RegExp(`^${NAMES[sender]} hurried ${name}`) });
-    expect(theirButton).toHaveProperty("disabled", true);
-    expect(within(elsewhere).queryByRole("button", { name: /^Hurry up/ })).toBeNull();
-  });
-
-  it("flashes and buzzes the phone being hurried, even with its own Hurry up setting off", () => {
-    const vibrate = vi.fn(() => true);
-    Object.defineProperty(window.navigator, "vibrate", { value: vibrate, configurable: true });
-    onTestFinished(() => {
-      delete (window.navigator as { vibrate?: unknown }).vibrate;
-    });
-    const { room, seat } = onTurn();
-    underway(room);
-    expect(hurryUp(room, ((seat + 1) % 4) as Seat)).toBeNull();
-    const mine = playerView(room, seat);
-    const { container } = render(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
-    // The setting is the button for hurrying others; being hurried flashes and buzzes regardless.
-    expect(container.querySelector(".phone__hurry")).not.toBeNull();
-    expect(vibrate).toHaveBeenCalledWith([120, 80, 120, 80, 120]);
-
-    // The Vibrate setting is what silences it.
-    vibrate.mockClear();
-    window.localStorage.setItem("hk-mahjong.vibrate", "off");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.vibrate"));
-    render(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
-    expect(vibrate).not.toHaveBeenCalledWith([120, 80, 120, 80, 120]);
-  });
-
-  it("leaves the hurry-up button off unless the phone turns it on, but flashes whoever is hurried", () => {
-    const { room, seat } = onTurn();
-    underway(room);
-    const other = ((seat + 1) % 4) as Seat;
-    expect(hurryUp(room, other)).toBeNull();
-    {
-      const mine = playerView(room, seat);
-      const { container } = render(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
-      expect(container.querySelector(".phone--hurried")).not.toBeNull();
-      expect(within(container).getByRole("alert").textContent).toBe(`${NAMES[other]} says hurry up!`);
-      const theirs = playerView(room, other);
-      const { container: elsewhere } = render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-      expect(within(elsewhere).queryByRole("button", { name: /^Hurry up/ })).toBeNull();
-    }
-  });
-
-  it.each([" zAiD ", "LUCY"])("turns the assists on by default for %j, however it is typed, but never over a choice", (typed) => {
-    const { room, seat } = onTurn();
-    underway(room);
-    const other = ((seat + 1) % 4) as Seat;
-    const occupant = room.seats[other];
-    if (occupant.kind === "human") occupant.name = typed;
-    const theirs = playerView(room, other);
-    const first = render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-    expect(within(first.container).getByRole("button", { name: /^Hurry up/ })).toBeTruthy();
+  it.each([" zAiD ", "LUCY"])("turns the helper on by default for %j, however it is typed, but never over a choice", (typed) => {
+    const { room } = onTurn();
+    room.player!.name = typed;
+    const view = phoneView(room);
+    const first = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     expect(within(first.container).getByRole("button", { name: /^Helper/ })).toBeTruthy();
     first.unmount();
 
     window.localStorage.setItem("hk-mahjong.helper", "off");
-    try {
-      const chosen = render(<PhoneView api={fakeApi(theirs)} view={theirs} sound={sound} />);
-      expect(within(chosen.container).queryByRole("button", { name: /^Helper/ })).toBeNull();
-      expect(within(chosen.container).getByRole("button", { name: /^Hurry up/ })).toBeTruthy();
-    } finally {
-      window.localStorage.removeItem("hk-mahjong.helper");
-    }
+    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.helper"));
+    const chosen = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
+    expect(within(chosen.container).queryByRole("button", { name: /^Helper/ })).toBeNull();
   });
 
   it("lists what finishes each set the hand has started, behind the helper button once turned on", () => {
@@ -914,6 +694,33 @@ describe("PhoneView — whose move it is", () => {
     const row = container.querySelector(".phone__hand")!;
     expect(row.previousElementSibling).toBe(container.querySelector(".helper"));
     expect(row.parentElement!.lastElementChild).toBe(row);
+  });
+});
+
+describe("PhoneView — the round's objectives", () => {
+  it("counts them in the header and lists them above the hand while there is nothing to decide", () => {
+    const { room } = onTurn();
+    room.run!.objectives = [
+      { kind: "winHands", target: 1 },
+      { kind: "claims", target: 3 },
+    ];
+    room.stats.pungs[0] = 3;
+    const view = waiting(phoneView(room));
+    const { container, unmount } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
+    expect(screen.getByRole("button", { name: "Show objectives: 1 of 2 met" }).textContent).toContain("1/2");
+    const items = within(container.querySelector(".phone__controls .objectives") as HTMLElement).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Win a hand"),
+      expect.stringContaining("Make 3 sets"),
+    ]);
+    expect(items[1].className).toContain("objective--met");
+    // Said in words too, for anyone who cannot see the mark.
+    expect(items[1].textContent).toContain("Met");
+    unmount();
+
+    const asked = phoneView(claimable());
+    const claim = render(<PhoneView api={fakeApi(asked)} view={asked} sound={sound} />);
+    expect(claim.container.querySelector(".phone__controls .objectives")).toBeNull();
   });
 });
 
@@ -956,8 +763,8 @@ describe("PhoneView — everyone's discards", () => {
   it("brings them in on a phone with a swipe right across the middle, and a swipe left puts them away", () => {
     screenOf(844, 390);
     window.localStorage.setItem("hk-mahjong.ponds", "on");
-    const { room, seat } = onTurn();
-    const view = playerView(room, ((seat + 1) % 4) as Seat);
+    const { room } = onTurn();
+    const view = waiting(phoneView(room));
     const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     expect(ponds()).toBeNull();
 
@@ -977,12 +784,12 @@ describe("PhoneView — everyone's discards", () => {
     expect(ponds()).toBeNull();
   });
 
-  it("moves on to the chips and achievements with a second swipe right, and back one screen with each swipe left", () => {
+  it("moves on to the objectives with a second swipe right, and back one screen with each swipe left", () => {
     screenOf(844, 390);
-    const { room, seat } = onTurn();
-    const view = playerView(room, ((seat + 1) % 4) as Seat);
+    const { room } = onTurn();
+    const view = waiting(phoneView(room));
     const { container } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
-    const summary = () => screen.queryByRole("region", { name: "Chips and achievements" });
+    const summary = () => screen.queryByRole("region", { name: "Objectives, chips and achievements" });
 
     swipe(container, 120);
     expect(ponds()).toBeTruthy();
@@ -990,7 +797,7 @@ describe("PhoneView — everyone's discards", () => {
     expect(ponds()).toBeNull();
     const page = summary()!;
     expect(within(page).getAllByRole("row")).toHaveLength(5);
-    expect(within(page).getByText("Your achievements · 0 of 12")).toBeTruthy();
+    expect(within(page).getByText("Your achievements · 0 of 10")).toBeTruthy();
     // It is the last screen: a further swipe right stays on it.
     swipe(container, 120);
     expect(summary()).toBeTruthy();
@@ -1001,7 +808,7 @@ describe("PhoneView — everyone's discards", () => {
     expect(summary()).toBeNull();
 
     // The header button goes straight there, and Escape comes back.
-    fireEvent.click(screen.getByRole("button", { name: "Show chips and achievements" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Show objectives/ }));
     expect(summary()).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(summary()).toBeNull();
@@ -1010,12 +817,12 @@ describe("PhoneView — everyone's discards", () => {
   it("comes back to the hand whenever the move comes to you, your own turn to throw included", () => {
     screenOf(844, 390);
     const { room, seat } = onTurn();
-    const mine = playerView(room, seat);
+    const mine = phoneView(room);
     // As the phone stood a moment before: somebody else's turn, nothing to do.
     const quiet: RoomView = { ...mine, turn: ((seat + 3) % 4) as Seat, actions: null, drawnTileId: null };
-    const summary = () => screen.queryByRole("region", { name: "Chips and achievements" });
+    const summary = () => screen.queryByRole("region", { name: "Objectives, chips and achievements" });
     const { rerender } = render(<PhoneView api={fakeApi(quiet)} view={quiet} sound={sound} />);
-    fireEvent.click(screen.getByRole("button", { name: "Show chips and achievements" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Show objectives/ }));
     expect(summary()).toBeTruthy();
 
     rerender(<PhoneView api={fakeApi(mine)} view={mine} sound={sound} />);
@@ -1023,7 +830,7 @@ describe("PhoneView — everyone's discards", () => {
     expect(screen.getByText("Your turn — discard a tile.")).toBeTruthy();
 
     // Looked at again while the turn is weighed up, it stays.
-    fireEvent.click(screen.getByRole("button", { name: "Show chips and achievements" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Show objectives/ }));
     rerender(<PhoneView api={fakeApi(mine)} view={{ ...mine }} sound={sound} />);
     expect(summary()).toBeTruthy();
   });
@@ -1036,8 +843,8 @@ describe("PhoneView — everyone's discards", () => {
       window.localStorage.removeItem("hk-mahjong.pond-order");
       window.localStorage.removeItem("hk-mahjong.helper");
     });
-    const { room, seat } = onTurn();
-    const view = playerView(room, ((seat + 1) % 4) as Seat);
+    const { room } = onTurn();
+    const view = waiting(phoneView(room));
     const { unmount } = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     fireEvent.click(screen.getByRole("button", { name: "Show everyone's discards" }));
     expect(ponds()!.getAttribute("data-order")).toBe("thrown");
@@ -1054,8 +861,8 @@ describe("PhoneView — everyone's discards", () => {
 
   it("puts them away when a discard is offered to claim, since they cover the buttons", () => {
     screenOf(844, 390);
-    const { room, claimer } = claimable();
-    const before = playerView(room, claimer);
+    const room = claimable();
+    const before = phoneView(room);
     // As the phone stood a moment before the discard: nothing to answer yet.
     const quiet = { ...before, claim: null, lastDiscard: null };
     const { rerender } = render(<PhoneView api={fakeApi(quiet)} view={quiet} sound={sound} />);

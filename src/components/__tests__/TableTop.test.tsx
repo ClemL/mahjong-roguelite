@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { SEAT_IDLE_MS, drain, robotName } from "@/game/room";
+import { giveUp } from "@/game/room";
 import { SEAT_NAMES, tileName } from "@/game/tiles";
 import type { RoomView } from "@/game/room";
 import { TableTop } from "../TableTop";
-import { gameProgress, standings } from "../TableSide";
-import { NAMES, claimable, dealt, fakeApi, sit, sound, tableView } from "./fixtures";
+import { standings } from "../TableSide";
+import { NAMES, claimable, dealt, fakeApi, playOut, sound, tableView } from "./fixtures";
 
 /** A felt measured at a landscape tablet's size, as soon as it is observed. */
 function feltSize(width = 1264, height = 700) {
@@ -35,7 +35,7 @@ describe("TableTop", () => {
     const api = fakeApi(view);
     const { unmount } = render(<TableTop api={api} view={view} sound={sound} />);
     fireEvent.click(screen.getAllByRole("button", { name: "Pause" })[0]);
-    expect(api.control).toHaveBeenCalledWith({ type: "pause", value: true });
+    expect(api.control).toHaveBeenCalledWith({ type: "pause" });
     expect(screen.queryByText("Paused")).toBeNull();
     unmount();
 
@@ -46,12 +46,12 @@ describe("TableTop", () => {
     expect(overlay.getAttribute("role")).toBe("status");
     expect(within(overlay).getByText("Paused")).toBeTruthy();
     fireEvent.click(within(overlay).getByRole("button", { name: "Resume" }));
-    expect(resume.control).toHaveBeenCalledWith({ type: "pause", value: false });
+    expect(resume.control).toHaveBeenCalledWith({ type: "resume" });
   });
 
   it("places nothing on the felt until it has been measured", () => {
     feltSize(0, 0);
-    const view = { ...tableView(dealt()), roomId: "TABLE2" };
+    const view = tableView(dealt());
     const { container } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
 
     // The corners are placed against the racks, so they wait for the measure too.
@@ -60,14 +60,14 @@ describe("TableTop", () => {
 
   it("draws a rack for every seat with who sits there and how many tiles they hold", () => {
     feltSize();
-    const room = dealt([0, 2]);
+    const room = dealt();
     const view = tableView(room);
     const { container } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
 
     expect(racks(container).map((r) => r.getAttribute("aria-label"))).toEqual(
       view.players.map(
         (p) =>
-          `${SEAT_NAMES[p.seat]}: ${p.seat === 0 || p.seat === 2 ? NAMES[p.seat] : robotName(p.seat)}, ${p.handCount} tiles in hand`,
+          `${SEAT_NAMES[p.seat]}: ${NAMES[p.seat]}, ${p.handCount} tiles in hand`,
       ),
     );
     const dealerRack = racks(container)[view.dealer];
@@ -75,22 +75,21 @@ describe("TableTop", () => {
     expect(container.querySelector(".felt")!.querySelectorAll(".seat__badge")).toHaveLength(1);
   });
 
-  it("keeps the newest discard in the middle, dropped in from a phone, until the next one", () => {
+  it("keeps the newest discard in the middle until the next one", () => {
     feltSize();
-    const { room } = claimable();
+    const room = claimable();
     const view = tableView(room);
     const { container } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
 
     const discard = view.lastDiscard!;
-    // Everyone in this deal is a person, so the tile arrives from a phone.
-    expect(container.querySelector(".console__spot.from-phone")).not.toBeNull();
+    expect(container.querySelector(".console__spot")).not.toBeNull();
     const pond = container.querySelector(`.discards[data-seat="${discard.from}"]`)!;
     expect(pond.querySelectorAll(".tile")).toHaveLength(view.players[discard.from].discards.length - 1);
   });
 
   it("lights the discard area of the seat to play", () => {
     feltSize();
-    const view = tableView(dealt([0, 2]));
+    const view = tableView(dealt());
     const { container } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
     const lit = Array.from(container.querySelectorAll(".discards--turn"));
     expect(lit.map((p) => p.getAttribute("data-seat"))).toEqual([String(view.turn)]);
@@ -98,14 +97,11 @@ describe("TableTop", () => {
 
   it("turns every hand face up at the end and rings the winner's", () => {
     feltSize();
-    const room = dealt([0, 2]);
-    room.state = { ...room.state, phase: "handOver" };
+    const room = dealt();
+    const result = { type: "win" as const, winner: 2 as const, from: null, score: null, payments: [0, 0, 0, 0], dealerKeeps: false };
+    room.state = { ...room.state, phase: "handOver", result };
     const view = tableView(room);
-    const over = {
-      ...view,
-      result: { type: "win" as const, winner: 2 as const, from: null, score: null, payments: [0, 0, 0, 0], dealerKeeps: false },
-    };
-    const { container } = render(<TableTop api={fakeApi(over)} view={over} sound={sound} />);
+    const { container } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
     const hands = Array.from(container.querySelectorAll(".rack__hand"));
     expect(hands).toHaveLength(4);
     expect(container.querySelectorAll(".rack__hand .tile--back")).toHaveLength(0);
@@ -115,7 +111,7 @@ describe("TableTop", () => {
 
   it("shows each seat's chips, starting from 100", () => {
     feltSize();
-    const view = tableView(dealt([0, 2]));
+    const view = tableView(dealt());
     const { container } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
     expect(racks(container).map((r) => r.querySelector(".chipstack__count")!.textContent)).toEqual(
       view.scores.map((s) => String(100 + s)),
@@ -124,7 +120,7 @@ describe("TableTop", () => {
 
   it("names the winner and lists the faan their hand scored, with the tiles behind each", () => {
     feltSize();
-    const view = tableView(dealt([0, 1, 2]));
+    const view = tableView(dealt());
     const hand = "m1 m1 m1 p2 p2 p2 s3 s3 s3 dr dr dr we we".split(" ").map((code, i) => ({ id: `w${i}`, code }));
     const players = view.players.map((p) => (p.seat === 2 ? { ...p, hand, handCount: 14, melds: [], flowers: [] } : p));
     const score = {
@@ -170,7 +166,7 @@ describe("TableTop", () => {
 
   it("lays the result over the felt, the winning hand in its sets, and can be put aside", () => {
     feltSize();
-    const view = tableView(dealt([0, 2]));
+    const view = tableView(dealt());
     const hand = "m1 m2 m3 m4 m5 m6 p1 p2 p3 s7 s8 s9 dr dr".split(" ").map((code, i) => ({ id: `w${i}`, code }));
     const players = view.players.map((p) => (p.seat === 2 ? { ...p, hand, handCount: 14, melds: [], flowers: [] } : p));
     const over = {
@@ -233,7 +229,7 @@ describe("TableTop", () => {
 
   it("spotlights the last discard, with no button to cut short anyone's call on it", () => {
     feltSize();
-    const { room } = claimable();
+    const room = claimable();
     const view = tableView(room);
     const api = fakeApi(view);
     const { container } = render(<TableTop api={api} view={view} sound={sound} />);
@@ -315,7 +311,7 @@ describe("TableTop", () => {
     expect(sizes[2]).toBeGreaterThan(sizes[3]);
   });
 
-  it("redeals at once but asks before restarting", () => {
+  it("gives up the run, or frees the seat for another phone, only once it has asked", () => {
     feltSize();
     const view = tableView(dealt());
     const api = fakeApi(view);
@@ -323,33 +319,29 @@ describe("TableTop", () => {
     vi.stubGlobal("confirm", confirm);
     render(<TableTop api={api} view={view} sound={sound} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Redeal" }));
-    expect(api.control).toHaveBeenLastCalledWith({ type: "redeal" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Restart" }));
-    expect(confirm).toHaveBeenCalledOnce();
-    expect(api.control).toHaveBeenCalledTimes(1);
-
-    confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Restart" }));
-    expect(api.control).toHaveBeenLastCalledWith({ type: "restart" });
+    for (const [button, type] of [["Give up run", "giveUp"], ["Change phone", "changePhone"]]) {
+      confirm.mockReturnValue(false);
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      expect(api.control).not.toHaveBeenCalledWith({ type });
+      confirm.mockReturnValue(true);
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      expect(api.control).toHaveBeenLastCalledWith({ type });
+    }
+    expect(confirm).toHaveBeenCalledTimes(4);
   });
 
-  it("ends the game early after asking, saying when a hand in play goes unscored", () => {
+  it("has no run to give up once it is over, and offers another from the summary", () => {
     feltSize();
-    const view = tableView(dealt());
+    const room = dealt();
+    giveUp(room, Date.now());
+    const view = tableView(room);
     const api = fakeApi(view);
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     render(<TableTop api={api} view={view} sound={sound} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "End game" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/final scores\? The hand being played is not scored/));
-    expect(api.control).not.toHaveBeenCalled();
-
-    confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "End game" }));
-    expect(api.control).toHaveBeenLastCalledWith({ type: "endGame" });
+    expect(screen.queryByRole("button", { name: "Give up run" })).toBeNull();
+    const sheet = screen.getByRole("dialog", { name: "Round summary" });
+    expect(within(sheet).getByRole("heading", { level: 2 }).textContent).toBe("Run given up");
+    fireEvent.click(within(sheet).getByRole("button", { name: "New run" }));
+    expect(api.control).toHaveBeenLastCalledWith({ type: "start" });
   });
 
   it("shows a seat's draw arriving on its rack, but not a new deal", () => {
@@ -378,9 +370,9 @@ describe("TableTop", () => {
 
   it("shows the result in the middle once a hand is over", () => {
     feltSize();
-    // With its only player gone quiet, the computer plays the hand to its end.
-    const room = dealt([0], 12);
-    drain(room, Date.now() + SEAT_IDLE_MS + 1);
+    const room = dealt(12);
+    room.run!.objectives = [{ kind: "winHands", target: 1 }];
+    playOut(room, Date.now());
     expect(room.state.phase).toBe("handOver");
     const view = tableView(room);
     const api = fakeApi(view);
@@ -394,12 +386,13 @@ describe("TableTop", () => {
     const next = screen.getAllByRole("button", { name: "Next hand" });
     expect(next).toHaveLength(2);
     fireEvent.click(next[1]);
-    expect(api.control).toHaveBeenCalledWith({ type: "nextHand" });
+    expect(api.control).toHaveBeenCalledWith({ type: "advance" });
   });
 
   it("names a claimed set and who took the discard until the next tile is thrown", () => {
     feltSize();
-    const { room, claimer } = claimable();
+    const room = claimable();
+    const claimer = 0;
     const discard = room.state.lastDiscard!;
     room.lastPlayed = { ...discard, hand: room.state.handNumber };
     // Resolve the claim by hand: the tile leaves the pond for a pung.
@@ -437,9 +430,9 @@ describe("TableTop", () => {
     expect((top as HTMLElement).style.getPropertyValue("--felt-side")).toBe("700px");
     expect(container.querySelector(".tabletop__bar")).toBeNull();
 
-    const side = within(screen.getByRole("complementary", { name: /the game/ }));
-    expect(side.getByText(`East round · hand ${view.handNumber}`)).toBeTruthy();
-    expect(side.getByText(/dealership 1 of 16/)).toBeTruthy();
+    const side = within(screen.getByRole("complementary", { name: /^The run/ }));
+    expect(side.getByText(`Round 1 of 4 · hand ${view.handNumber}`)).toBeTruthy();
+    expect(side.getByText(/East wind · Kris deals, 1 of 4/)).toBeTruthy();
     expect(side.getByText(new RegExp(`${view.wallCount} tiles left`))).toBeTruthy();
     // Every seat's chips, a place each, and the rules a win is paid under.
     const rows = side.getAllByRole("row").filter((r) => r.closest("tbody") && r.closest(".side__board"));
@@ -447,8 +440,8 @@ describe("TableTop", () => {
     expect(side.getByText("Min 1 faan")).toBeTruthy();
     expect(within(side.getByRole("table", { name: /Points owed/ })).getByRole("row", { name: /Points/ }).textContent).toContain("8");
     // The bar's buttons and the settings reached for mid-game.
-    fireEvent.click(side.getByRole("button", { name: "Redeal" }));
-    expect(api.control).toHaveBeenLastCalledWith({ type: "redeal" });
+    fireEvent.click(side.getByRole("button", { name: "Pause" }));
+    expect(api.control).toHaveBeenLastCalledWith({ type: "pause" });
     fireEvent.click(side.getByRole("button", { name: "Fast" }));
     expect(api.control).toHaveBeenLastCalledWith({ type: "speed", value: 4 });
     expect(side.getByRole("switch", { name: "Sound" })).toBeTruthy();
@@ -458,78 +451,62 @@ describe("TableTop", () => {
   it("keeps a full-width felt on a screen close to square, its controls in the corners", () => {
     // A OnePlus Open opened out, in Chrome.
     feltSize(898, 764);
-    const view = tableView(dealt([0, 2]));
+    const view = tableView(dealt());
     const api = fakeApi(view);
     const { container } = render(<TableTop api={api} view={view} sound={sound} />);
 
     expect(container.querySelector(".tabletop")!.className).not.toContain("tabletop--wide");
     expect(container.querySelector(".tabletop__bar")).toBeNull();
     expect(screen.queryByRole("complementary")).toBeNull();
-    expect(screen.queryByRole("img", { name: /Scan to take over/ })).toBeNull();
     // The wall and the round sit in corners, and pause has one to itself.
     expect(container.querySelector(".felt__corner--tr")!.textContent).toContain(`${view.wallCount}left`);
     expect(container.querySelector(".felt__corner--bl")!.textContent).toContain(`hand ${view.handNumber}`);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(api.control).toHaveBeenLastCalledWith({ type: "pause", value: true });
+    expect(api.control).toHaveBeenLastCalledWith({ type: "pause" });
     // The rest wait behind the menu in the top-left corner, until a touch anywhere else.
-    expect(screen.queryByRole("button", { name: "Redeal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change phone" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Table menu/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Redeal" }));
-    expect(api.control).toHaveBeenLastCalledWith({ type: "redeal" });
+    expect(screen.getByRole("button", { name: "Change phone" })).toBeTruthy();
     fireEvent.pointerDown(container.querySelector(".console")!);
-    expect(screen.queryByRole("button", { name: "Redeal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change phone" })).toBeNull();
   });
 
-  it("offers one computer chair's code at a time, and the next once somebody sits down", () => {
+  it("lists the round's objectives in a pane, each with where it stands", () => {
     feltSize(1264, 700);
-    const room = dealt([0]);
+    const room = dealt();
+    room.run!.objectives = [
+      { kind: "winHands", target: 1 },
+      { kind: "claims", target: 3 },
+      { kind: "place", target: 3 },
+    ];
+    room.stats.chows[0] = 3;
     const view = tableView(room);
-    const { rerender, unmount } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
-    const codes = () => screen.getAllByRole("img", { name: /Scan to take over/ }).map((qr) => qr.getAttribute("aria-label"));
-
-    expect(codes()).toEqual([`Scan to take over seat 2, South, from ${robotName(1)}`]);
-    expect(screen.getByText(/2 more computer chairs/)).toBeTruthy();
-    // Somebody standing at another chair can have its code instead.
-    fireEvent.click(screen.getByRole("button", { name: "Another chair ›" }));
-    expect(codes()).toEqual([`Scan to take over seat 3, West, from ${robotName(2)}`]);
-    fireEvent.click(screen.getByRole("button", { name: "Another chair ›" }));
-    fireEvent.click(screen.getByRole("button", { name: "Another chair ›" }));
-    expect(codes()).toEqual([`Scan to take over seat 2, South, from ${robotName(1)}`]);
-
-    // Srini sits at South: the next computer chair round the table comes up.
-    sit(room, 1, "Srini");
-    const after = tableView(room);
-    rerender(<TableTop api={fakeApi(after)} view={after} sound={sound} />);
-    expect(codes()).toEqual([`Scan to take over seat 3, West, from ${robotName(2)}`]);
-    expect(screen.getByText(/1 more computer chair:/)).toBeTruthy();
-    unmount();
-
-    // Nobody left to replace: no pane at all.
-    const full = tableView(dealt());
-    render(<TableTop api={fakeApi(full)} view={full} sound={sound} />);
-    expect(screen.queryByRole("region", { name: "Join in" })).toBeNull();
-    expect(screen.queryByRole("img", { name: /Scan to take over/ })).toBeNull();
+    render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
+    const pane = within(screen.getByRole("region", { name: "Objectives" }));
+    expect(pane.getByText("1 of 3 met")).toBeTruthy();
+    const items = pane.getAllByRole("listitem").filter((li) => li.className.includes("objective "));
+    expect(items.map((li) => li.querySelector(".objective__state")!.textContent)).toEqual(["To do", "Met", "On track"]);
   });
 
   it("closes a pane on its ×, remembers it on this tablet, and brings them all back", () => {
     feltSize(1264, 700);
     window.localStorage.clear();
-    const view = tableView(dealt([0]));
+    const view = tableView(dealt());
     const { unmount } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Hide Scoring" }));
-    fireEvent.click(screen.getByRole("button", { name: "Hide Join in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide Round" }));
     expect(screen.queryByRole("region", { name: "Scoring" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Join in" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Round" })).toBeNull();
     expect(screen.getByRole("region", { name: "Scores" })).toBeTruthy();
     unmount();
 
     // Still closed the next time the table is drawn.
     render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
     expect(screen.queryByRole("region", { name: "Scoring" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show hidden panes (Scoring, Join in)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden panes (Round, Scoring)" }));
     expect(screen.getByRole("region", { name: "Scoring" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Join in" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Round" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Show hidden panes/ })).toBeNull();
     window.localStorage.clear();
   });
@@ -537,7 +514,7 @@ describe("TableTop", () => {
   it("folds a pane down to its title on a tap of it, remembers that on this tablet, and opens it again", () => {
     feltSize(1264, 700);
     window.localStorage.clear();
-    const view = tableView(dealt([0]));
+    const view = tableView(dealt());
     const { unmount } = render(<TableTop api={fakeApi(view)} view={view} sound={sound} />);
 
     const scores = screen.getByRole("region", { name: "Scores" });
@@ -593,11 +570,7 @@ describe("TableTop", () => {
     expect(scores.getByText(`Hand 1: ${NAMES[2]} won 3 faan, off ${NAMES[0]}`)).toBeTruthy();
   });
 
-  it("counts places with ties shared, and dealerships across the wind rounds", () => {
+  it("counts places with ties shared", () => {
     expect(standings([10, -5, 10, -15])).toEqual([0, 2, 0, 3]);
-    const config = tableView(dealt()).config;
-    expect(gameProgress({ roundWind: "we", dealership: 0, config })).toEqual({ deal: 1, total: 16 });
-    expect(gameProgress({ roundWind: "ws", dealership: 2, config })).toEqual({ deal: 7, total: 16 });
-    expect(gameProgress({ roundWind: "we", dealership: 3, config: { ...config, rounds: 1 } })).toEqual({ deal: 4, total: 4 });
   });
 });

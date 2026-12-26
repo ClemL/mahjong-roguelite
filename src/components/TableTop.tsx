@@ -15,10 +15,9 @@ import { createPortal } from "react-dom";
 import type { PublicPlayer, RoomView } from "@/game/room";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { Meld } from "@/game/melds";
-import { SEAT_NAMES, type Seat, type TileCode, roundName, seatWind, tileGlyph, tileName } from "@/game/tiles";
-import { tableName } from "@/game/tables";
+import { type Seat, type TileCode, roundName, seatWind, tileGlyph, tileName, windName } from "@/game/tiles";
 import { useAppearance } from "@/hooks/useAppearance";
-import { useCountdown } from "@/hooks/useCountdown";
+import { useSendLook } from "@/hooks/useTableLook";
 import { useElementSize } from "@/hooks/useElementSize";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -44,6 +43,8 @@ import { flowersInPlay } from "@/game/rules";
 import { MeldRow, bonusClass, isFreshClaim } from "./MeldRow";
 import { CornerMenu, TableActions, TableMenu, WakeNote, occupantName } from "./TableControls";
 import { TableSide } from "./TableSide";
+import { ObjectiveList } from "./Objectives";
+import { objectivesMet, roundLabel, runHeadline } from "./runText";
 import { AchievementToasts } from "./AchievementToasts";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import { useCallouts } from "@/hooks/useCallouts";
@@ -61,9 +62,6 @@ const SEATS: Seat[] = [0, 1, 2, 3];
 
 /** A deal shown without its opening flowers being laid down one by one. */
 const NO_FLOWERS = new Map<string, number>();
-
-/** Under this much time left, the rack's clock starts to pulse. */
-const URGENT_MS = 5000;
 
 /** Ponds are sized for a full hand's worth from the start, so tiles do not shrink as it fills. */
 const POND_CAPACITY = 24;
@@ -168,17 +166,11 @@ function Rack({
   const winner = winnersOf(view.result).some((w) => w.winner === seat);
   const deciding = view.awaitingClaimSeats.includes(seat);
   const score = view.scores[seat];
-  // Only the seat to play has a clock running, and only when the table set one.
-  const left = useCountdown(active ? view.turnDeadlineIn : null, !view.paused, view.version);
   const status = deciding
     ? "deciding…"
     : active
-      ? left !== null
-        ? `to play · ${Math.ceil(left / 1000)}s${view.turnExtended ? " · more time" : ""}`
-        : "to play"
-      : player.occupant.away
-        ? "away"
-        : null;
+      ? "to play"
+      : null;
   const style: Vars = {
     ...placementStyle(layout.racks[position]),
     "--tile-sm": `${layout.rackTiles[position]}px`,
@@ -196,10 +188,10 @@ function Rack({
         .join(" ")}
       style={style}
       data-seat={seat}
-      aria-label={`${SEAT_NAMES[seat]}: ${occupantName(player)}, ${player.handCount} tiles in hand`}
+      aria-label={`${windName(seat, view.dealer)}: ${occupantName(player)}, ${player.handCount} tiles in hand`}
     >
       <span className="rack__wind" aria-hidden>
-        {tileGlyph(seatWind(seat))}
+        {tileGlyph(seatWind(seat, view.dealer))}
       </span>
       <span className="rack__who">
         <span className="rack__name">
@@ -207,7 +199,7 @@ function Rack({
           {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
         </span>
         <span className="rack__meta">
-          {SEAT_NAMES[seat]} · <ChipStack count={chipsOf(score)} />
+          {windName(seat, view.dealer)} · <ChipStack count={chipsOf(score)} />
         </span>
       </span>
       {/* A tile back with the count on it: how close this seat is to going
@@ -239,14 +231,14 @@ function Rack({
               const order = flowerOrder.get(t.id);
               // An opening flower waits for the deal, then is laid down in its turn.
               return order === undefined ? (
-                <TileFace key={t.id} code={t.code} size="sm" className={bonusClass(t.code, player)} />
+                <TileFace key={t.id} code={t.code} size="sm" className={bonusClass(t.code, player, view.dealer)} />
               ) : (
                 <span
                   key={t.id}
                   className="flower-in"
                   style={{ animationDelay: `${DEAL_MS + order * FLOWER_STEP_MS}ms` }}
                 >
-                  <TileFace code={t.code} size="sm" className={bonusClass(t.code, player)} />
+                  <TileFace code={t.code} size="sm" className={bonusClass(t.code, player, view.dealer)} />
                 </span>
               );
             })}
@@ -254,26 +246,13 @@ function Rack({
         ) : null}
       </div>
       {status ? <span className="rack__status">{status}</span> : null}
-      {left !== null && view.turnAllowance > 0 ? (
-        // The clock drawn along the rack, to read from across the table; the
-        // seconds stay in the pill above for anyone close enough.
-        <span
-          className={left <= URGENT_MS ? "rack__clock rack__clock--urgent" : "rack__clock"}
-          style={{ "--left": Math.max(0, Math.min(1, left / view.turnAllowance)) } as Vars}
-          aria-hidden
-        />
-      ) : null}
     </section>
   );
 }
 
-/**
- * A person plays from a phone in their hand; the computer plays from its rack.
- * Away is ignored on purpose: a tile already arriving would change how it
- * arrives halfway through.
- */
+/** The player throws from the phone in their hand; the computer from its rack. */
 function playsFromPhone(player: PublicPlayer): boolean {
-  return player.occupant.kind === "human";
+  return player.occupant.kind !== "ai";
 }
 
 /**
@@ -283,6 +262,7 @@ function playsFromPhone(player: PublicPlayer): boolean {
  */
 function Discards({
   player,
+  dealer,
   layout,
   position,
   centreId,
@@ -291,6 +271,7 @@ function Discards({
   onPick,
 }: {
   player: PublicPlayer;
+  dealer: Seat;
   layout: TableLayout;
   position: number;
   centreId: string | null;
@@ -319,7 +300,7 @@ function Discards({
           title={`Taken by ${nameOf(gap.by)}`}
         >
           <span className="discards__gap-wind" aria-hidden>
-            {tileGlyph(seatWind(gap.by))}
+            {tileGlyph(seatWind(gap.by, dealer))}
           </span>
         </span>
       ));
@@ -328,7 +309,7 @@ function Discards({
       className={lit ? "discards discards--turn" : "discards"}
       style={style}
       data-seat={player.seat}
-      aria-label={`${SEAT_NAMES[player.seat]} discards`}
+      aria-label={`${windName(player.seat, dealer)} discards`}
     >
       {player.discards.map((t, i) => (
         <Fragment key={t.id}>
@@ -616,9 +597,9 @@ function Console({
               ]
                 .filter(Boolean)
                 .join(" ")}
-              title={SEAT_NAMES[seat]}
+              title={windName(seat, view.dealer)}
             >
-              {tileGlyph(seatWind(seat))}
+              {tileGlyph(seatWind(seat, view.dealer))}
             </span>
           );
         })
@@ -629,7 +610,7 @@ function Console({
         // for when that is put aside.
         <div className="console__result" role="status" hidden={sheetOpen}>
           {view.phase === "gameOver" ? (
-            <strong className="console__headline">Game over</strong>
+            <strong className="console__headline">{view.run ? runHeadline(view.run).title : "Round over"}</strong>
           ) : view.result?.type === "win" && view.result.winner !== null ? (
             <>
               <strong className="console__headline">
@@ -725,8 +706,8 @@ export function Felt({
   view,
   display,
   sheet,
-  onNextHand,
-  onNewGame,
+  onAdvance,
+  onNewRun,
   onSkipDeal,
   onResume,
   busy = false,
@@ -741,9 +722,10 @@ export function Felt({
    * too narrow for it, so on a widescreen tablet it covers the side panel too.
    */
   sheetHost?: HTMLElement | null;
-  onNextHand: () => void;
-  /** Back to the lobby with everyone seated, once the game is over. */
-  onNewGame: () => void;
+  /** The next hand, the round's summary, or the next round. */
+  onAdvance: () => void;
+  /** Another run, once this one is over. */
+  onNewRun: () => void;
   /** The deal has been skipped here; whoever holds play for it should stop. */
   onSkipDeal?: () => void;
   /** Pick a paused hand back up. */
@@ -867,6 +849,7 @@ export function Felt({
             <Discards
               key={seat}
               player={view.players[seat]}
+              dealer={view.dealer}
               layout={layout}
               position={position(seat)}
               centreId={centreId}
@@ -922,7 +905,8 @@ export function Felt({
                   view={view}
                   name={(seat) => occupantName(view.players[seat])}
                   onHide={sheet.hide}
-                  onNewGame={onNewGame}
+                  onAdvance={onAdvance}
+                  onNewRun={onNewRun}
                   busy={busy}
                 />
               ) : (
@@ -931,7 +915,7 @@ export function Felt({
                   name={(seat) => occupantName(view.players[seat])}
                   tile={Math.round(Math.min(40, Math.max(26, layout.tile * 1.05)))}
                   onHide={sheet.hide}
-                  onNextHand={onNextHand}
+                  onNextHand={onAdvance}
                   onReplay={() => setReplaying(view.handNumber)}
                   busy={busy}
                 />
@@ -969,7 +953,7 @@ export function Felt({
           {view.paused ? (
             <div className="felt__paused" role="status">
               <span className="felt__paused-title">Paused</span>
-              <span className="felt__paused-note">Every clock has stopped. Nobody can play until the table picks it up.</span>
+              <span className="felt__paused-note">The hand waits as it is.</span>
               {onResume ? (
                 <button type="button" className="btn btn--primary" disabled={busy} onClick={onResume}>
                   Resume
@@ -999,7 +983,7 @@ function CornerAction({ api, view, sheet }: { api: RoomApi; view: RoomView; shee
   if (sheet.aside) {
     return (
       <button type="button" className="felt__corner-btn felt__corner-btn--text" onClick={sheet.show}>
-        {view.phase === "gameOver" ? "Scores" : "Result"}
+        {view.phase === "gameOver" ? "Round" : "Result"}
       </button>
     );
   }
@@ -1010,7 +994,7 @@ function CornerAction({ api, view, sheet }: { api: RoomApi; view: RoomView; shee
       className={`felt__corner-btn${view.paused ? " felt__corner-btn--on" : ""}`}
       aria-label={view.paused ? "Resume" : "Pause"}
       disabled={api.busy}
-      onClick={() => void api.control({ type: "pause", value: !view.paused })}
+      onClick={() => void api.control({ type: view.paused ? "resume" : "pause" })}
     >
       {view.paused ? (
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -1031,6 +1015,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
   const appearance = useAppearance();
   const fullscreen = useFullscreen("landscape");
   const display = useTabletDisplay();
+  useSendLook(view, api, appearance.appearance);
   const voiced = sound?.muted !== true;
   useCallouts(view, {
     calls: voiced && display.callouts === "on",
@@ -1058,10 +1043,10 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
         view={view}
         display={display}
         sheet={sheet}
-        onNextHand={() => void api.control({ type: "nextHand" })}
-        onNewGame={() => void api.control({ type: "restart" })}
+        onAdvance={() => void api.control({ type: "advance" })}
+        onNewRun={() => void api.control({ type: "start" })}
         onSkipDeal={() => void api.control({ type: "skipOpening" })}
-        onResume={() => void api.control({ type: "pause", value: false })}
+        onResume={() => void api.control({ type: "resume" })}
         busy={api.busy}
         sheetHost={split ? host : null}
         corners={{
@@ -1074,12 +1059,13 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                     alert={wakeLock === "held" ? null : "the screen may sleep"}
                   >
                     <div className="corner-menu__head">
-                      <span className="tableview__code">{tableName(view.roomId)}</span>
+                      <span className="tableview__code">{roundLabel(view.run)}</span>
                       <span className="stat__value">
                         {tileGlyph(view.roundWind)} {roundName(view.roundWind)} · hand {view.handNumber}
                       </span>
                       <span className="seat__meta">{view.wallCount} tiles left</span>
                     </div>
+                    {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
                     <div className="actions">
                       <TableActions api={api} view={view} sheet={sheet} />
                       <TableMenu
@@ -1104,12 +1090,13 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
             </span>
           ),
           bl: (
-            <span className="felt__chip" title={`${roundName(view.roundWind)} round, hand ${view.handNumber}`}>
-              <span className="felt__chip-big felt__chip-glyph" aria-hidden>
-                {tileGlyph(view.roundWind)}
+            // The round and what it still asks for: the same corner a glance at the hand number went to.
+            <span className="felt__chip" title={`${roundLabel(view.run)}, hand ${view.handNumber}`}>
+              <span className="felt__chip-big" aria-hidden>
+                {view.run ? `${objectivesMet(view.run)}/${view.run.objectives.length}` : "—"}
               </span>
-              <span className="felt__chip-small">hand {view.handNumber}</span>
-              <span className="sr-only">{roundName(view.roundWind)} round</span>
+              <span className="felt__chip-small">R{view.run?.round ?? 0} · hand {view.handNumber}</span>
+              <span className="sr-only"> objectives met</span>
             </span>
           ),
         }}
@@ -1128,7 +1115,6 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
         />
       ) : null}
 
-      {/* Everyone's, named: the table is what the whole group is looking at. */}
       <AchievementToasts view={view} />
     </div>
   );
