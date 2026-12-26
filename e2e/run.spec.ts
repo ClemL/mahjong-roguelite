@@ -37,6 +37,8 @@ test("a phone's discard lands on the table, once", async ({ browser }) => {
   await expect(table.page.getByRole("heading", { name: "Tester is seated" })).toBeVisible();
 
   await table.page.getByRole("button", { name: "Start the run" }).click();
+  // Slow enough that the turn cannot come round again before the table is paused below.
+  await table.page.getByRole("group", { name: "Computer speed" }).getByRole("button", { name: "Very slow" }).click();
   // The phone deals its hand in time with the table: stacks yet to reach
   // this seat are held out of sight, face down as the hand is.
   await expect(phone.page.getByRole("button", { name: /Hand hidden, \d+ tiles/ })).toBeVisible();
@@ -127,10 +129,15 @@ test("a phone's discard lands on the table, once", async ({ browser }) => {
     return (await tableDiscards(table.page, 0).count()) + (claimed ? 1 : 0);
   };
   await expect.poll(landed).toBe(1);
+  // Held here, or a computer's claim could bring the turn, and a fourteenth tile, straight back.
+  await table.page.getByRole("button", { name: "Pause" }).first().click();
+  await expect(table.page.locator(".felt__paused")).toBeVisible();
   // Still one after the next poll: a second throw on the way would land now.
   await table.page.waitForTimeout(2500);
   expect(await landed()).toBe(1);
   await expect(phoneTiles(phone.page)).toHaveCount(13);
+  await table.page.getByRole("button", { name: "Resume" }).first().click();
+  await expect(table.page.locator(".felt__paused")).toHaveCount(0);
   // Either way East's pond shows it: a tile to tap, which picks out every copy
   // of it on the table, or the space left where a computer seat took it.
   if ((await tableDiscards(table.page, 0).count()) === 1) {
