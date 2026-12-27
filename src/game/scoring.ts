@@ -20,6 +20,7 @@ import {
 } from "./tiles";
 import type { Meld } from "./melds";
 import { type Decomposition, analyzeShape } from "./winning";
+import { UPGRADES, type UpgradeHand, type UpgradeId } from "./upgrades";
 import { type RuleConfig, faanFor, flowersInPlay, sevenPairsInPlay } from "./rules";
 
 export interface PatternHit {
@@ -61,6 +62,8 @@ export interface WinContext {
   heavenly?: boolean;
   /** 地糊 — won in the first go-round, before anyone claimed a set. */
   earthly?: boolean;
+  /** Upgrades this seat has bought on its run. */
+  upgrades?: readonly UpgradeId[];
   config: RuleConfig;
 }
 
@@ -255,7 +258,7 @@ function scoreDecomposition(ctx: WinContext, decomposition: Decomposition): Patt
 
   scoreSituational(ctx, hits, ctx.melds);
   scoreFlowers(ctx, hits);
-  return applyExclusions(hits);
+  return [...applyExclusions(hits), ...upgradeHits(ctx, sets)];
 }
 
 /**
@@ -279,7 +282,26 @@ function scoreSevenPairs(ctx: WinContext, codes: TileCode[]): PatternHit[] {
   }
   scoreSituational(ctx, hits, ctx.melds);
   scoreFlowers(ctx, hits);
-  return applyExclusions(hits);
+  return [...applyExclusions(hits), ...upgradeHits(ctx, [])];
+}
+
+/**
+ * What the seat's upgrades add to the hand. Kept apart from the patterns, which
+ * can rule one another out: an upgrade is paid whatever else the hand scored.
+ */
+function upgradeHits(ctx: WinContext, sets: UpgradeHand["sets"]): PatternHit[] {
+  const hand: UpgradeHand = {
+    sets,
+    concealed: ctx.melds.every((m) => m.concealed),
+    selfDrawn: ctx.selfDrawn,
+    flowers: ctx.flowers.length,
+    east: windPosition(ctx.seat, ctx.dealer ?? 0) === 0,
+  };
+  return (ctx.upgrades ?? []).flatMap((id) => {
+    const { chinese, name, faan } = UPGRADES[id];
+    const worth = faan(hand);
+    return worth > 0 ? [{ key: `upgrade:${id}`, chinese, name: `${name} (upgrade)`, faan: worth }] : [];
+  });
 }
 
 /** Drop patterns that are implied by a higher one, so nothing is counted twice. */
@@ -354,7 +376,7 @@ export function scoreHand(ctx: WinContext): ScoreResult | null {
         : [{ key: "nineGates", chinese: "九蓮寶燈", name: "Nine Gates", faan: f.nineGates }];
     scoreSituational(ctx, hits, ctx.melds);
     scoreFlowers(ctx, hits);
-    best = applyExclusions(hits);
+    best = [...applyExclusions(hits), ...upgradeHits(ctx, [])];
   } else {
     for (const decomposition of shape.decompositions) {
       const hits = scoreDecomposition(ctx, decomposition);

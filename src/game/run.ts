@@ -7,12 +7,17 @@
  * round is an engine game of its own, one wind long: chips, hand numbers and
  * counts start afresh, and so do the objectives, one more than the round
  * before. Missing any ends the run.
+ *
+ * The chips a cleared round is finished with go into the player's purse, to be
+ * spent in the shop that is open until the next round is dealt. What it sells
+ * lasts as long as the run.
  */
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
 import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
 import { type Seat, WINDS } from "./tiles";
+import { UPGRADES, type UpgradeId, drawOffers } from "./upgrades";
 
 /** Clearing this many rounds wins the run. It can be carried on past that for as long as it lasts. */
 export const ROUNDS_TO_WIN = 4;
@@ -49,6 +54,12 @@ export interface Run {
   status: RunStatus;
   objectives: Objective[];
   rounds: RoundRecord[];
+  /** Chips brought away from cleared rounds and not spent. Never on the table: every round opens on the same stake. */
+  purse: number;
+  /** What has been bought, oldest first. */
+  upgrades: UpgradeId[];
+  /** What the shop has put out, bought or not. Empty while a round is being played. */
+  offers: UpgradeId[];
 }
 
 /** The run as its screens see it. */
@@ -66,6 +77,9 @@ export interface RunView {
    */
   roundLost: boolean;
   rounds: RoundRecord[];
+  purse: number;
+  upgrades: UpgradeId[];
+  offers: UpgradeId[];
 }
 
 function mix(seed: number, n: number): number {
@@ -85,6 +99,9 @@ export function newRun(seed: number, profile: string | null, now: number): Run {
     status: "playing",
     objectives: drawObjectives(seed, 1),
     rounds: [],
+    purse: 0,
+    upgrades: [],
+    offers: [],
   };
 }
 
@@ -94,6 +111,7 @@ export function createRound(run: Run, seat: Seat): GameState {
     seed: mix(run.seed, run.round),
     config: { ...DEFAULT_RULES, rounds: 1 },
     humanSeat: seat,
+    upgrades: run.upgrades,
     roundWind: WINDS[(run.round - 1) % WINDS.length],
   });
 }
@@ -129,12 +147,33 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
   const cleared = progress(run, seat, state, stats, true).every((o) => o.status === "met");
   run.rounds = [...run.rounds, record(run, seat, state, stats, cleared)];
   run.status = cleared ? "cleared" : "lost";
-  if (!cleared) run.endedAt = now;
+  if (!cleared) {
+    run.endedAt = now;
+    return;
+  }
+  // Finished in debt, there is nothing to bring away, but nothing is owed either.
+  run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
+  run.offers = drawOffers(run.seed, run.round, run.upgrades);
+}
+
+/** Why this upgrade cannot be bought right now, or null if it can. */
+export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse">, id: UpgradeId): string | null {
+  if (run.status !== "cleared") return "The shop is only open between rounds";
+  if (run.upgrades.includes(id)) return "You already have that";
+  if (!run.offers.includes(id)) return "The shop does not have that";
+  return run.purse < UPGRADES[id].price ? "You do not have enough chips for that" : null;
+}
+
+/** Pay for an upgrade. The caller has asked `buyRefusal` first. */
+export function buyUpgrade(run: Run, id: UpgradeId): void {
+  run.purse -= UPGRADES[id].price;
+  run.upgrades = [...run.upgrades, id];
 }
 
 export function nextRound(run: Run): void {
   run.round += 1;
   run.status = "playing";
+  run.offers = [];
   run.objectives = drawObjectives(run.seed, run.round);
 }
 
@@ -156,6 +195,9 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     objectives: settled?.objectives ?? progress(run, seat, state, stats, false),
     roundLost: run.status === "playing" && roundIsLost(run, seat, state, stats),
     rounds: run.rounds,
+    purse: run.purse,
+    upgrades: run.upgrades,
+    offers: run.status === "cleared" ? run.offers : [],
   };
 }
 

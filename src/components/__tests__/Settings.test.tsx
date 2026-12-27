@@ -311,25 +311,20 @@ describe("a phone's settings", () => {
     expect(screen.getByText("Take back is switched off on the tablet")).toBeTruthy();
   });
 
-  it("starts every assist off, but on for the players who get them, until a choice is made", () => {
-    const plain = renderHook(() => usePhoneDisplay("Kris")).result.current;
-    expect([plain.setHints, plain.helper, plain.takeBack]).toEqual(["off", "off", "off"]);
-    const lucy = renderHook(() => usePhoneDisplay(" lucy ")).result.current;
-    expect([lucy.setHints, lucy.helper, lucy.takeBack]).toEqual(["on", "on", "on"]);
-    // Louis has take back whatever has been chosen, and only take back.
-    window.localStorage.setItem("hk-mahjong.take-back", "off");
+  it("starts every assist on for everyone, and keeps one that was turned off", () => {
+    const assists = (name: string) => {
+      const { setHints, helper, takeBack } = renderHook(() => usePhoneDisplay(name)).result.current;
+      return [setHints, helper, takeBack];
+    };
+    expect(assists("Kris")).toEqual(["on", "on", "on"]);
+    for (const key of ["set-hints", "helper", "take-back"]) window.localStorage.setItem(`hk-mahjong.${key}`, "off");
     try {
-      const louis = renderHook(() => usePhoneDisplay("Louis")).result.current;
-      expect([louis.takeBack, louis.takeBackLocked, louis.helper]).toEqual(["on", true, "off"]);
-      expect(renderHook(() => usePhoneDisplay("Kris")).result.current.takeBack).toBe("off");
+      expect(assists("Kris")).toEqual(["off", "off", "off"]);
+      // Louis has take back whatever has been chosen, and only take back.
+      expect(assists("Louis")).toEqual(["off", "off", "on"]);
+      expect(renderHook(() => usePhoneDisplay("Louis")).result.current.takeBackLocked).toBe(true);
     } finally {
-      window.localStorage.removeItem("hk-mahjong.take-back");
-    }
-    window.localStorage.setItem("hk-mahjong.set-hints", "on");
-    try {
-      expect(renderHook(() => usePhoneDisplay("Kris")).result.current.setHints).toBe("on");
-    } finally {
-      window.localStorage.removeItem("hk-mahjong.set-hints");
+      for (const key of ["set-hints", "helper", "take-back"]) window.localStorage.removeItem(`hk-mahjong.${key}`);
     }
   });
 

@@ -44,8 +44,9 @@ These apply to every request in this repo.
 A solo roguelite on Hong Kong old-style mahjong: a tablet acts as the table, one phone holds the
 player's hand, held sideways, and the computer plays the other three seats. A run is a series of
 rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
-Every round asks for one more objective; missing one ends the run, and clearing four wins it. There
-are no upgrades yet. Next.js App Router, deployed to Vercel.
+Every round asks for one more objective; missing one ends the run, and clearing four wins it. Between
+rounds the chips a cleared round was finished with buy upgrades that last for the run; there are none on
+the account yet. Next.js App Router, deployed to Vercel.
 
 Two databases. Each table provisions a temporary Upstash Redis of its own through
 `POST https://upstash.com/start-redis`; what a player has done across runs is kept in the regular one
@@ -82,7 +83,8 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   controller.ts    Steps the table one beat at a time
   sound.ts         Web Audio cues, synthesised at runtime
   objectives.ts    What a round asks for, by round, and where each stands
-  run.ts           A run: its rounds, how one is judged, what is kept of it
+  run.ts           A run: its rounds, how one is judged, its purse and shop, what is kept of it
+  upgrades.ts      What the shop sells: each upgrade's price and when it adds faan
   room.ts          The table: the player's seat, draining, redaction (pure)
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
 src/server/        start-redis provisioning, store, sealing, progress, run service — server only
@@ -139,6 +141,12 @@ public/updates.txt Changelog, oldest first
   may reach a browser. The QR ticket rides in the URL fragment (`/play#t=…`).
 * **Objective targets need measured pass rates.** They are in `TARGETS` in `objectives.ts`; simulate a
   few hundred rounds with the computer in the player's chair and state the rates in the PR and the README.
+* **An upgrade is one entry in `upgrades.ts`:** a price, words, and a pure function from the winning hand to
+  the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
+  (`GameState.upgrades`); nothing else in the engine asks about them. A new one needs a unit test, and
+  measured pass rates as a new target does.
+* **The player is never on a clock.** Nothing times, counts or rewards how fast they play. The five
+  seconds of take back hold the table, not the player.
 * **A round is saved to the player's progress once.** `progressSaved` in the view says whether it was;
   a failed write is tried again when the player goes on, and must never cost them the round.
 * **Opponent changes need a measured before/after.** The AI is judged on the

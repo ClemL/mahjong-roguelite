@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Earned } from "@/game/achievements";
 import type { RoomView } from "@/game/room";
 import { AchievementToasts, TOAST_MS } from "../AchievementToasts";
-import { PlayerStats, YourGame, formatDuration } from "../GameStats";
+import { PlayerStats, YourGame } from "../GameStats";
 import { TableLobby } from "../TableLobby";
 import { NAMES, dealt, empty, fakeApi, lobby, phoneView, sound, tableView } from "./fixtures";
 
@@ -54,9 +54,6 @@ describe("how a round went", () => {
     return {
       ...view,
       stats: {
-        turnMs: [134_000, 0, 0, 0],
-        turns: [20, 0, 0, 0],
-        quick: [4, 0, 0, 0],
         pungs: [4, 1, 4, 0],
         chows: [0, 5, 2, 1],
         kongs: [0, 0, 0, 0],
@@ -65,15 +62,14 @@ describe("how a round went", () => {
     };
   }
 
-  it("say how long your turns took, and who claimed the most", () => {
+  it("say who claimed the most, and what each made", () => {
     render(<PlayerStats view={finished()} name={name} />);
     expect(screen.getByText("Most pungs: Kris and Robot Hanna, 4")).toBeTruthy();
     expect(screen.getByText(`Most chows: ${NAMES[1]}, 5`)).toBeTruthy();
     const kris = screen.getByRole("row", { name: /^Kris/ });
-    expect(within(kris).getByText("2m 14s")).toBeTruthy();
-    expect(within(kris).getByText("20 turns · 7s each")).toBeTruthy();
-    // The computer's turns are not timed.
-    expect(within(screen.getByRole("row", { name: /^Robot Hanna/ })).getByText("—")).toBeTruthy();
+    expect(within(kris).getAllByRole("cell").map((c) => c.textContent)).toEqual(["4", "0"]);
+    // Nobody is on a clock, so nothing says how long a turn took.
+    expect(screen.queryByText(/time|each/i)).toBeNull();
     expect(screen.getByText("Self-Made 自摸")).toBeTruthy();
   });
 
@@ -85,16 +81,10 @@ describe("how a round went", () => {
 
   it("give a phone its own game in a line, with its achievements", () => {
     render(<YourGame view={finished()} seat={0} />);
-    expect(screen.getByText(/2m 14s on 20 turns \(7s each\) · 4 pungs · 0 chows/)).toBeTruthy();
+    expect(screen.getByText("4 pungs · 0 chows")).toBeTruthy();
     expect(screen.getByText("Self-Made 自摸")).toBeTruthy();
   });
 
-  it("put times the way people say them", () => {
-    expect(formatDuration(0)).toBe("0s");
-    expect(formatDuration(45_400)).toBe("45s");
-    expect(formatDuration(134_000)).toBe("2m 14s");
-    expect(formatDuration(60_000)).toBe("1m 00s");
-  });
 });
 
 describe("the lobby", () => {

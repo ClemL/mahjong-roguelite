@@ -152,6 +152,27 @@ describe("playing over the wire", () => {
     expect(full(await readTable(table)).settings).toMatchObject({ rotation: 1, speed: 1 });
   });
 
+  it("sells from the shop to either device, once each, and only between rounds", async () => {
+    vi.stubEnv("MAHJONG_STORE", "memory");
+    const { table, phone } = await seated();
+    await act(phone, { type: "start" });
+    await expect(act(phone, { type: "buy", upgrade: "dots" })).rejects.toThrow(/only open between rounds/);
+    const { store, id } = behind(table);
+    const room = (await store.load(id))!;
+    room.run = { ...room.run!, status: "cleared", purse: 100, offers: ["redDragon", "kong", "dots"] };
+    room.state.phase = "gameOver";
+    await store.compareAndSet({ ...room, version: room.version + 1 }, room.version);
+    // Pressed on both at once, it is paid for once.
+    const both = await Promise.allSettled([
+      act(phone, { type: "buy", upgrade: "redDragon" }),
+      control(table, { type: "buy", upgrade: "redDragon" }),
+    ]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await control(table, { type: "buy", upgrade: "kong" });
+    expect(full(await readTable(phone)).run).toMatchObject({ purse: 20, upgrades: ["redDragon", "kong"] });
+    await expect(act(phone, { type: "buy", upgrade: "dots" })).rejects.toThrow(/enough chips/);
+  });
+
   it("says when a table has gone", async () => {
     vi.stubEnv("MAHJONG_STORE", "memory");
     const { table } = await seated();

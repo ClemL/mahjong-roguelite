@@ -10,6 +10,7 @@ import {
   RoomError,
   TAKE_BACK_MS,
   advance,
+  buy,
   dealShowMs,
   drain,
   giveUp,
@@ -109,6 +110,25 @@ describe("the run at the table", () => {
       expect(room.state).toMatchObject({ dealer: PLAYER_SEAT, handNumber: 1, scores: [0, 0, 0, 0] });
       expect(room.gameId).toBeGreaterThan(last);
     }
+  });
+
+  it("sells from the shop between rounds only, and what was bought scores from the next deal", () => {
+    const room = dealt(1, T0);
+    room.run!.objectives = [{ kind: "place", target: 4 }];
+    expect(() => buy(room, "dots")).toThrow(/only open between rounds/);
+    const at = playRound(room, T0);
+    room.run!.purse = 100;
+    const [first] = phoneView(room, at).run!.offers;
+    expect(() => buy(room, "constructor")).toThrow(/does not have/);
+    expect(() => buy(room, undefined)).toThrow(/does not have/);
+    buy(room, first);
+    expect(() => buy(room, first)).toThrow(/already have/);
+    const bought = tableView(room, at).run!;
+    expect(bought.upgrades).toEqual([first]);
+    expect(bought.purse).toBeLessThan(100);
+    advance(room, at);
+    expect(room.state.upgrades).toEqual([first]);
+    expect(tableView(room, at).run!.offers).toEqual([]);
   });
 
   it("ends the round early once an objective cannot be met", () => {
@@ -285,14 +305,6 @@ describe("pacing", () => {
     }
   });
 
-  it("times the player's own turns, leaving out a pause", () => {
-    const room = dealt(2, T0);
-    pauseTable(room, T0 + 1_000);
-    resumeTable(room, T0 + 61_000);
-    throwOne(room, T0 + 62_000);
-    expect(room.stats.turnMs[PLAYER_SEAT]).toBe(2_000);
-    expect(room.stats.quick[PLAYER_SEAT]).toBe(1);
-  });
 });
 
 describe("taking back a discard", () => {
@@ -311,7 +323,6 @@ describe("taking back a discard", () => {
     expect(tableView(room, T0 + 500).takeBackIn).toBe(0);
     play(room, { type: "takeBack" }, T0 + 500);
     expect(room.state).toEqual(before);
-    expect(room.stats.turns[PLAYER_SEAT]).toBe(0);
   });
 
   it("holds the table until the moment has passed, and is refused after", () => {

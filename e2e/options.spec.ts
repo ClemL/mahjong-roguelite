@@ -6,8 +6,7 @@ test("the phone stretches its hand, takes a tile back and is paused, and the run
   const tableLook = { theme: "midnight", suits: "classic", tiles: "western", body: "bone", backs: "crimson", rev: 2 };
   const { table, kris } = await gather(browser, {
     tabletOptions: { stored: { "hk-mahjong.appearance": JSON.stringify(tableLook) } },
-    // Take back is one of the assists, off unless the phone turns it on.
-    phoneOptions: { stored: { "hk-mahjong.hand-stretch": "on", "hk-mahjong.take-back": "on" } },
+    phoneOptions: { stored: { "hk-mahjong.hand-stretch": "on" } },
   });
   await startRun(table.page, kris.page);
   await expect(kris.page.getByText("Your turn — discard a tile.")).toBeVisible();
@@ -32,7 +31,10 @@ test("the phone stretches its hand, takes a tile back and is paused, and the run
   await kris.page.getByRole("button", { name: /Settings/ }).first().tap();
   await expect(kris.page.getByRole("switch", { name: "Keep awake" })).toBeVisible();
   await expect(kris.page.getByRole("switch", { name: "Full screen" })).toBeVisible();
-  await expect(kris.page.getByRole("switch", { name: "Take back" })).toHaveAttribute("aria-checked", "true");
+  // The assists are on without anyone having asked for them.
+  for (const name of ["Set hints", "Helper", "Take back"]) {
+    await expect(kris.page.getByRole("switch", { name })).toHaveAttribute("aria-checked", "true");
+  }
   await kris.page.getByRole("button", { name: "Close" }).first().tap();
   await expect(kris.page.getByRole("switch", { name: "Keep awake" })).toHaveCount(0);
 
@@ -135,10 +137,10 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
   const FOLDABLE = { width: 930, height: 780 };
   // The table's sound on, discards announced in English at normal speed, and
   // its voice swapped for one that writes down what it is asked to say.
-  // Sorting the discards is one of the helper's assists, off unless asked for.
+  // Sorting the discards is one of the helper's assists.
   const { table, kris } = await gather(browser, {
     phone: FOLDABLE,
-    phoneOptions: { stored: { "hk-mahjong.ponds": "on", "hk-mahjong.helper": "on" } },
+    phoneOptions: { stored: { "hk-mahjong.ponds": "on" } },
     tabletOptions: {
       stored: { "hk-mahjong.muted": "0", "hk-mahjong.announce": "normal", "hk-mahjong.speech-language": "english" },
     },
@@ -208,7 +210,7 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
   await sweep(middle.x + 60, middle.x + 260);
   await sweep(middle.x + 60, middle.x + 260);
   await expect(summary).toBeVisible();
-  await expect(summary.getByText(/Your achievements · 0 of 10/)).toBeVisible();
+  await expect(summary.getByText(/Your achievements · 0 of 9/)).toBeVisible();
   await sweep(middle.x + 300, middle.x + 100);
   await expect(ponds(kris.page)).toBeVisible();
   await sweep(middle.x + 300, middle.x + 100);

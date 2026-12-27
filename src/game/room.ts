@@ -34,12 +34,14 @@ import type { Seat, Tile, TileCode } from "./tiles";
 import type { Meld } from "./melds";
 import type { RuleConfig } from "./rules";
 import { createRng } from "./rng";
-import { type GameStats, type PublicStats, addTurn, countPlays, emptyStats, publicStats, uncountTurn } from "./gameStats";
+import { type GameStats, type PublicStats, countPlays, emptyStats, publicStats } from "./gameStats";
 import { type Earned, newlyEarned } from "./achievements";
 import {
   type Run,
   type RunView,
   abandonRun,
+  buyRefusal,
+  buyUpgrade,
   createRound,
   newRun,
   nextRound,
@@ -47,6 +49,7 @@ import {
   runView,
   settleRound,
 } from "./run";
+import { isUpgradeId } from "./upgrades";
 
 /** The player's chair: first to deal in every round, which is what makes them East. */
 export const PLAYER_SEAT: Seat = 0;
@@ -113,8 +116,8 @@ export function playerName(typed: unknown): string {
 export const TAKE_BACK_MS = 5_000;
 
 /**
- * Take back is one of the phone's assists, off unless the phone turns it on —
- * but always on for anyone sitting as Louis, whatever their assists say.
+ * Take back is one of the phone's assists, which the phone can turn off — but
+ * always on for anyone sitting as Louis, whatever their assists say.
  */
 export function alwaysTakesBack(name: string | null | undefined): boolean {
   return name?.trim().toLowerCase() === "louis";
@@ -200,8 +203,6 @@ export interface Room {
    * playing is before anyone could have seen it.
    */
   lastPlayed: { tile: Tile; from: Seat; hand: number } | null;
-  /** When the table started waiting on the player's current move, and for which move. */
-  acting: { key: string; since: number } | null;
   /** The tablet's felt, tile faces, body, backs and suit colours, which the phone takes on. */
   look: (TableLook & { id: number }) | null;
   /**
@@ -209,7 +210,7 @@ export interface Room {
    * 1 every round, so this is what tells one round's hand 1 from the last one's.
    */
   gameId: number;
-  /** This round's turn times and claimed sets. */
+  /** This round's claimed sets. */
   stats: GameStats;
   /** The achievements earned this run, oldest first. */
   achievements: Earned[];
@@ -339,7 +340,6 @@ export function newRoom(id: string, db: DbInfo, now: number, seed: number): Room
     settings: { ...DEFAULT_ROOM_SETTINGS },
     lastStepAt: now,
     lastPlayed: null,
-    acting: null,
     look: null,
     gameId: 0,
     stats: emptyStats(),
@@ -378,7 +378,6 @@ function dealRound(room: Room, now: number): void {
   room.gameId = Math.max(now, room.gameId + 1);
   room.stats = emptyStats();
   room.lastPlayed = null;
-  room.acting = null;
   room.paused = null;
   beginHand(room, now);
 }
@@ -426,6 +425,16 @@ export function advance(room: Room, now: number): void {
   throw new RoomError(state.phase === "gameOver" ? "This run is over" : "The hand is still being played");
 }
 
+/** Buy something from the shop, which either screen may do: the chips are the player's all the same. */
+export function buy(room: Room, id: unknown): void {
+  if (!room.player) throw new RoomError("Scan the code with your phone to carry on");
+  if (!room.run) throw new RoomError("Start a run first");
+  if (!isUpgradeId(id)) throw new RoomError("The shop does not have that", 400);
+  const refused = buyRefusal(room.run, id);
+  if (refused) throw new RoomError(refused);
+  buyUpgrade(room.run, id);
+}
+
 /** Give the run up where it stands. The rounds already cleared still count. */
 export function giveUp(room: Room, now: number): void {
   if (!room.run || (room.run.status !== "playing" && room.run.status !== "cleared")) {
@@ -451,14 +460,12 @@ export function sitDown(
   room.state.players[PLAYER_SEAT].isHuman = true;
   // Nothing moved while the seat was empty, so nothing is owed from that time.
   room.lastStepAt = Math.max(room.lastStepAt, now);
-  room.acting = null;
 }
 
 /** Empty the seat: the player got up, or the tablet is letting another phone in. The hand waits as it is. */
 export function standUp(room: Room): void {
   room.player = null;
   room.takeBack = null;
-  room.acting = null;
 }
 
 /** No tile has been thrown yet this hand: the dealer's first turn. */
@@ -483,32 +490,6 @@ export function waitingOnPlayer(room: Room): boolean {
 function askedPlayer(room: Room): boolean {
   if (claimTurn(room.state)?.seat !== PLAYER_SEAT) return false;
   return room.claimAnswer?.discard !== room.state.lastDiscard?.tile.id;
-}
-
-/**
- * One move: every turn follows a logged move — a discard, a claim, a kong — so
- * the log's count tells one turn from the next.
- */
-function actingKey(state: GameState): string {
-  return `${state.handNumber}:${state.phase}:${state.logSeq}`;
-}
-
-/** Stamp the moment the table starts waiting on a new move; true when it has. */
-function noteActing(room: Room, now: number): boolean {
-  const key = waitingOnPlayer(room) ? actingKey(room.state) : null;
-  if ((room.acting?.key ?? null) === key) return false;
-  room.acting = key === null ? null : { key, since: now };
-  return true;
-}
-
-/**
- * Time the player's move: from when the table started waiting on them — or the
- * deal, or a claimed tile crossing the table, finished — to now. Called before
- * the move, while the turn is still the one the stamp was taken for.
- */
-function noteTurnTime(room: Room, endsTurn: boolean, now: number): void {
-  const since = room.acting?.key === actingKey(room.state) ? room.acting.since : now;
-  addTurn(room.stats, PLAYER_SEAT, now - Math.max(since, room.lastStepAt), endsTurn);
 }
 
 /** What the player can do from their phone, besides sitting down and moving the run on. */
@@ -548,8 +529,6 @@ export function play(room: Room, action: PlayerAction, now: number): void {
     throw new RoomError("It is not your turn");
   }
   const before = room.state;
-  // Timed while the turn is still the one the table has been waiting on.
-  noteTurnTime(room, action.type !== "kong", now);
   switch (action.type) {
     case "discard":
       room.state = discard(before, PLAYER_SEAT, action.tileId);
@@ -682,7 +661,6 @@ function step(room: Room, now: number): boolean {
     room.lastStepAt = due;
   }
 
-  if (noteActing(room, now)) changed = true;
   // Counted only when something was played, so a poll that finds nothing due writes nothing.
   if (changed) room.rngCalls += 1;
   return changed;
@@ -809,7 +787,6 @@ export function resumeTable(room: Room, now: number): void {
   if (room.takeBack) {
     room.takeBack = { ...room.takeBack, until: room.takeBack.until + away, lastStepAt: room.takeBack.lastStepAt + away };
   }
-  if (room.acting) room.acting = { ...room.acting, since: room.acting.since + away };
 }
 
 /** The deal has been skipped on the tablet: play starts now. */
@@ -843,8 +820,6 @@ function takeBackDiscard(room: Room, now: number): void {
   const refused = takeBackRefusal(room, now);
   if (refused) throw new RoomError(refused);
   const hold = room.takeBack!;
-  // The turn is not over after all: it is counted again when the tile goes out.
-  uncountTurn(room.stats, PLAYER_SEAT);
   room.state = hold.before;
   room.lastStepAt = hold.lastStepAt;
   room.lastPlayed = hold.lastPlayed;

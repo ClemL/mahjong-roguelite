@@ -12,7 +12,6 @@ export type AchievementId =
   | "chowHound"
   | "kongGong"
   | "flowerGarden"
-  | "quickDraw"
   | "topOfTheTable";
 
 export interface Achievement {
@@ -40,7 +39,6 @@ export const HAT_TRICK_WINS = 3;
 export const PUNG_FU_PUNGS = 3;
 export const CHOW_HOUND_CHOWS = 4;
 export const FLOWER_GARDEN_FLOWERS = 4;
-export const QUICK_DRAW_TURNS = 10;
 
 export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: "offTheMark", icon: "🎯", title: "Off the Mark", detail: "Win a hand" },
@@ -55,12 +53,6 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     icon: "🌸",
     title: "Flower Garden",
     detail: `Hold ${FLOWER_GARDEN_FLOWERS} flowers or seasons at once`,
-  },
-  {
-    id: "quickDraw",
-    icon: "⚡",
-    title: "Quick Draw",
-    detail: `Throw within 3 seconds of your turn, ${QUICK_DRAW_TURNS} times in one round`,
   },
   { id: "topOfTheTable", icon: "🏆", title: "Top of the Table", detail: "Finish a round with the most chips" },
 ];
@@ -81,7 +73,6 @@ const EARNS: Record<AchievementId, (seat: Seat, state: GameState, stats: GameSta
   chowHound: (seat, _state, stats) => stats.chows[seat] >= CHOW_HOUND_CHOWS,
   kongGong: (seat, _state, stats) => stats.kongs[seat] >= 1,
   flowerGarden: (seat, state) => state.players[seat].flowers.length >= FLOWER_GARDEN_FLOWERS,
-  quickDraw: (seat, _state, stats) => stats.quick[seat] >= QUICK_DRAW_TURNS,
   topOfTheTable: (seat, state) =>
     state.phase === "gameOver" &&
     state.history.length > 0 &&

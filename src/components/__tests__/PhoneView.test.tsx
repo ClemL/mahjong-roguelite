@@ -35,9 +35,10 @@ function handButtons(container: HTMLElement) {
   return within(container.querySelector(".phone__hand") as HTMLElement).getAllByRole("button");
 }
 
-/** A fresh deal, with the player to throw. */
+/** A fresh deal, with the player to throw. The phone has already told the table take back is on, as it does on sitting down. */
 function onTurn() {
   const room = dealt();
+  room.player!.takeBack = true;
   return { room, seat: PLAYER_SEAT, view: phoneView(room) };
 }
 
@@ -88,7 +89,7 @@ describe("PhoneView", () => {
     expect(container.querySelector(".phone__zoom")).toBeNull();
   });
 
-  it("underlines sets already in the hand only with the assist turned on", () => {
+  it("underlines sets already in the hand unless the assist is turned off", () => {
     const { seat, view } = onTurn();
     // A run, three of a kind, a dragon triplet (1 faan) and the seat's own
     // wind (1 faan, or 2 when it is the round's wind as well).
@@ -102,14 +103,14 @@ describe("PhoneView", () => {
     } as typeof view;
     const windFaan = wind === view.roundWind ? 2 : 1;
 
-    // An assist, so off unless this phone turns it on.
+    window.localStorage.setItem("hk-mahjong.set-hints", "off");
+    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.set-hints"));
     const plain = render(<PhoneView api={fakeApi(seated)} view={seated} sound={sound} />);
     handButtons(plain.container);
     expect(plain.container.querySelectorAll(".tile__set, .tile__set-faan")).toHaveLength(0);
     plain.unmount();
 
-    window.localStorage.setItem("hk-mahjong.set-hints", "on");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.set-hints"));
+    window.localStorage.removeItem("hk-mahjong.set-hints");
     const { container } = render(<PhoneView api={fakeApi(seated)} view={seated} sound={sound} />);
     handButtons(container);
     expect(container.querySelectorAll(".tile__set--run")).toHaveLength(3);
@@ -389,6 +390,7 @@ describe("PhoneView", () => {
   it("says who threw the tile in play, where they sit from here, and — with the helper on — how many of it are seen", () => {
     const room = claimable();
     const view = phoneView(room);
+    window.localStorage.setItem("hk-mahjong.helper", "off");
     const plain = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
     expect(plain.container.querySelector(".phone__last")).not.toBeNull();
     expect(plain.container.querySelector(".phone__last-seen")).toBeNull();
@@ -445,10 +447,14 @@ describe("PhoneView", () => {
     expect(api.act).not.toHaveBeenCalledWith(expect.objectContaining({ type: "assist" }));
   });
 
-  it("tells the table when take back is turned on, and offers nothing without it", () => {
+  it("tells the table take back is on, and offers nothing with it turned off", () => {
     const { room, seat } = onTurn();
     play(room, { type: "discard", tileId: room.state.players[seat].hand[0].id }, Date.now());
+    room.player!.takeBack = undefined;
+    room.takeBack = null;
     const view = phoneView(room);
+    window.localStorage.setItem("hk-mahjong.take-back", "off");
+    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.take-back"));
     const off = fakeApi(view);
     const first = render(<PhoneView api={off} view={view} sound={sound} />);
     expect(screen.queryByRole("button", { name: /^Take back/ })).toBeNull();
@@ -456,8 +462,8 @@ describe("PhoneView", () => {
     expect(off.act).not.toHaveBeenCalled();
     first.unmount();
 
-    window.localStorage.setItem("hk-mahjong.take-back", "on");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.take-back"));
+    // On unless it was turned off.
+    window.localStorage.removeItem("hk-mahjong.take-back");
     const on = fakeApi(view);
     render(<PhoneView api={on} view={view} sound={sound} />);
     expect(on.act).toHaveBeenCalledWith({ type: "assist", takeBack: true });
@@ -652,21 +658,7 @@ describe("PhoneView — whose move it is", () => {
     expect(lit(phoneView(claimable()))).toBe(true);
   });
 
-  it.each([" zAiD ", "LUCY"])("turns the helper on by default for %j, however it is typed, but never over a choice", (typed) => {
-    const { room } = onTurn();
-    room.player!.name = typed;
-    const view = phoneView(room);
-    const first = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
-    expect(within(first.container).getByRole("button", { name: /^Helper/ })).toBeTruthy();
-    first.unmount();
-
-    window.localStorage.setItem("hk-mahjong.helper", "off");
-    onTestFinished(() => window.localStorage.removeItem("hk-mahjong.helper"));
-    const chosen = render(<PhoneView api={fakeApi(view)} view={view} sound={sound} />);
-    expect(within(chosen.container).queryByRole("button", { name: /^Helper/ })).toBeNull();
-  });
-
-  it("lists what finishes each set the hand has started, behind the helper button once turned on", () => {
+  it("lists what finishes each set the hand has started, behind the helper button unless it is turned off", () => {
     const { seat, view } = onTurn();
     const codes = ["m1", "m2", "m3", "p4", "p5", "s7", "s9", "dr", "dr", "we", "wn", "ws", "m9", "p1"];
     const hand = codes.map((code, i) => ({ id: `${code}#t${i}`, code }));
@@ -675,6 +667,7 @@ describe("PhoneView — whose move it is", () => {
       drawnTileId: null,
       players: view.players.map((p, i) => (i === seat ? { ...p, hand, handCount: hand.length } : p)),
     } as typeof view;
+    window.localStorage.setItem("hk-mahjong.helper", "off");
     const off = render(<PhoneView api={fakeApi(seated)} view={seated} sound={sound} />);
     expect(within(off.container).queryByRole("button", { name: /^Helper/ })).toBeNull();
     off.unmount();
@@ -797,7 +790,7 @@ describe("PhoneView — everyone's discards", () => {
     expect(ponds()).toBeNull();
     const page = summary()!;
     expect(within(page).getAllByRole("row")).toHaveLength(5);
-    expect(within(page).getByText("Your achievements · 0 of 10")).toBeTruthy();
+    expect(within(page).getByText("Your achievements · 0 of 9")).toBeTruthy();
     // It is the last screen: a further swipe right stays on it.
     swipe(container, 120);
     expect(summary()).toBeTruthy();

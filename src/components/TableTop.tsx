@@ -26,6 +26,8 @@ import { TileFace } from "./TileView";
 import { TableResult, joinNames, winnersOf } from "./TableResult";
 import { HandReplay } from "./HandReplay";
 import { GameComplete } from "./GameComplete";
+import { UpgradeList } from "./Shop";
+import type { UpgradeId } from "@/game/upgrades";
 import {
   ChipStack,
   DealOverlay,
@@ -708,6 +710,7 @@ export function Felt({
   sheet,
   onAdvance,
   onNewRun,
+  onBuy,
   onSkipDeal,
   onResume,
   busy = false,
@@ -726,6 +729,7 @@ export function Felt({
   onAdvance: () => void;
   /** Another run, once this one is over. */
   onNewRun: () => void;
+  onBuy: (id: UpgradeId) => void;
   /** The deal has been skipped here; whoever holds play for it should stop. */
   onSkipDeal?: () => void;
   /** Pick a paused hand back up. */
@@ -907,6 +911,7 @@ export function Felt({
                   onHide={sheet.hide}
                   onAdvance={onAdvance}
                   onNewRun={onNewRun}
+                  onBuy={onBuy}
                   busy={busy}
                 />
               ) : (
@@ -1045,6 +1050,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
         sheet={sheet}
         onAdvance={() => void api.control({ type: "advance" })}
         onNewRun={() => void api.control({ type: "start" })}
+        onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
         onSkipDeal={() => void api.control({ type: "skipOpening" })}
         onResume={() => void api.control({ type: "resume" })}
         busy={api.busy}
@@ -1066,6 +1072,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                       <span className="seat__meta">{view.wallCount} tiles left</span>
                     </div>
                     {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
+                    {view.run ? <UpgradeList run={view.run} /> : null}
                     <div className="actions">
                       <TableActions api={api} view={view} sheet={sheet} />
                       <TableMenu

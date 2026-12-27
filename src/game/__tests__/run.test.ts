@@ -7,6 +7,8 @@ import {
   ROUNDS_TO_WIN,
   type Run,
   abandonRun,
+  buyRefusal,
+  buyUpgrade,
   createRound,
   newRun,
   nextRound,
@@ -16,6 +18,7 @@ import {
   totals,
 } from "../run";
 import { type Seat, seatWind } from "../tiles";
+import { UPGRADES } from "../upgrades";
 
 const EASY: Objective[] = [{ kind: "place", target: 4 }];
 const HARD: Objective[] = [{ kind: "winHands", target: 1 }];
@@ -140,6 +143,51 @@ describe("a run", () => {
     const wire = JSON.stringify(runView(run, 0, createRound(run, 0), emptyStats()));
     expect(wire).not.toContain("987654321");
     expect(wire).not.toContain("profile-secret");
+  });
+});
+
+describe("the shop", () => {
+  it("opens once a round is cleared, on the chips it was finished with, and shuts when the next is dealt", () => {
+    const run = newRun(5, null, 0);
+    expect(buyRefusal(run, "dots")).toMatch(/only open between rounds/);
+    run.objectives = EASY;
+    settleRound(run, 0, { ...createRound(run, 0), phase: "gameOver", scores: [25, -5, -10, -10] }, emptyStats(), 1);
+    expect(run.purse).toBe(STARTING_CHIPS + 25);
+    expect(run.offers).toHaveLength(3);
+
+    const [first, second] = run.offers;
+    buyUpgrade(run, first);
+    expect(run.purse).toBe(STARTING_CHIPS + 25 - UPGRADES[first].price);
+    expect(buyRefusal(run, first)).toMatch(/already have/);
+    run.purse = UPGRADES[second].price - 1;
+    expect(buyRefusal(run, second)).toMatch(/not have enough/);
+    run.purse += 1;
+    expect(buyRefusal(run, second)).toBeNull();
+    const absent = (Object.keys(UPGRADES) as (keyof typeof UPGRADES)[]).find((id) => !run.offers.includes(id))!;
+    expect(buyRefusal(run, absent)).toMatch(/does not have/);
+
+    nextRound(run);
+    expect(run.offers).toEqual([]);
+    const state = createRound(run, 0);
+    // Bought things come to the table; what was spent, or kept, does not.
+    expect(state.upgrades).toEqual([first]);
+    expect(state.scores).toEqual([0, 0, 0, 0]);
+    // What is not spent is still there after the next round.
+    const kept = run.purse;
+    clear(run);
+    expect(run.purse).toBe(kept + STARTING_CHIPS);
+    expect(run.offers).not.toContain(first);
+  });
+
+  it("takes nothing from a round finished in debt, and does not open after a miss", () => {
+    const run = newRun(5, null, 0);
+    run.objectives = EASY;
+    settleRound(run, 0, { ...createRound(run, 0), phase: "gameOver", scores: [-130, 130, 0, 0] }, emptyStats(), 1);
+    expect(run.purse).toBe(0);
+    const lost = newRun(5, null, 0);
+    lost.objectives = HARD;
+    settleRound(lost, 0, createGame({ seed: 1 }), emptyStats(), 1);
+    expect(lost).toMatchObject({ status: "lost", purse: 0, offers: [] });
   });
 });
 

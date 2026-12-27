@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../engine";
-import { QUICK_TURN_MS, addTurn, countPlays, emptyStats, leaders, publicStats, uncountTurn } from "../gameStats";
+import { countPlays, emptyStats, leaders, publicStats } from "../gameStats";
 
 const play = (id: number, seat: 0 | 1 | 2 | 3, kind: NonNullable<LogEntry["play"]>["kind"]): LogEntry => ({
   id,
@@ -24,29 +24,8 @@ describe("game stats", () => {
     expect(stats.logSeen).toBe(7);
   });
 
-  it("times turns, counts the quick ones, and lets a kong add time without ending the turn", () => {
-    const stats = emptyStats();
-    addTurn(stats, 1, QUICK_TURN_MS, true);
-    addTurn(stats, 1, 12_000, false);
-    addTurn(stats, 1, 4_000, true);
-    expect(stats.turnMs[1]).toBe(QUICK_TURN_MS + 16_000);
-    expect(stats.turns[1]).toBe(2);
-    expect(stats.quick[1]).toBe(1);
-  });
-
-  it("uncounts a turn whose discard was taken back, keeping the time spent", () => {
-    const stats = emptyStats();
-    addTurn(stats, 2, 1_000, true);
-    uncountTurn(stats, 2);
-    expect(stats).toMatchObject({ turns: [0, 0, 0, 0], quick: [0, 0, 0, 0], turnMs: [0, 0, 1_000, 0] });
-    // Only the turn just counted, and only for its own seat.
-    addTurn(stats, 2, 1_000, true);
-    uncountTurn(stats, 3);
-    expect(stats.turns[2]).toBe(1);
-  });
-
   it("keeps its bookkeeping off the wire", () => {
-    expect(Object.keys(publicStats(emptyStats()))).toEqual(["turnMs", "turns", "quick", "pungs", "chows", "kongs"]);
+    expect(Object.keys(publicStats(emptyStats()))).toEqual(["pungs", "chows", "kongs"]);
   });
 
   it("names everyone level at the top, and nobody when nobody has any", () => {

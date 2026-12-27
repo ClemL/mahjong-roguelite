@@ -8,13 +8,6 @@ import { joinNames } from "./TableResult";
 
 const SEATS: Seat[] = [0, 1, 2, 3];
 
-/** "2m 14s", "45s", "0s": a length of time as the final scores say it. */
-export function formatDuration(ms: number): string {
-  const seconds = Math.round(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  return minutes > 0 ? `${minutes}m ${String(seconds % 60).padStart(2, "0")}s` : `${seconds}s`;
-}
-
 /** "Most pungs: Kris, 4" — or that nobody made any. */
 function leaderLine(label: string, counts: readonly number[], name: (seat: Seat) => string): string {
   const { seats, count } = leaders(counts);
@@ -39,9 +32,8 @@ export function AchievementList({ earned }: { earned: readonly Earned[] }) {
 }
 
 /**
- * How the round went besides the chips: the sets everyone claimed, how long
- * your turns took, and the run's achievements. The computer's turns are not
- * timed, so its chairs read a dash there.
+ * How the round went besides the chips: the sets everyone claimed, and the
+ * run's achievements.
  */
 export function PlayerStats({ view, name }: { view: RoomView; name: (seat: Seat) => string }) {
   const stats = view.stats;
@@ -56,9 +48,6 @@ export function PlayerStats({ view, name }: { view: RoomView; name: (seat: Seat)
           <tr>
             <th scope="col">Player</th>
             <th scope="col" className="game-stats__num">
-              Time on turns
-            </th>
-            <th scope="col" className="game-stats__num">
               Pungs
             </th>
             <th scope="col" className="game-stats__num">
@@ -67,28 +56,13 @@ export function PlayerStats({ view, name }: { view: RoomView; name: (seat: Seat)
           </tr>
         </thead>
         <tbody>
-          {SEATS.map((seat) => {
-            const turns = stats.turns[seat];
-            return (
-              <tr key={seat}>
-                <th scope="row">{name(seat)}</th>
-                <td className="game-stats__num">
-                  {turns === 0 ? (
-                    "—"
-                  ) : (
-                    <>
-                      {formatDuration(stats.turnMs[seat])}
-                      <span className="game-stats__sub">
-                        {turns} {turns === 1 ? "turn" : "turns"} · {formatDuration(stats.turnMs[seat] / turns)} each
-                      </span>
-                    </>
-                  )}
-                </td>
-                <td className="game-stats__num">{stats.pungs[seat]}</td>
-                <td className="game-stats__num">{stats.chows[seat]}</td>
-              </tr>
-            );
-          })}
+          {SEATS.map((seat) => (
+            <tr key={seat}>
+              <th scope="row">{name(seat)}</th>
+              <td className="game-stats__num">{stats.pungs[seat]}</td>
+              <td className="game-stats__num">{stats.chows[seat]}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       {view.settings.achievements !== false ? (
@@ -101,17 +75,13 @@ export function PlayerStats({ view, name }: { view: RoomView; name: (seat: Seat)
   );
 }
 
-/** Your own round, in a line or two, for the phone's summary of it. */
+/** Your own round, in a line, for the phone's summary of it. */
 export function YourGame({ view, seat }: { view: RoomView; seat: Seat }) {
   const stats = view.stats;
-  const turns = stats.turns[seat];
   const facts = [
-    turns > 0
-      ? `${formatDuration(stats.turnMs[seat])} on ${turns} ${turns === 1 ? "turn" : "turns"} (${formatDuration(stats.turnMs[seat] / turns)} each)`
-      : null,
     `${stats.pungs[seat]} ${stats.pungs[seat] === 1 ? "pung" : "pungs"}`,
     `${stats.chows[seat]} ${stats.chows[seat] === 1 ? "chow" : "chows"}`,
-  ].filter(Boolean);
+  ];
   return (
     <div className="your-game">
       <span className="your-game__facts">{facts.join(" · ")}</span>

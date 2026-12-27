@@ -11,6 +11,7 @@ import {
   SPEED_LEVELS,
   type SpeedLevel,
   advance,
+  buy,
   drain,
   giveUp,
   newRoom,
@@ -262,7 +263,10 @@ function isRunCommand(value: { type?: unknown }): value is RunCommand {
   return RUN_COMMANDS.includes(value.type as string);
 }
 
-export type PhoneAction = PlayerAction | RunCommand | { type: "rename"; name: string } | { type: "leave" };
+/** Spending the purse between rounds, which either device may do too. */
+export type ShopCommand = { type: "buy"; upgrade: string };
+
+export type PhoneAction = PlayerAction | RunCommand | ShopCommand | { type: "rename"; name: string } | { type: "leave" };
 
 export async function act(sealed: string | null, action: PhoneAction): Promise<DeviceView | null> {
   const handle = requireHandle(sealed, "p");
@@ -270,6 +274,7 @@ export async function act(sealed: string | null, action: PhoneAction): Promise<D
     handle,
     (r, at) => {
       if (isRunCommand(action)) return command(r, action, at);
+      if (action.type === "buy") return buy(r, action.upgrade);
       if (action.type === "leave") return standUp(r);
       if (action.type === "rename") {
         r.player!.name = playerName(action.name);
@@ -284,6 +289,7 @@ export async function act(sealed: string | null, action: PhoneAction): Promise<D
 
 export type TableCommand =
   | RunCommand
+  | ShopCommand
   | { type: "look"; look: unknown }
   | { type: "speed"; value: number }
   | { type: "takeBack"; value: boolean }
@@ -302,6 +308,8 @@ export async function control(sealed: string | null, wanted: TableCommand): Prom
     (r, at) => {
       if (isRunCommand(wanted)) return command(r, wanted, at);
       switch (wanted.type) {
+        case "buy":
+          return buy(r, wanted.upgrade);
         case "look":
           return setLook(r, wanted.look, at);
         case "speed": {

@@ -6,6 +6,8 @@ import { type Seat, tileName } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { WinningHand, isLastHand, joinNames, signed, winnersOf, winningTile, youFirst } from "./TableResult";
 import { MetCount, ObjectiveList, ProgressTotals, RunTrack } from "./Objectives";
+import { Shop, UpgradeList } from "./Shop";
+import type { UpgradeId } from "@/game/upgrades";
 import { nextStep, roundLabel, runHeadline } from "./runText";
 import { useProgress } from "@/hooks/useProgress";
 import { YourGame } from "./GameStats";
@@ -54,7 +56,8 @@ function yourShare(view: RoomView, seat: Seat, nameOf: (s: Seat) => string): str
  * The end of a hand on a phone, in the space above the hand: what it cost or
  * paid you and why, the winner's hand with the tile it went out on ringed,
  * the faan it scored, and where everyone's chips now stand. At the end of a
- * round, its objectives instead. The hand stays where it always is.
+ * round, its objectives and the shop instead, over the hand too: there is
+ * nothing left in it to play.
  */
 export function PhoneResult({
   view,
@@ -62,6 +65,8 @@ export function PhoneResult({
   nameOf,
   onHide,
   onward,
+  busy,
+  onBuy,
 }: {
   view: RoomView;
   seat: Seat;
@@ -69,6 +74,8 @@ export function PhoneResult({
   onHide: () => void;
   /** The button to whatever comes next. */
   onward: ReactNode;
+  busy: boolean;
+  onBuy: (id: UpgradeId) => void;
 }) {
   const result = view.result;
   const hide = (
@@ -87,11 +94,14 @@ export function PhoneResult({
           <span className="phone-result__kicker">{roundLabel(view.run)}</span>
           <span className="phone-result__big">{headline.title}</span>
           <span className="phone-result__why">{headline.detail}</span>
+          {/* Before the objectives: they are all met, and this is what there is left to decide. */}
+          <Shop run={view.run} busy={busy} onBuy={onBuy} />
           <div className="phone-summary__run">
             <RunTrack run={view.run} />
             <MetCount run={view.run} />
           </div>
           <ObjectiveList objectives={view.run.objectives} />
+          <UpgradeList run={view.run} />
         </div>
         <div className="phone-result__table">
           {onward}

@@ -587,12 +587,12 @@ export function PhoneView({
   const marks = useMemo(() => {
     const byTile = new Map<string, SetMark>();
     if (display.setHints !== "on") return byTile;
-    findSets(me.hand, seatWind(seat, view.dealer), view.roundWind, view.config).forEach((found, set) => {
+    findSets(me.hand, seatWind(seat, view.dealer), view.roundWind, view.config, view.run?.upgrades).forEach((found, set) => {
       const kind = found.type === "chow" ? "run" : found.faan > 0 ? "score" : "set";
       for (const id of found.tileIds) byTile.set(id, { kind, faan: found.faan, set });
     });
     return byTile;
-  }, [me.hand, seat, view.roundWind, view.config, display.setHints]);
+  }, [me.hand, seat, view.roundWind, view.config, view.run?.upgrades, display.setHints]);
   // A scoring set says what it is worth once, on whichever of its tiles is leftmost.
   const badged = new Set<string>();
   {
@@ -1154,6 +1154,8 @@ export function PhoneView({
           nameOf={nameOf}
           onHide={() => setResultAside(resultKey)}
           onward={onward}
+          busy={api.busy}
+          onBuy={(upgrade) => void api.act({ type: "buy", upgrade })}
         />
       ) : null}
       {zoomed && hasSets ? (

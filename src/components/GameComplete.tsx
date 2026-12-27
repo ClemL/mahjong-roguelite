@@ -11,7 +11,9 @@ import { scoreCard } from "./scoreCard";
 import { ShareScores } from "./ShareScores";
 import { PlayerStats } from "./GameStats";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { Shop, UpgradeList } from "./Shop";
 import { runHeadline } from "./runText";
+import type { UpgradeId } from "@/game/upgrades";
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -34,6 +36,7 @@ export function GameComplete({
   onHide,
   onAdvance,
   onNewRun,
+  onBuy,
   busy,
 }: {
   view: RoomView;
@@ -41,6 +44,7 @@ export function GameComplete({
   onHide: () => void;
   onAdvance: () => void;
   onNewRun: () => void;
+  onBuy: (id: UpgradeId) => void;
   busy: boolean;
 }) {
   const [mode, setMode] = useState<"chart" | "table" | "players">("chart");
@@ -84,6 +88,7 @@ export function GameComplete({
         </header>
 
         <div className="game-over__body">
+          <Shop run={run} busy={busy || !view.seated} onBuy={onBuy} />
           <div className="game-over__side">
             <section className="result-sheet__panel" aria-labelledby="game-objectives">
               <div className="result-sheet__panel-head">
@@ -94,6 +99,7 @@ export function GameComplete({
               </div>
               <ObjectiveList objectives={run.objectives} />
               <RunTrack run={run} />
+              <UpgradeList run={run} />
               {view.progressSaved ? null : (
                 <p className="result-sheet__note" role="status">
                   This round could not be saved to your progress. It is tried again when you go on.
@@ -162,7 +168,6 @@ export function GameComplete({
                 ))}
               </div>
             </div>
-            {/* Turn times are kept whether or not a hand was finished. */}
             {mode === "players" ? (
               <PlayerStats view={view} name={name} />
             ) : summary.hands === 0 ? (

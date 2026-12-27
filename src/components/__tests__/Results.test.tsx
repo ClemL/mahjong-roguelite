@@ -186,6 +186,37 @@ describe("the end of a round", () => {
     expect(api.control).toHaveBeenCalledWith({ type: "advance" });
   });
 
+  it("sells upgrades once the round is cleared: what each costs, what is bought, and what is out of reach", () => {
+    feltSize();
+    const cleared = gameOver(tableView(dealt()));
+    const over: RoomView = {
+      ...cleared,
+      run: { ...cleared.run!, purse: 44, offers: ["redDragon", "dots", "kong"], upgrades: ["kong"] },
+    };
+    const api = fakeApi(over);
+    const { unmount } = render(<TableTop api={api} view={over} sound={sound} />);
+    const shop = within(screen.getByRole("region", { name: "Shop" }));
+    expect(shop.getByRole("status").textContent).toBe("44 chips to spend");
+    expect(shop.getByText("+1 faan for a set of Red Dragons")).toBeTruthy();
+    expect(shop.getByText("✓ Bought")).toBeTruthy();
+    expect(shop.getByRole("button", { name: "Buy Loose Change for 80 chips, 36 more than you have" })).toHaveProperty("disabled", true);
+    fireEvent.click(shop.getByRole("button", { name: "Buy Red Lantern for 40 chips" }));
+    expect(api.control).toHaveBeenLastCalledWith({ type: "buy", upgrade: "redDragon" });
+    unmount();
+
+    // The same shop on the phone, and none after a miss.
+    const phone = fakeApi(over);
+    const held = render(<PhoneView api={phone} view={over} sound={sound} />);
+    fireEvent.click(screen.getByRole("button", { name: "Buy Red Lantern for 40 chips" }));
+    expect(phone.act).toHaveBeenLastCalledWith({ type: "buy", upgrade: "redDragon" });
+    held.unmount();
+    const lost = { ...over, run: { ...over.run!, status: "lost" as const } };
+    render(<TableTop api={fakeApi(lost)} view={lost} sound={sound} />);
+    expect(screen.queryByRole("region", { name: "Shop" })).toBeNull();
+    // What the run had is still listed.
+    expect(within(screen.getByRole("dialog")).getByText("Fourth Wheel")).toBeTruthy();
+  });
+
   it("says an objective was missed when the run is over, and starts another", () => {
     feltSize();
     const over = gameOver(tableView(dealt()), "lost");
@@ -270,7 +301,7 @@ describe("the round as a picture", () => {
 describe("a phone's hand result", () => {
   it("says what the hand cost this phone and why, beside the whole table's chips", () => {
     const view = discardWin(phoneView(dealt()));
-    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} />);
+    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onBuy={() => {}} />);
     expect(document.querySelector(".phone-result__big")!.textContent).toBe("−8");
     expect(screen.getByText("You threw the winning tile, so you pay the full share.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: `${NAMES[2]} wins 食糊` })).toBeTruthy();
@@ -280,7 +311,7 @@ describe("a phone's hand result", () => {
 
   it("tells the one who threw it that they pay every winner, and a winner that another won too", () => {
     const thrower = twoWinners(phoneView(dealt()));
-    const { unmount } = render(<PhoneResult view={thrower} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} />);
+    const { unmount } = render(<PhoneResult view={thrower} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onBuy={() => {}} />);
     expect(
       screen.getByText(`You threw the tile ${NAMES[1]} and ${NAMES[2]} both won on, so you pay each of them.`),
     ).toBeTruthy();
@@ -293,7 +324,7 @@ describe("a phone's hand result", () => {
       ...base,
       result: { ...base.result!, winner: 1, from: 3, others: [{ winner: 0, score: { ...score, faan: 4, scoredFaan: 4 } }], payments: [24, 12, -12, -24] },
     };
-    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} />);
+    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onBuy={() => {}} />);
     expect(screen.getByRole("heading", { name: `You and ${NAMES[1]} win 食糊` })).toBeTruthy();
     expect(screen.getByText(`Off ${NAMES[3]}'s discard, which ${NAMES[1]} won on too.`)).toBeTruthy();
     // The player's own hand and faan, not the first winner's.

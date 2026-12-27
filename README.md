@@ -28,7 +28,30 @@ there, and everything about playing with other people is gone.
 6. **Four rounds win the run.** You can stop there or carry on for as long as
    you last.
 
-There are no upgrades yet, neither between rounds nor on the account.
+### The shop
+
+The chips you finish a cleared round with go into your purse, and the shop opens
+until the next round is dealt, on both screens. It puts out three upgrades,
+drawn from the run's seed, and never one you own. Buy as many as the purse
+allows; what is left is kept. They last for the run, and the next round still
+opens on 100 chips each. Nothing carries over to another run.
+
+| Upgrade | Adds | Chips |
+| --- | --- | --- |
+| Red Lantern 紅中, Jade Seal 發財, Blank Page 白板 | +1 faan for a set of that dragon | 40 |
+| Fourth Wheel 槓 | +1 faan for each kong | 40 |
+| Weather Vane 風牌 | +1 faan for each set of Winds, whichever wind | 50 |
+| Bookends 幺九 | +1 faan for each pung or kong of 1s or 9s | 50 |
+| Long River 平糊 | +1 faan when all four sets are chows | 50 |
+| Morning Sun 莊家 | +1 faan while you are East | 50 |
+| Lucky Fingers 自摸 | +1 faan when you draw the winning tile | 60 |
+| Closed Fan 門前清 | +1 faan when you have claimed no set | 60 |
+| Flower Basket 花 | +1 faan with two or more flowers or seasons | 60 |
+| Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 80 |
+
+The extra faan counts like any other: towards the minimum of 1, the limit of 10,
+the payout and the objectives. The computer players never have any. They are in
+[`src/game/upgrades.ts`](src/game/upgrades.ts).
 
 ### Objectives
 
@@ -55,8 +78,22 @@ computer in the player's chair, which plays its hand and ignores the objectives
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rounds cleared | 85.5% | 67.5% | 37.8% | 20.4% | 9.3% | 6.6% | 0.3% |
 
-Multiplied out, that is about a 4.5% chance of winning a four-round run. A
-person who plays towards the objectives should do better; how much better has not
+Multiplied out, that is about a 4.5% chance of winning a four-round run.
+
+What the shop is worth, measured the same way: 210 runs played twice from the
+same seeds, once buying nothing and once spending on the cheapest upgrades it
+could afford, still without playing towards them. Every round was played whether
+or not the one before was cleared:
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cleared, buying nothing | 84.3% | 69.0% | 31.4% | 17.1% | 5.7% | 7.1% |
+| Cleared, with the shop | 84.3% | 69.5% | 34.8% | 27.6% | 8.6% | 11.4% |
+| Upgrades owned | 0 | 1.6 | 3.5 | 5.6 | 7.7 | 9.9 |
+| Faan a win, without → with | 1.88 → 1.88 | 1.83 → 2.05 | 1.86 → 2.41 | 1.79 → 2.90 | 1.98 → 3.65 | 1.88 → 4.33 |
+
+All four rounds were cleared in 2.9% of the runs without the shop and 6.2% with
+it. A person who plays towards the objectives should do better; how much better has not
 been measured.
 
 ## What is implemented
@@ -234,7 +271,7 @@ its page on its side.
   bare marker. Whichever poll comes after a computer's move is due plays it.
 - **Writes compare and set on the version**, so two devices acting at once cannot
   overwrite each other.
-- **Taking a discard back.** With it on among the phone's assists, the server
+- **Taking a discard back.** Unless the phone turned the assist off, the server
   holds the table as it was for five seconds after a throw.
 - **Rate limits**, per address: 12 new tables and 40 seat claims per ten minutes.
 
@@ -343,7 +380,8 @@ src/game/          Rules engine — no React, no DOM
   summary.ts       A finished round's standings and facts
   replay.ts        A finished hand rebuilt move by move from its log
   objectives.ts    What a round asks for, by round, and where each stands
-  run.ts           A run: its rounds, how one is judged, what is kept of it
+  run.ts           A run: its rounds, how one is judged, its purse, what is kept of it
+  upgrades.ts      What the shop sells: each upgrade's price and when it pays
   room.ts          The table: the player's seat, draining, redaction
   sound.ts         Web Audio cues, synthesised at runtime
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
@@ -374,8 +412,9 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
 - Whenever you can win, off a discard or self-drawn, the faan it would score
   sits beside **Win**; tap it to see the patterns behind it before you take it.
 - **Take back** appears for five seconds after you throw a tile, to the right of
-  your flowers, if it is on among your assists — always, for a player named
-  Louis — unless the table has turned it off.
+  your flowers, and the table waits those seconds out. Turn it off among your
+  assists for a quicker table; it is always on for a player named Louis, unless
+  the table has turned it off.
 - A set you make — a claimed chow, pung or kong, or a kong from your hand —
   forms in the middle of the phone and then shrinks into place among your open
   sets. With reduced motion it is only marked where it lands.
@@ -384,8 +423,8 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
 - **Hide hand** turns your tiles face down for when the phone is put down; every
   hand arrives face down until you turn it up.
 - **Set hints** (the line under tiles that already make a set), the **helper**
-  and **take back** are the assists, off unless the phone turns them on — or on
-  from the start for the players who get them.
+  and **take back** are the assists. All three are on until the phone turns them
+  off.
 - **Stretch to the edges**, under the phone's settings, runs the hand out to
   the edges of the screen and scales its tiles up to fill it; the fewer tiles
   in hand, the larger they get.
@@ -405,8 +444,7 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
   play**: 🎯 Off the Mark (win a hand), ✋ Self-Made 自摸 (win off your own draw),
   🐟 Big Fish (a win of 5 faan or more), 🎩 Hat Trick (three wins), 🥋 Pung Fu
   (three pungs), 🍜 Chow Hound (four chows), 🔔 Kong Gong (a kong), 🌸 Flower
-  Garden (four flowers held at once), ⚡ Quick Draw (ten throws within three
-  seconds) and 🏆 Top of the Table (most chips at the end of a round). Each is
+  Garden (four flowers held at once) and 🏆 Top of the Table (most chips at the end of a round). Each is
   earned once a run.
 - **Sound** is each device's own. The tablet also calls claims and wins aloud —
   碰, 上, 槓, 食糊, 自摸 — in Cantonese where the device has a voice for it and in
@@ -509,7 +547,7 @@ final chips, and repeated in the table.
 
 ## Known limitations
 
-- There are no upgrades, between rounds or on the account.
+- There are no upgrades that outlast a run.
 - Progress belongs to a browser, not a person: it cannot be moved to another phone.
 - The objectives are balanced against a computer that ignores them, not against
   people. Expect the targets to move once real runs have been played.

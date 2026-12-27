@@ -837,9 +837,16 @@
   visibility: hidden;
 }
 
+/* A finished round has more to say than a hand and nothing left to play, so it
+   takes the hand's row too. */
 .phone-result--game {
+  grid-row: 2 / -1;
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "you table";
+}
+
+.phone--result:has(> .phone-result--game) > .phone__dock > .phone__hand {
+  visibility: hidden;
 }
 
 .phone-result__you {

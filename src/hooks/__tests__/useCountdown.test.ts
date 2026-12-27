@@ -13,7 +13,7 @@ describe("useCountdown", () => {
     });
     act(() => vi.advanceTimersByTime(11_000));
     expect(result.current).toBe(0);
-    // A second hurry-up, answered "10000 left" just like the first.
+    // A second throw, answered "10000 left" just like the first.
     rerender({ ms: 10_000, fresh: 2 });
     expect(result.current).toBe(10_000);
     act(() => vi.advanceTimersByTime(4_000));

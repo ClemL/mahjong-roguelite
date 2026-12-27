@@ -8,6 +8,7 @@ import { type Seat, seatWind, tileGlyph } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { standings } from "./TableSide";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
 
 const ORDINALS = ["1st", "2nd", "3rd", "4th"];
@@ -79,6 +80,7 @@ export function PhoneSummary({
                 <MetCount run={view.run} />
               </div>
               <ObjectiveList objectives={view.run.objectives} />
+              <UpgradeList run={view.run} />
             </>
           ) : null}
           <table className="phone-summary__board">

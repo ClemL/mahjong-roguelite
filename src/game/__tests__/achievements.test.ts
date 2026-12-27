@@ -7,7 +7,6 @@ import {
   FLOWER_GARDEN_FLOWERS,
   HAT_TRICK_WINS,
   PUNG_FU_PUNGS,
-  QUICK_DRAW_TURNS,
   newlyEarned,
 } from "../achievements";
 import { type GameState, type HandRecord, createGame, endGame } from "../engine";
@@ -57,15 +56,14 @@ describe("achievements", () => {
     expect(ids(newlyEarned(state, emptyStats(), [], KRIS))).toEqual(["offTheMark", "bigFish"]);
   });
 
-  it("are earned from the round's counts: sets claimed and quick turns, the player's own only", () => {
+  it("are earned from the round's counts: the sets claimed, the player's own only", () => {
     const state = game();
     const stats = emptyStats();
     stats.pungs[0] = PUNG_FU_PUNGS;
     stats.chows[0] = CHOW_HOUND_CHOWS;
     stats.kongs[0] = 1;
-    stats.quick[0] = QUICK_DRAW_TURNS;
     stats.pungs[1] = PUNG_FU_PUNGS;
-    expect(ids(newlyEarned(state, stats, [], KRIS))).toEqual(["pungFu", "chowHound", "kongGong", "quickDraw"]);
+    expect(ids(newlyEarned(state, stats, [], KRIS))).toEqual(["pungFu", "chowHound", "kongGong"]);
     // One short, nothing.
     stats.pungs[0] -= 1;
     expect(ids(newlyEarned(state, stats, [], KRIS))).not.toContain("pungFu");

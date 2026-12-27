@@ -39,6 +39,7 @@ import {
   roundsInGame,
 } from "./rules";
 import { createRng, shuffle } from "./rng";
+import type { UpgradeId } from "./upgrades";
 
 export type Phase = "action" | "claiming" | "handOver" | "gameOver";
 
@@ -129,6 +130,8 @@ export interface LogEntry {
 
 export interface GameState {
   config: RuleConfig;
+  /** What the player has bought on their run. The computer seats never have any. */
+  upgrades: UpgradeId[];
   rngSeed: number;
   players: PlayerState[];
   wall: Tile[];
@@ -165,6 +168,8 @@ export interface GameState {
 export interface GameOptions {
   seed?: number;
   config?: RuleConfig;
+  /** Upgrades the player brings to it. None unless given. */
+  upgrades?: readonly UpgradeId[];
   /** Seat controlled by the player. Defaults to East. */
   humanSeat?: Seat;
   /** The wind the game opens in. Defaults to East. */
@@ -254,10 +259,16 @@ function replaceFlowers(state: GameState, seat: Seat): boolean {
 // Setup
 // ---------------------------------------------------------------------------
 
+/** The upgrades a seat scores with: the player's, and nobody else's. */
+function upgradesOf(state: GameState, seat: Seat): readonly UpgradeId[] {
+  return player(state, seat).isHuman ? state.upgrades : [];
+}
+
 export function createGame(options: GameOptions = {}): GameState {
   const humanSeat = options.humanSeat ?? 0;
   const state: GameState = {
     config: options.config ?? DEFAULT_RULES,
+    upgrades: [...(options.upgrades ?? [])],
     rngSeed: options.seed ?? Math.floor(Math.random() * 0xffffffff),
     players: ([0, 1, 2, 3] as Seat[]).map((seat) => ({
       seat,
@@ -445,6 +456,7 @@ function buildWinContext(
     onKongReplacement: selfDrawn && state.drawWasReplacement,
     onLastTile: state.lastTileInPlay,
     ...(selfDrawn ? openingWin(state, seat, null) : {}),
+    upgrades: upgradesOf(state, seat),
     config: state.config,
   };
 }
@@ -673,6 +685,7 @@ function winOptionFor(
     onKongReplacement: false,
     onLastTile: state.lastTileInPlay,
     ...openingWin(state, seat, from),
+    upgrades: upgradesOf(state, seat),
     config: state.config,
   };
   const score = scoreHand(ctx);
@@ -953,6 +966,7 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
       onLastTile: state.lastTileInPlay,
       // Read before the tile leaves the pond, which is what makes it the first discard.
       ...openingWin(state, seat, discarder),
+      upgrades: upgradesOf(state, seat),
       config: state.config,
     });
     if (score) wins.push({ winner: seat, score });

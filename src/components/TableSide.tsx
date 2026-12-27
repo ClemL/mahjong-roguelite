@@ -11,6 +11,7 @@ import { SIDE_PANES, type SidePane, type TabletDisplay, useFoldedPanes, useHidde
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
 import { Segmented, SwitchRow } from "./SettingControls";
 import { TableActions, TableMenu, WakeNote, occupantName } from "./TableControls";
@@ -169,6 +170,7 @@ function ObjectivesCard({ view, controls }: { view: RoomView; controls: PaneCont
         <MetCount run={view.run} />
       </div>
       <ObjectiveList objectives={view.run.objectives} />
+      <UpgradeList run={view.run} />
     </Card>
   );
 }
