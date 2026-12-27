@@ -219,7 +219,7 @@ export function PhoneSettings({
         {display ? (
           <SwitchRow
             label="Table talk"
-            hint="What your opponents say about a claim or a win, popped up at the top of the screen"
+            hint="What your opponents say about a claim or a win, popped up at the top of the screen, and the chat around the shop"
             checked={display.tableTalk === "on"}
             onChange={(on) => display.setTableTalk(on ? "on" : "off")}
           />

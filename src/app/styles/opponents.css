@@ -319,3 +319,109 @@
     animation: none;
   }
 }
+
+/* ---------------------------------------------- around the parlor, by the shop -- */
+
+.parlor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  /* One size however much is said, or the page under it would jump with every line. */
+  height: 290px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--raise-0);
+}
+
+.parlor__title {
+  margin: 0;
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.parlor__title > span {
+  margin-left: 4px;
+  color: var(--gold);
+}
+
+/* The newest line sits at the bottom, and the oldest fades out under the heading. */
+.parlor__log {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 34px);
+}
+
+.parlor__line {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  animation: parlor-in 280ms ease-out;
+}
+
+/* A new conversation. */
+.parlor__line--first:not(:first-child) {
+  margin-top: 8px;
+}
+
+@keyframes parlor-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* Whoever spoke last bobs while they do. */
+.parlor__line:last-child > .portrait--pixel {
+  animation:
+    sprite-blink 3.1s steps(1) infinite,
+    sprite-talk 360ms steps(1) 5;
+}
+
+.parlor__bubble {
+  display: grid;
+  min-width: 0;
+  padding: 3px 11px 4px;
+  border-radius: 12px 12px 12px 3px;
+  border: 1px solid var(--line);
+  background: var(--raise-0);
+}
+
+/* The phone has it under the way on, in a narrow column. */
+.phone-result__table > .parlor {
+  height: 196px;
+  gap: 2px;
+  padding: 6px 8px;
+}
+
+.phone-result__table > .parlor .parlor__title {
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+.phone-result__table > .parlor .chat__name {
+  font-size: calc(11px * var(--text-scale, 1));
+}
+
+.phone-result__table > .parlor .chat__line {
+  font-size: calc(12.5px * var(--text-scale, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parlor__line,
+  .parlor__line:last-child > .portrait--pixel {
+    animation: none;
+  }
+}

@@ -20,6 +20,7 @@ import { SEAT_NAMES, type Seat, type Tile, type TileCode, seatWind, suitOf, tile
 import { useAppearance } from "@/hooks/useAppearance";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
 import { usePhoneLayout } from "@/hooks/usePhoneLayout";
+import { useParlorClock } from "@/hooks/useParlorClock";
 import { useCountdown } from "@/hooks/useCountdown";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { useHandOrder } from "@/hooks/useHandOrder";
@@ -203,6 +204,7 @@ export function PhoneView({
   const layout = usePhoneLayout();
   const display = usePhoneDisplay(me.occupant.name);
   const remark = useRemarks(view, { on: display.tableTalk === "on", settled: true });
+  const shopOpenedAt = useParlorClock(view.run);
   useHaptics(view, display.vibrate === "on");
   const wakeLock = useWakeLock(display.keepAwake === "on");
   useTableLook(view, appearance);
@@ -1159,6 +1161,7 @@ export function PhoneView({
           onward={onward}
           busy={api.busy}
           onBuy={(upgrade) => void api.act({ type: "buy", upgrade })}
+          openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
         />
       ) : null}
       {zoomed && hasSets ? (

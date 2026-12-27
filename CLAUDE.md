@@ -87,6 +87,7 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   run.ts           A run: its rounds, how one is judged, its purse and shop, what is kept of it
   opponents.ts     The twelve opponents and what each says about the play
   story.ts         The storylines: who sits down each round, in what form, and what they say to each other
+  parlor.ts        The chat around the shop: its exchanges, which are heard, and how far it has got
   banter.ts        What is said about a change at the table, from two views of it
   upgrades.ts      What the shop sells: each upgrade's price and when it adds faan
   room.ts          The table: the player's seat, draining, redaction (pure)
@@ -158,6 +159,9 @@ public/updates.txt Changelog, oldest first
   other, and nothing offers the player a line or a choice. A story turns on a `RoundRecord`, so where a run is in it is
   worked out and never stored. The tests hold every path to the rules: six rounds, no table of three twice, no upgrade
   undone, and a last boss who was never upgraded. Measure a new turn's split with and without the shop, or one side is never seen.
+* **The parlor chat is worked out from the clock.** The server sends which exchanges and how long the shop has been open
+  (`RunView.parlor`); `parlorAt` turns that into lines, so nothing about it is stored but `shopOpenedAt`. Add exchanges at the
+  end of `EXCHANGES` in `parlor.ts`, since an open shop goes by their numbers. One about an upgrade says whose in `rebuilt`.
 * **Opponents change through the story, in looks only.** Each `Rival` has a `form`: none, `furnace`, `neon`, or `demon` for the boss.
   A form is named in words in the introduction, and has one picture whatever the portrait style.
 * **Portraits are generated.** Change `scripts/portraits`, run `render.mjs`, look at the result (`--sheet out.png`

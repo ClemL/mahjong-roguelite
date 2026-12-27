@@ -15,6 +15,7 @@
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
+import { type ParlorView, drawTalk, rebuiltBy } from "./parlor";
 import { type Chapter, STORY_ROUNDS, chapterOf } from "./story";
 import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
 import { type Seat, WINDS } from "./tiles";
@@ -66,6 +67,8 @@ export interface Run {
   upgrades: UpgradeId[];
   /** What the shop has put out, bought or not. Empty while a round is being played. */
   offers: UpgradeId[];
+  /** When the last cleared round was settled, and the shop opened. Missing from runs begun before it was kept. */
+  shopOpenedAt?: number;
 }
 
 /** The run as its screens see it. */
@@ -88,6 +91,8 @@ export interface RunView {
   purse: number;
   upgrades: UpgradeId[];
   offers: UpgradeId[];
+  /** What is being said around the shop, while it is open. */
+  parlor: ParlorView | null;
 }
 
 function mix(seed: number, n: number): number {
@@ -164,6 +169,7 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
   }
   // Finished in debt, there is nothing to bring away, but nothing is owed either.
   run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
+  run.shopOpenedAt = now;
   run.offers = drawOffers(run.seed, run.round, run.upgrades);
 }
 
@@ -195,7 +201,7 @@ export function abandonRun(run: Run, seat: Seat, state: GameState, stats: GameSt
   run.endedAt = now;
 }
 
-export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats): RunView {
+export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats, now: number): RunView {
   const settled = run.rounds.find((r) => r.round === run.round);
   return {
     id: run.id,
@@ -210,6 +216,10 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     purse: run.purse,
     upgrades: run.upgrades,
     offers: run.status === "cleared" ? run.offers : [],
+    parlor:
+      run.status === "cleared"
+        ? { talk: drawTalk(run), rebuilt: rebuiltBy(run), openFor: Math.max(0, now - (run.shopOpenedAt ?? now)) }
+        : null,
   };
 }
 

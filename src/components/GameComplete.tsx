@@ -13,6 +13,7 @@ import { ShareScores } from "./ShareScores";
 import { PlayerStats } from "./GameStats";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
 import { Shop, UpgradeList } from "./Shop";
+import { Parlor } from "./Parlor";
 import { Quote } from "./TableTalk";
 import { runHeadline } from "./runText";
 import type { UpgradeId } from "@/game/upgrades";
@@ -41,6 +42,7 @@ export function GameComplete({
   onBuy,
   busy,
   remark = null,
+  openedAt = null,
 }: {
   view: RoomView;
   name: (seat: Seat) => string;
@@ -51,6 +53,8 @@ export function GameComplete({
   busy: boolean;
   /** An opponent's last word on the round. */
   remark?: Remark | null;
+  /** When the shop opened by this screen's clock, or null to keep the parlor quiet. */
+  openedAt?: number | null;
 }) {
   const [mode, setMode] = useState<"chart" | "table" | "players">("chart");
   const summary = summarizeGame(view.history);
@@ -144,6 +148,8 @@ export function GameComplete({
             </div>
           </div>
 
+          <div className="game-over__side">
+          <Parlor run={run} openedAt={openedAt} keep={7} />
           <section className="result-sheet__panel game-over__chart" aria-labelledby="game-chart">
             <div className="result-sheet__panel-head">
               <h3 id="game-chart" className="result-sheet__heading">
@@ -186,6 +192,7 @@ export function GameComplete({
               <ChipsTable history={view.history} chips={chips} name={name} />
             )}
           </section>
+          </div>
         </div>
       </section>
     </div>

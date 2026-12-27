@@ -723,7 +723,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
     viewer,
     started: room.run !== null,
     seated: room.player !== null,
-    run: room.run ? runView(room.run, PLAYER_SEAT, state, room.stats) : null,
+    run: room.run ? runView(room.run, PLAYER_SEAT, state, room.stats, now) : null,
     phase: state.phase,
     turn: state.turn,
     dealer: state.dealer,

@@ -143,3 +143,4 @@
 2026-12-27T02:06:00Z - The opponents’ arms redrawn so shoulders, elbows and wrists join up, and each animal given hands of its own: hooves, paws, talons, trotters, feathers
 2026-12-27T02:12:00Z - Opponents are rebuilt as a run goes on: Furnace machinery in round 2, Neon in round 3, and from round 4 a Demon boss who never took an upgrade
 2026-12-27T02:31:00Z - Every run now tells one of three stories: six rounds of the opponents talking among themselves, with two turns that depend on how you play and a different boss at the end. A run is six rounds. Round 1 sets three objectives; each round after raises two, or adds one and raises another, and the list marks which
+2026-12-27T03:55:00Z - While the shop is open, all twelve opponents chat around the parlor beside it, on both screens. Table talk in settings turns it off

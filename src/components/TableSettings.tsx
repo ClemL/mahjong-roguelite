@@ -288,7 +288,7 @@ export function TableSettings({
                 <>
                   <SwitchRow
                     label="Table talk"
-                    hint="Your opponents’ story, told as each round opens, and what they say about a claim or a win"
+                    hint="Your opponents’ story, told as each round opens, what they say about a claim or a win, and the chat around the shop"
                     checked={display.tableTalk === "on"}
                     onChange={(on) => display.setTableTalk(on ? "on" : "off")}
                   />

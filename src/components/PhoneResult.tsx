@@ -6,6 +6,7 @@ import { type Seat, tileName } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { WinningHand, isLastHand, joinNames, signed, winnersOf, winningTile, youFirst } from "./TableResult";
 import { MetCount, ObjectiveList, ProgressTotals, RunTrack } from "./Objectives";
+import { Parlor } from "./Parlor";
 import { Shop, UpgradeList } from "./Shop";
 import type { UpgradeId } from "@/game/upgrades";
 import { nextStep, roundLabel, runHeadline } from "./runText";
@@ -67,6 +68,7 @@ export function PhoneResult({
   onward,
   busy,
   onBuy,
+  openedAt = null,
 }: {
   view: RoomView;
   seat: Seat;
@@ -76,6 +78,8 @@ export function PhoneResult({
   onward: ReactNode;
   busy: boolean;
   onBuy: (id: UpgradeId) => void;
+  /** When the shop opened by this screen's clock, or null to keep the parlor quiet. */
+  openedAt?: number | null;
 }) {
   const result = view.result;
   const hide = (
@@ -105,6 +109,7 @@ export function PhoneResult({
         </div>
         <div className="phone-result__table">
           {onward}
+          <Parlor run={view.run} openedAt={openedAt} keep={4} />
           <div className="phone-result__head">
             <h2 className="phone-result__title">This round</h2>
             {hide}
