@@ -50,7 +50,7 @@ import { flowersInPlay } from "@/game/rules";
 import { MeldRow, bonusClass, isFreshClaim } from "./MeldRow";
 import { CornerMenu, TableActions, TableMenu, WakeNote, occupantName } from "./TableControls";
 import { TableSide } from "./TableSide";
-import { ObjectiveList } from "./Objectives";
+import { ObjectiveList, RoundWon } from "./Objectives";
 import { objectivesMet, roundLabel, runHeadline } from "./runText";
 import { AchievementToasts } from "./AchievementToasts";
 import { ChatBubble, MeetOpponents } from "./TableTalk";
@@ -193,12 +193,13 @@ function Rack({
         active ? "rack--active" : "",
         deciding ? "rack--deciding" : "",
         winner ? "rack--winner" : "",
+        player.out ? "rack--out" : "",
       ]
         .filter(Boolean)
         .join(" ")}
       style={style}
       data-seat={seat}
-      aria-label={`${windName(seat, view.dealer)}: ${occupantName(player)}, ${player.handCount} tiles in hand`}
+      aria-label={`${windName(seat, view.dealer)}: ${occupantName(player)}, ${player.out ? "knocked out of this hand" : `${player.handCount} tiles in hand`}`}
     >
       <span className="rack__wind" aria-hidden>
         {tileGlyph(seatWind(seat, view.dealer))}
@@ -208,6 +209,7 @@ function Rack({
         <span className="rack__name">
           <span className="rack__name-text">{occupantName(player)}</span>
           {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
+          {player.out ? <span className="seat__badge seat__badge--out">Out</span> : null}
         </span>
         <span className="rack__meta">
           {windName(seat, view.dealer)} · <ChipStack count={chipsOf(score)} />
@@ -1116,6 +1118,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                       </span>
                       <span className="seat__meta">{view.wallCount} tiles left</span>
                     </div>
+                    {view.run ? <RoundWon run={view.run} /> : null}
                     {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
                     {view.run ? <UpgradeList run={view.run} /> : null}
                     <Gems run={view.run} />

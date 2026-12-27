@@ -543,3 +543,13 @@
   align-items: baseline;
   gap: 4px 12px;
 }
+
+/* Knocked out when the wall ran out: the chair stays, and says so in a word as well as fading. */
+.rack--out > :not(.rack__who) {
+  opacity: 0.45;
+}
+
+.seat__badge--out {
+  background: var(--ink);
+  color: var(--felt-dark, #0b2a20);
+}

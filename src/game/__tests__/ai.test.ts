@@ -196,7 +196,7 @@ describe("difficulty levels", () => {
         expect(state.scores.reduce((a, b) => a + b, 0)).toBe(0);
         for (const p of state.players) {
           const target = 13 - 3 * p.melds.length;
-          expect([target, target + 1]).toContain(p.hand.length);
+          expect(p.out ? [0] : [target, target + 1]).toContain(p.hand.length);
         }
       }
     }

@@ -42,7 +42,7 @@ import { SettingsMenu } from "./SettingsMenu";
 import { PhoneSettings } from "./PhoneSettings";
 import { PlayLog } from "./PlayLog";
 import { PhoneResult } from "./PhoneResult";
-import { ObjectiveList } from "./Objectives";
+import { ObjectiveList, RoundWon } from "./Objectives";
 import { nextStep, objectivesMet, runHeadline } from "./runText";
 import { FormingMeld, useFormingMeld } from "./FormingMeld";
 import { useTakeBackAssist } from "@/hooks/useTakeBackAssist";
@@ -1020,7 +1020,10 @@ export function PhoneView({
         <div className="phone__controls">
           {/* What the round asks for, in the space the buttons use while there is nothing to decide. */}
           {idle && !armed && view.run ? (
-            <ObjectiveList objectives={view.run.objectives} compact />
+            <>
+              <RoundWon run={view.run} />
+              <ObjectiveList objectives={view.run.objectives} compact />
+            </>
           ) : null}
           {display.playLog === "on" && idle ? (
             <PlayLog log={view.log} hand={view.handNumber} players={view.players} />

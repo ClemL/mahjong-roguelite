@@ -9,7 +9,7 @@ import { type Seat, seatWind, tileGlyph } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { standings } from "./TableSide";
 import { AchievementBoard, PerkList } from "./Achievements";
-import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { MetCount, ObjectiveList, RoundWon, RunTrack } from "./Objectives";
 import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
@@ -83,6 +83,7 @@ export function PhoneSummary({
                 <MetCount run={view.run} />
                 <Gems run={view.run} />
               </div>
+              <RoundWon run={view.run} />
               <ObjectiveList objectives={view.run.objectives} />
               <UpgradeList run={view.run} />
             </>

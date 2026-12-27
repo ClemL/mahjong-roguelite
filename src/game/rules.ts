@@ -170,6 +170,13 @@ export const DEFAULT_RULES: RuleConfig = {
 /** Gems the player is given as each round starts. One turns a computer's win away. */
 export const GEMS_PER_ROUND = 2;
 
+/** The most faan a hand is paid for: the first rounds pay little, and the last a good deal more. */
+const LIMIT_STEPS = [[7, 7], [4, 5], [1, 3]] as const;
+
+export function limitFaanFor(round: number): number {
+  return LIMIT_STEPS.find(([from]) => round >= from)?.[1] ?? 3;
+}
+
 /** The least a seat may win with: the table's minimum, and more than that for the computer. */
 export function minFaanFor(config: Pick<RuleConfig, "minFaan" | "botMinFaan">, isHuman: boolean): number {
   return isHuman ? config.minFaan : Math.max(config.minFaan, config.botMinFaan ?? 0);
@@ -286,11 +293,14 @@ export function ruleNotes(config: RuleConfig = DEFAULT_RULES): RuleNote[] {
     {
       title: "End of the wall",
       body: playOutWallInPlay(config)
-        ? "Every tile in the wall is played: the hand washes out (流局) when the last one has been drawn " +
-          "and discarded without a win. The last tile drawn and the last discard can each score 海底 / 河底."
+        ? "Every tile in the wall is played. When the last one has been drawn and discarded without a win, the " +
+          "computer player with the most tiles face up, flowers included, is knocked out of the hand. Their hand and " +
+          "everything in front of them but their discards is shuffled into a new wall, and play goes on past their " +
+          "empty chair. They still pay if somebody wins, and are back for the next hand. Only with all three gone does " +
+          "the hand wash out (流局). The last tile drawn and the last discard can each score 海底 / 河底."
         : `The last ${DEAD_WALL_TILES} tiles stay in the wall as a dead wall (尾牌): kong and bonus ` +
-          "replacements still come from the back, but nobody draws into it, and the hand washes out (流局) " +
-          "once only the dead wall is left. The last tile drawn before it can score 海底.",
+          "replacements still come from the back, but nobody draws into it. Once only the dead wall is left, the " +
+          "computer player with the most tiles face up is knocked out, and their tiles go back into the wall. The last tile drawn before it can score 海底.",
     },
     {
       title: "Claiming a discard",

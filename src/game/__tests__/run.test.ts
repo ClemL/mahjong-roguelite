@@ -35,7 +35,7 @@ function newRun(...of: Parameters<typeof setUp>): Run {
   return run;
 }
 
-const EASY: Objective[] = [{ kind: "place", target: 4 }];
+const EASY: Objective[] = [{ kind: "claims", target: 0 }];
 const HARD: Objective[] = [{ kind: "winHands", target: 1 }];
 
 /** The hand settled: won by `winner` off the next seat, or drawn. */

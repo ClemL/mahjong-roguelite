@@ -34,8 +34,8 @@ These apply to every request in this repo.
   changes are not user-visible; a new rule, control, or visual change is.
 * **Post the links at the end of every response** — the Vercel app, the Vercel pipeline and the git
   repo — so they can be opened quickly:
-  * App and pipeline: not known yet. Fill them in here once the Vercel project exists;
-    clem-mahjong.vercel.app is the multiplayer game, not this one.
+  * App: https://mahjong-roguelite.vercel.app (clem-mahjong.vercel.app is the multiplayer game, not this one)
+  * Pipeline: https://vercel.com/clem21/mahjong-roguelite
   * Repo: https://github.com/ClemL/mahjong-roguelite
 * **Comments explain *why*, not *what*.** Skip them where the code already says it.
 
@@ -169,7 +169,10 @@ public/updates.txt Changelog, oldest first
 * **"Perk" on screen is `charm` in the code.** One is chosen before round 1, so every run opens as `opening`. `CharmState`
   in `GameState` is what it has left this hand. A new one is an entry in `charms.ts`, a unit test and a measured run; what the
   player could do with it goes to the phone alone, in `charmMoves`.
-* **A round is played to its end**, even once an objective can no longer be met (`roundLost` only says so), and is judged then.
+* **An objective is something to reach, never how a round ends.** Once all are met, `winTheRest` in `engine.ts` gives the player
+  the hands left, undealt. Those records say `outright`: they pay, but `winsOf` and everything counted from play leaves them out.
+* **The wall running out knocks a player out** (`knockOut` in `engine.ts`): `PlayerState.out`, for that hand. Ask `nextPlaying` for
+  who is next, not `nextSeat`. What a hand pays is capped by round (`limitFaanFor`); what it is worth is not.
 * **The shop may open before round 1.** `openShop` in `run.ts` does it only when something on sale is affordable; the run is
   `opening`, nothing is dealt, and the view says `started: false`, so both screens are on their waiting pages. Ask
   `shopIsOpen` or `isUnderWay`, not for a status by name.

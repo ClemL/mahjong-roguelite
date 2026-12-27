@@ -154,3 +154,44 @@ for (const viewport of [{ width: 930, height: 760 }, { width: 864, height: 930 }
     await context.close();
   });
 }
+
+test("with every objective met the rest of the round is offered, and a knocked-out player is marked", async ({ browser }) => {
+  const { table, kris } = await gather(browser);
+  await startRun(table.page, kris.page);
+  const met = [
+    { kind: "winHands", target: 1, title: "Win a hand", progress: "1 of 1", status: "met" },
+    { kind: "claims", target: 2, title: "Make 2 sets from discards or kongs", progress: "2 of 2", status: "met" },
+    { kind: "honors", target: 1, title: "Make a pung or kong of Winds or Dragons", progress: "1 of 1", status: "met" },
+  ];
+  const sofar = (real: Record<string, unknown>) => ({
+    run: { ...(real.run as object), objectives: met },
+    players: (real.players as object[]).map((p, i) => (i === 2 ? { ...p, out: true, hand: [], handCount: 0, melds: [], flowers: [] } : p)),
+  });
+  for (const { page } of [table, kris]) await threaten(page, sofar);
+  const rack = table.page.locator('.rack[data-seat="2"]');
+  await expect(rack.getByText("Out", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(rack).toHaveAttribute("aria-label", /knocked out of this hand/);
+  await expect(table.page.getByText("the rest of the round is yours").first()).toBeInViewport({ ratio: 1 });
+  await expectNoSidewaysScroll(table.page);
+  if (shots) await table.page.waitForTimeout(1500);
+  if (shots) await table.page.screenshot({ path: `${shots}-out-tablet.png` });
+  if (shots) await kris.page.screenshot({ path: `${shots}-out-phone.png` });
+
+  // The hand is over: both screens say what is left, and offer to take it.
+  for (const { page } of [table, kris]) {
+    await page.unrouteAll({ behavior: "wait" });
+    await threaten(page, (real) => ({
+      ...sofar(real),
+      phase: "handOver",
+      result: { type: "washout", winner: null, from: null, score: null, payments: [0, 0, 0, 0], dealerKeeps: false },
+    }));
+    await expect(page.getByText("the last 3 hands are yours at 3 faan: +72 chips").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Win the rest" }).first()).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+    if (shots) await page.waitForTimeout(1200);
+    if (shots) await page.screenshot({ path: `${shots}-rest-${page === kris.page ? "phone" : "tablet"}.png` });
+  }
+  for (const { page } of [table, kris]) await page.unrouteAll({ behavior: "wait" });
+  await table.context.close();
+  await kris.context.close();
+});

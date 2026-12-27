@@ -12,6 +12,7 @@ const VERB: Record<NonNullable<LogEntry["play"]>["kind"], string> = {
   swap: "swapped away",
   trade: "traded for",
   flower: "took",
+  out: "is knocked out",
 };
 
 /** How many plays the phone keeps on screen. */

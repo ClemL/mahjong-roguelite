@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type GameState, type HandRecord, createGame } from "../engine";
-import { emptyStats } from "../gameStats";
+import { type GameState, type HandRecord, type LogEntry, createGame } from "../engine";
+import { countPlays, emptyStats } from "../gameStats";
 import {
   OBJECTIVE_KINDS,
   OPENING_OBJECTIVES,
@@ -46,8 +46,6 @@ function ladder(seed: number, rounds: number): Objective[][] {
   return all;
 }
 
-const FEWER = new Set<ObjectiveKind>(["safeHands", "place"]);
-const harder = (kind: ObjectiveKind, from: number, to: number) => (FEWER.has(kind) ? to < from : to > from);
 
 describe("drawing a round's objectives", () => {
   it("opens on three, then raises two or adds one and raises another, for as long as a story lasts", () => {
@@ -64,7 +62,7 @@ describe("drawing a round's objectives", () => {
         expect(new Set(now.map((o) => o.kind)).size).toBe(now.length);
         // Nothing is dropped, and nothing gets easier.
         expect(now).toHaveLength(last.length + added.length);
-        for (const o of up) expect(harder(o.kind, before.get(o.kind)!, o.target)).toBe(true);
+        for (const o of up) expect(o.target).toBeGreaterThan(before.get(o.kind)!);
         expect([added.length, up.length], `seed ${seed} round ${i + 1}`).toEqual(added.length ? [1, 1] : [0, 2]);
         expect(now.filter((o) => o.change === "new")).toEqual(added);
         expect(now.filter((o) => o.change === "up")).toEqual(up);
@@ -90,9 +88,9 @@ describe("drawing a round's objectives", () => {
   });
 
   it("carries on from a run dealt before objectives carried over", () => {
-    const next = drawObjectives(3, 3, [{ kind: "chips", target: 80 }]);
+    const next = drawObjectives(3, 3, [{ kind: "chips", target: 108 }]);
     expect(next).toHaveLength(2);
-    expect(next.find((o) => o.kind === "chips")!.target).toBe(85);
+    expect(next.find((o) => o.kind === "chips")!.target).toBe(112);
   });
 
   it("asks for at most one of the two that come down to luck before the story is over", () => {
@@ -108,7 +106,7 @@ describe("drawing a round's objectives", () => {
         expect(objectiveTitle({ kind, target })).toMatch(/^[A-Z].*[a-z]$/);
         expect(objectiveShort({ kind, target }).length).toBeLessThanOrEqual(30);
         if (i === 0) return;
-        expect(harder(kind, STEPS[kind][i - 1][0], target), kind).toBe(true);
+        expect(target, kind).toBeGreaterThan(STEPS[kind][i - 1][0]);
         expect(from, kind).toBeGreaterThanOrEqual(STEPS[kind][i - 1][1]);
       });
   });
@@ -136,13 +134,25 @@ describe("measuring an objective", () => {
     expect(at("eastWin", 1, round([hand(0)])).status).toBe("met");
   });
 
-  it("settles chips and place only at the end, and says meanwhile whether they are on track", () => {
-    const behind = round([], [-15, 20, 0, -5]);
-    expect(at("chips", 90, behind)).toMatchObject({ status: "open", onTrack: false, progress: "85 now" });
-    expect(at("chips", 90, behind, true)).toMatchObject({ status: "failed", onTrack: null });
-    expect(at("chips", 85, behind, true).status).toBe("met");
-    expect(at("place", 3, behind)).toMatchObject({ status: "open", onTrack: false, progress: "4th now" });
-    expect(at("place", 3, round([], [0, 20, 0, -20]), true)).toMatchObject({ status: "met", progress: "2nd now" });
+  it("misses a win as East as soon as the deal has passed on", () => {
+    const lost = hand(1);
+    const settled = (dealerKeeps: boolean): GameState => ({
+      ...round([lost]),
+      phase: "handOver",
+      result: { type: "win", winner: 1, from: 2, score: null, payments: [0, 0, 0, 0], dealerKeeps },
+    });
+    expect(at("eastWin", 1, settled(true)).status).toBe("open");
+    expect(at("eastWin", 1, settled(false)).status).toBe("failed");
+    expect(at("eastWin", 1, { ...round([lost]), dealer: 1 }).status).toBe("failed");
+    expect(at("eastWin", 1, { ...round([hand(0), lost]), dealer: 1 }).status).toBe("met");
+  });
+
+  it("keeps the chips objective met once they were reached, whatever is lost after", () => {
+    const up = hand(0, { scores: [12, -4, -4, -4] });
+    const down = hand(1, { scores: [-20, 28, -4, -4] });
+    expect(at("chips", 112, round([up])).status).toBe("met");
+    expect(at("chips", 112, round([up, down]))).toMatchObject({ status: "met", progress: "reached 112" });
+    expect(at("chips", 113, round([up, down]))).toMatchObject({ status: "open", progress: "80 now" });
   });
 
   it("counts the sets the player claimed, kongs included", () => {
@@ -154,10 +164,34 @@ describe("measuring an objective", () => {
     expect(at("claims", 3, round(), false, stats).status).toBe("met");
   });
 
-  it("fails too many winning tiles at once, since nothing takes one back", () => {
+  it("counts sets of Winds and Dragons apart from the rest", () => {
+    const stats = emptyStats();
+    const play = (kind: "pung" | "chow" | "kong", tile: string, id: number, seat: Seat = 0) =>
+      ({ id, seat, text: "", play: { kind, tiles: [tile, tile, tile], hand: 1 } }) as LogEntry;
+    countPlays(stats, [play("pung", "dr", 1), play("kong", "we", 2), play("pung", "m4", 3), play("pung", "dg", 4, 2)]);
+    expect(at("honors", 3, round(), false, stats)).toMatchObject({ status: "open", progress: "2 of 3" });
+    // A round begun before they were counted.
+    expect(at("honors", 1, round(), false, { ...stats, honors: undefined }).progress).toBe("0 of 1");
+  });
+
+  it("counts the hands that did not end on a tile of the player’s, washouts included", () => {
     const thrown = hand(1, { from: 0 });
-    expect(at("safeHands", 1, round([thrown]))).toMatchObject({ status: "open", onTrack: true });
-    expect(at("safeHands", 1, round([thrown]), true).status).toBe("met");
-    expect(at("safeHands", 1, round([thrown, thrown])).status).toBe("failed");
+    const washout = hand(1, { type: "washout", winner: null, from: null });
+    expect(at("safeHands", 2, round([thrown, hand(1)]))).toMatchObject({ status: "open", progress: "1 of 2" });
+    expect(at("safeHands", 2, round([hand(0), thrown, washout])).status).toBe("met");
+  });
+
+  it("can be met by every kind before the round is over", () => {
+    const stats = { ...emptyStats(), pungs: [9, 0, 0, 0], honors: [9, 0, 0, 0] };
+    const best = hand(0, { from: null, faan: 9, scores: [500, 0, 0, 0] });
+    for (const kind of OBJECTIVE_KINDS)
+      for (const [target] of STEPS[kind]) expect(at(kind, target, round([best, best, best]), false, stats).status, kind).toBe("met");
+  });
+
+  it("learns nothing from hands won outright", () => {
+    const given = hand(0, { from: null, faan: 7, scores: [500, 0, 0, 0], outright: true });
+    expect(winsOf(given, 0)).toEqual([]);
+    for (const kind of ["winHands", "bigHand", "selfDraw", "eastWin", "chips", "safeHands"] as const)
+      expect(at(kind, STEPS[kind][0][0], round([given]), true).status, kind).toBe("failed");
   });
 });

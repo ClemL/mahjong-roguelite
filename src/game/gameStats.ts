@@ -1,5 +1,5 @@
 import type { LogEntry } from "./engine";
-import type { Seat } from "./tiles";
+import { type Seat, isHonor } from "./tiles";
 
 /**
  * What a round is remembered by besides its scores: the sets everyone claimed.
@@ -10,6 +10,8 @@ export interface GameStats {
   pungs: number[];
   chows: number[];
   kongs: number[];
+  /** Those of them that were of Winds or Dragons. Missing from a round begun before it was counted. */
+  honors?: number[];
   /** The newest log entry already counted. */
   logSeen: number;
 }
@@ -24,6 +26,7 @@ export function emptyStats(): GameStats {
     pungs: four(),
     chows: four(),
     kongs: four(),
+    honors: four(),
     logSeen: 0,
   };
 }
@@ -38,6 +41,10 @@ export function countPlays(stats: GameStats, log: readonly LogEntry[]): void {
     stats.logSeen = entry.id;
     const play = entry.play;
     if (!play || entry.seat === null) continue;
+    if ((play.kind === "pung" || play.kind === "kong") && isHonor(play.tiles[0])) {
+      stats.honors ??= four();
+      stats.honors[entry.seat] += 1;
+    }
     if (play.kind === "pung") stats.pungs[entry.seat] += 1;
     else if (play.kind === "chow") stats.chows[entry.seat] += 1;
     else if (play.kind === "kong") stats.kongs[entry.seat] += 1;

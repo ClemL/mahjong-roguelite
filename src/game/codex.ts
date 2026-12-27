@@ -12,7 +12,7 @@ import { OBJECTIVE_KINDS, OPENING_OBJECTIVES, type ObjectiveKind, STEPS, objecti
 import type { Form, Sign } from "./opponents";
 import type { Perks } from "./perks";
 import { MEET_AGAIN_EVERY, STORY_IDS, STORY_ROUNDS } from "./story";
-import { DEFAULT_RULES, GEMS_PER_ROUND, type RuleNote, STARTING_CHIPS, minFaanFor } from "./rules";
+import { DEFAULT_RULES, GEMS_PER_ROUND, type RuleNote, STARTING_CHIPS, limitFaanFor, minFaanFor } from "./rules";
 import type { TileCode } from "./tiles";
 import { type Rarity, SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, priceOf, rarityOdds } from "./upgrades";
 
@@ -32,8 +32,27 @@ export const RUN_NOTES: readonly RuleNote[] = [
     title: "Objectives",
     body:
       `Round 1 asks for ${inWords(OPENING_OBJECTIVES)} things. Every later round makes two of them harder, or adds a new ` +
-      "one and makes another harder. They are judged when the round is over. Meet them all to clear it. Miss one and the " +
-      "run ends there.",
+      "one and makes another harder. Each is met the moment you reach it, and stays met. Meet them all to clear the " +
+      "round. If the deal comes back to you with one still short, the run ends there.",
+  },
+  {
+    title: "Winning the rest",
+    body:
+      "Once every objective is met, you finish the hand you are in and every hand left in the round is yours without being " +
+      "played: a win on your own draw, at the most a hand pays. Those chips go to your purse with the rest.",
+  },
+  {
+    title: "The most a hand pays",
+    body:
+      `${inWords(limitFaanFor(1))[0].toUpperCase()}${inWords(limitFaanFor(1)).slice(1)} faan in rounds 1 to 3, ` +
+      `${inWords(limitFaanFor(4))} in rounds 4 to 6, and ${inWords(limitFaanFor(7))} from round 7. A hand worth more still ` +
+      "counts in full for an objective or an achievement; it is only paid no more.",
+  },
+  {
+    title: "Knocked out",
+    body:
+      "When the wall runs out, the opponent with the most tiles face up, flowers included, is out of the hand. Everything they " +
+      "had but their discards is shuffled into a new wall, and play goes on without them. They still pay if somebody wins.",
   },
   {
     title: "Your perk",
@@ -94,11 +113,11 @@ export const OBJECTIVE_NOTES: readonly { kind: ObjectiveKind; first: string; las
         winHands: "Any win counts, on your own draw or somebody’s discard.",
         bigHand: "Flowers and your upgrades count towards it.",
         selfDraw: "A replacement tile after a kong or a flower is your own draw too.",
-        eastWin: "You are East for the first hand, and again for as long as you keep the deal.",
-        chips: `You open on ${STARTING_CHIPS}. Only the count at the end of the round matters.`,
+        eastWin: "You are East for the first hand, and again for as long as you keep the deal. Once it passes on, it is missed.",
+        chips: `You open on ${STARTING_CHIPS}. Have this many at the end of any hand and it stays met, whatever you lose after.`,
         claims: "Chows and pungs you claim, and every kong, concealed ones included.",
-        safeHands: "Counts the hands somebody wins on your discard. Go over and it cannot be put right.",
-        place: "Settled at the end of the round. A tie counts in your favor.",
+        honors: "Pungs you claim and every kong, concealed ones included. Any Wind will do, not only yours.",
+        safeHands: "Any hand that does not end with somebody winning on your discard, a washout included. They need not be in a row.",
       }[kind],
     };
   });

@@ -477,7 +477,7 @@ describe("TableTop", () => {
     room.run!.objectives = [
       { kind: "winHands", target: 1 },
       { kind: "claims", target: 3 },
-      { kind: "place", target: 3 },
+      { kind: "eastWin", target: 1 },
     ];
     room.stats.chows[0] = 3;
     const view = tableView(room);
@@ -485,7 +485,7 @@ describe("TableTop", () => {
     const pane = within(screen.getByRole("region", { name: "Objectives" }));
     expect(pane.getByText("1 of 3 met")).toBeTruthy();
     const items = pane.getAllByRole("listitem").filter((li) => li.className.includes("objective "));
-    expect(items.map((li) => li.querySelector(".objective__state")!.textContent)).toEqual(["To do", "Met", "On track"]);
+    expect(items.map((li) => li.querySelector(".objective__state")!.textContent)).toEqual(["To do", "Met", "To do"]);
   });
 
   it("closes a pane on its ×, remembers it on this tablet, and brings them all back", () => {

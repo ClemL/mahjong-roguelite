@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { begin, dealt, phoneView, runOn, sit, empty, tableView } from "@/components/__tests__/fixtures";
-import { strategyFor } from "../ai";
+import { randomAi, strategyFor } from "../ai";
 import type { CharmId } from "../charms";
 import { needsTurnAdvance } from "../controller";
 import {
@@ -27,6 +27,8 @@ import type { Meld } from "../melds";
 import { replaySteps } from "../replay";
 import { createRng } from "../rng";
 import { PLAYER_SEAT, type Room, drain, nextMoveAt, play, startRun } from "../room";
+import { limitFaanFor } from "../rules";
+import { createRound } from "../run";
 import { type Seat, type Tile, type TileCode, flowerOwner, isFlower, rankOf } from "../tiles";
 
 const T0 = 1_000_000;
@@ -242,6 +244,100 @@ describe("turning a win away", () => {
       }
     }
     for (const [what, times] of Object.entries(seen)) expect(times, what).toBeGreaterThan(0);
+  });
+});
+
+describe("the wall running out", () => {
+  const SET = (code: TileCode, from: Seat = 0) => ({ type: "pung" as const, codes: [code, code, code], from });
+
+  /** Seat 0 has just thrown, nobody can claim it, and there is nothing left to draw. */
+  function spent(melds: Parameters<typeof laid>[0]["melds"], flowers: TileCode[][] = [[], [], [], []]): GameState {
+    const state = laid({ hands: [["m1", "m9"], ["p1", "p9"], ["s1", "s9"], ["wn", "ww"]], melds, flowers, turn: 0 });
+    // What the test laid out nowhere is as good as thrown.
+    state.players[0].discards = state.wall;
+    state.wall = [];
+    return discard(state, 0, state.players[0].hand[0].id);
+  }
+
+  it("knocks out the computer with the most face up, and plays on with their tiles past their chair", () => {
+    const state = spent([[SET("dr", 1), SET("dg", 1), SET("dw", 1)], [SET("m5"), SET("p5")], [SET("s5")], []], [[], [], ["f1", "f2"], []]);
+    expect(state.phase).toBe("action");
+    const after = advanceTurn(state);
+    whole(after);
+    // Not the player, who has more on show, and not seat 2, whose flowers count but not enough.
+    expect(after.players.map((p) => p.out === true)).toEqual([false, true, false, false]);
+    expect(after.players[1]).toMatchObject({ hand: [], melds: [], flowers: [] });
+    expect(after.wall.length + 1).toBe(8);
+    expect(after).toMatchObject({ phase: "action", turn: 2, lastTileInPlay: false });
+    expect(after.log.at(-1)).toMatchObject({ seat: 1, play: { kind: "out", tiles: [] } });
+    expect(replaySteps(after.log, after.handNumber).at(-1)!.sets[1]).toEqual([]);
+    // Seat 2 comes straight after the player now, so a chow is theirs to claim.
+    expect(nextHand({ ...after, phase: "handOver", result: null }).players.some((p) => p.out)).toBe(false);
+  });
+
+  it("counts flowers, and settles a tie by who plays next", () => {
+    const flowery = advanceTurn(spent([[], [SET("m5")], [SET("s5")], []], [[], [], ["f1"], []]));
+    expect(flowery.players[2].out).toBe(true);
+    expect(advanceTurn(spent([[], [SET("m5")], [SET("s5")], []])).players[1].out).toBe(true);
+  });
+
+  it("washes the hand out only once all three are gone, and the player never is", () => {
+    const ai = randomAi;
+    let washed = 0;
+    let gone = 0;
+    for (let seed = 1; seed <= 12; seed += 1) {
+      let state = createGame({ seed });
+      const rng = createRng(seed);
+      for (let step = 0; state.phase !== "handOver" && step < 4000; step += 1) {
+        state = auto(state, ai, rng);
+        whole(state);
+        expect(state.players[0].out ?? false).toBe(false);
+        if (state.phase === "action") expect(state.players[state.turn].out ?? false).toBe(false);
+        for (const p of state.players.filter((x) => x.out)) {
+          expect([p.hand, p.melds, p.flowers]).toEqual([[], [], []]);
+          expect(state.pendingClaims.some((c) => c.seat === p.seat)).toBe(false);
+        }
+      }
+      expect(state.phase).toBe("handOver");
+      expect(state.scores.reduce((a, b) => a + b, 0)).toBe(0);
+      const outs = state.players.filter((p) => p.out).length;
+      gone += outs;
+      if (state.result!.type === "washout") {
+        washed += 1;
+        expect(outs).toBe(3);
+      }
+    }
+    expect(washed).toBeGreaterThan(0);
+    expect(gone).toBeGreaterThan(12);
+  });
+
+  it("tells both screens who is out, and neither what they were holding", () => {
+    const room = dealt(3, T0);
+    const held = room.state.players[1].hand.map((t) => t.id);
+    const { hand } = room.state.players[1];
+    room.state.wall = [...room.state.wall, ...hand];
+    Object.assign(room.state.players[1], { hand: [], out: true });
+    for (const view of [tableView(room, T0), phoneView(room, T0)]) {
+      expect(view.players.map((p) => p.out)).toEqual([false, true, false, false]);
+      for (const id of held) expect(JSON.stringify(view)).not.toContain(`"${id}"`);
+    }
+  });
+});
+
+describe("the most a hand pays", () => {
+  it("rises after rounds 3 and 6", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 12].map(limitFaanFor)).toEqual([3, 3, 3, 5, 5, 5, 7, 7, 7]);
+    const room = dealt(3, T0);
+    expect(room.state.config.limitFaan).toBe(3);
+    expect(createRound({ ...room.run!, round: 6 }, 0).config.limitFaan).toBe(5);
+  });
+
+  it("caps what is paid and not what the hand is worth", () => {
+    const state = laid({ hands: [[...PUNGS, "dr"], [], [], []], turn: 0, drawn: "dr" });
+    state.config = { ...state.config, limitFaan: 3 };
+    const after = declareSelfDraw(state, 0);
+    expect(after.scores).toEqual([24, -8, -8, -8]);
+    expect(after.history[0].faan).toBeGreaterThan(3);
   });
 });
 

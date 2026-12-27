@@ -256,12 +256,13 @@ describe("the player's progress", () => {
     const next = full(await control(table, { type: "start" }));
     expect(next.run).toMatchObject({ purse: 10, perks: { chips: 10 }, past: { earned: ["kongGong"] } });
     expect(JSON.stringify(next)).not.toContain(profile);
-    // Ten chips buy nothing, so there is no shop beside the perks; fifty more open one.
+    // Ten chips buy nothing, so there is no shop beside the perks. Eighty always do: the first offer is a common one.
     expect(next).toMatchObject({ started: false, run: { offers: [] } });
-    await saveRun(profile, { ...summary, id: "won", outcome: "won" });
+    await saveRun(profile, { ...summary, id: "won", outcome: "won", achievements: ["topOfTheTable"] });
     await act(phone, { type: "giveUp" });
     const shop = (await act(phone, { type: "start" }))!;
     expect(shop).toMatchObject({ started: false, run: { status: "opening" } });
+    expect(shop.run!.purse).toBeGreaterThanOrEqual(80);
     const affordable = shop.run!.offers.find((o) => UPGRADES[o].price <= shop.run!.purse)!;
     expect((await control(table, { type: "buy", upgrade: affordable })).run!.upgrades).toEqual([affordable]);
     await expect(act(phone, { type: "advance" })).rejects.toThrow(/Choose a perk/);

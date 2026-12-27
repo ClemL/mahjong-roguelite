@@ -6,7 +6,7 @@ const play = (id: number, seat: 0 | 1 | 2 | 3, kind: NonNullable<LogEntry["play"
   id,
   seat,
   text: "",
-  play: { kind, tiles: [], hand: 1 },
+  play: { kind, tiles: ["m1"], hand: 1 },
 });
 
 describe("game stats", () => {
@@ -25,7 +25,7 @@ describe("game stats", () => {
   });
 
   it("keeps its bookkeeping off the wire", () => {
-    expect(Object.keys(publicStats(emptyStats()))).toEqual(["pungs", "chows", "kongs"]);
+    expect(Object.keys(publicStats(emptyStats()))).toEqual(["pungs", "chows", "kongs", "honors"]);
   });
 
   it("names everyone level at the top, and nobody when nobody has any", () => {

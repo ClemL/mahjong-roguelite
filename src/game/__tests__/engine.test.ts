@@ -407,7 +407,7 @@ describe("full hands", () => {
 
       for (const p of state.players) {
         const target = 13 - 3 * p.melds.length;
-        expect([target, target + 1], `seat ${p.seat} hand size on seed ${seed}`).toContain(p.hand.length);
+        expect(p.out ? [0] : [target, target + 1], `seat ${p.seat} hand size on seed ${seed}`).toContain(p.hand.length);
         expect(p.hand.some((t) => isFlower(t.code))).toBe(false);
         for (const m of p.melds) {
           expect(m.tiles).toHaveLength(m.type === "kong" ? 4 : 3);
@@ -426,7 +426,10 @@ describe("full hands", () => {
       const claims = state.players
         .flatMap((p) => p.melds.filter((m) => m.claimedFrom !== undefined).map((m) => `${m.claimedFrom}>${p.seat}`))
         .sort();
-      const notes = state.players.flatMap((p) => (p.taken ?? []).map((t) => `${p.seat}>${t.by}`)).sort();
+      // Somebody knocked out has no sets left to show for what they took.
+      const notes = state.players
+        .flatMap((p) => (p.taken ?? []).filter((t) => !state.players[t.by].out).map((t) => `${p.seat}>${t.by}`))
+        .sort();
       for (const claim of claims) expect(notes, `seed ${seed}`).toContain(claim);
       // A win off a discard leaves one note more: that tile went to a hand, not a set.
       expect([0, 1]).toContain(notes.length - claims.length);

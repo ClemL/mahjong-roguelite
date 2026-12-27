@@ -29,6 +29,7 @@ import {
   dismissWin,
   liveTiles,
   nextHand,
+  winTheRest,
   redraw,
   resolveClaims,
   selfDrawScore,
@@ -59,6 +60,7 @@ import {
   nextRound,
   openShop,
   runView,
+  roundIsWon,
   runWon,
   settleRound,
 } from "./run";
@@ -269,6 +271,8 @@ export interface PublicPlayer {
   discards: Tile[];
   /** Where a tile thrown into this pond was taken by someone else, and by whom: the table leaves a space. */
   taken: { at: number; by: Seat }[];
+  /** Knocked out of this hand when the wall ran out. */
+  out: boolean;
   /** The player's chair is `open` while no phone holds it. */
   occupant: { kind: "open" | "ai" | "human"; name: string | null; sign?: Sign; form?: Form };
 }
@@ -451,7 +455,8 @@ export function advance(room: Room, now: number): void {
     return;
   }
   if (state.phase === "handOver") {
-    room.state = nextHand(state);
+    countPlays(room.stats, state.log);
+    room.state = roundIsWon(run, PLAYER_SEAT, state, room.stats) ? winTheRest(state, PLAYER_SEAT) : nextHand(state);
     if (room.state.phase === "gameOver") {
       settleRound(run, PLAYER_SEAT, room.state, room.stats, now);
       noteGame(room);
@@ -841,6 +846,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
     flowers: p.flowers,
     discards: p.discards,
     taken: p.taken ?? [],
+    out: p.out === true,
     occupant:
       p.seat !== PLAYER_SEAT
         ? opponent(p.seat)

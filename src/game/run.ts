@@ -32,12 +32,12 @@ import {
 import { type CharmId, ENVELOPE_CHIPS, JEWEL_GEMS, drawCharms } from "./charms";
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
-import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
+import { type Objective, type ObjectiveProgress, STEPS, drawObjectives, measure, winsOf } from "./objectives";
 import { SIGNS } from "./opponents";
 import { type ParlorView, drawTalk, openingTalk, rebuiltBy } from "./parlor";
 import { NO_PERKS, type Perks } from "./perks";
 import { type Chapter, STORY_ROUNDS, chapterOf, tableOf } from "./story";
-import { DEFAULT_RULES, GEMS_PER_ROUND, STARTING_CHIPS } from "./rules";
+import { DEFAULT_RULES, GEMS_PER_ROUND, STARTING_CHIPS, limitFaanFor } from "./rules";
 import { type Seat, WINDS } from "./tiles";
 import { UPGRADE_IDS, type UpgradeId, drawOffers, priceOf } from "./upgrades";
 
@@ -60,6 +60,8 @@ export interface RoundRecord {
   wins: number;
   bestFaan: number;
   chips: number;
+  /** The same before any hands won outright, which would tell the story nothing about how the round was played. */
+  playedTo?: number;
   /** What the story turns on. Missing from rounds settled before there was one. */
   selfDrawn?: number;
   eastWins?: number;
@@ -171,7 +173,7 @@ export function newRun(seed: number, profile: string | null, now: number, past?:
 export function createRound(run: Run, seat: Seat): GameState {
   return createGame({
     seed: mix(run.seed, run.round),
-    config: { ...DEFAULT_RULES, rounds: 1 },
+    config: { ...DEFAULT_RULES, rounds: 1, limitFaan: limitFaanFor(run.round) },
     humanSeat: seat,
     upgrades: run.upgrades,
     charm: run.charm,
@@ -184,7 +186,13 @@ export function runWon(run: Run): boolean {
 }
 
 function progress(run: Run, seat: Seat, state: GameState, stats: GameStats, over: boolean): ObjectiveProgress[] {
-  return run.objectives.map((o) => measure(o, seat, state, stats, over));
+  // A run dealt before a kind was dropped may still ask for it; it is let off.
+  return run.objectives.filter((o) => o.kind in STEPS).map((o) => measure(o, seat, state, stats, over));
+}
+
+/** Every objective is met, so whatever is left of the round is the player's. */
+export function roundIsWon(run: Run, seat: Seat, state: GameState, stats: GameStats): boolean {
+  return progress(run, seat, state, stats, false).every((o) => o.status === "met");
 }
 
 /** An objective can no longer be met, however the rest of the round goes. */
@@ -193,22 +201,24 @@ export function roundIsLost(run: Run, seat: Seat, state: GameState, stats: GameS
 }
 
 function record(run: Run, seat: Seat, state: GameState, stats: GameStats, cleared: boolean): RoundRecord {
-  const wins = state.history.flatMap((h) => winsOf(h, seat));
+  const played = state.history.filter((h) => !h.outright);
+  const wins = played.flatMap((h) => winsOf(h, seat));
   return {
     round: run.round,
     cleared,
     objectives: progress(run, seat, state, stats, true),
-    hands: state.history.length,
+    hands: played.length,
     wins: wins.length,
     bestFaan: Math.max(0, ...wins.map((w) => w.faan)),
     chips: STARTING_CHIPS + state.scores[seat],
+    playedTo: STARTING_CHIPS + (played.at(-1)?.scores[seat] ?? 0),
     selfDrawn: wins.filter((w) => w.selfDrawn).length,
     eastWins: state.history.filter((h) => h.dealer === seat).flatMap((h) => winsOf(h, seat)).length,
     thrown: state.history.filter((h) => h.type === "win" && h.from === seat).length,
   };
 }
 
-/** The deal has come back to the player: settle every objective, and the run with them. */
+/** The round is over: settle every objective, and the run with them. */
 export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameStats, now: number): void {
   const cleared = progress(run, seat, state, stats, true).every((o) => o.status === "met");
   run.rounds = [...run.rounds, record(run, seat, state, stats, cleared)];

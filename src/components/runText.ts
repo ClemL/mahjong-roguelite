@@ -1,5 +1,7 @@
 /** The run in words, said the same way on the tablet, the phone and the picture of the scores. */
+import { handsLeft } from "@/game/engine";
 import type { RoomView } from "@/game/room";
+import { faanValue } from "@/game/scoring";
 import type { RunView } from "@/game/run";
 
 /** "Round 2 of 4", or "Round 5" for a won run carried on past its last. */
@@ -54,6 +56,14 @@ export function runHeadline(run: RunView): RunHeadline {
 
 /** What pressing on from a settled hand brings up. */
 export function nextStep(view: RoomView, last: boolean): { label: string; note: string } {
+  const left = handsLeft(view);
+  if (view.run && left > 0 && objectivesMet(view.run) === view.run.objectives.length) {
+    const faan = view.config.limitFaan;
+    return {
+      label: "Win the rest",
+      note: `Every objective is met, so the ${left === 1 ? "last hand is" : `last ${left} hands are`} yours at ${faan} faan: +${left * 3 * faanValue(faan, view.config)} chips.`,
+    };
+  }
   if (view.run?.roundLost) {
     return {
       label: last ? "Finish the round" : "Next hand",

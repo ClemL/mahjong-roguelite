@@ -67,6 +67,8 @@ export function replaySteps(log: readonly LogEntry[], hand: number): ReplayStep[
       if (mine >= 0 && theirs >= 0) {
         [sets[seat][mine], sets[play.from!][theirs]] = [sets[play.from!][theirs], sets[seat][mine]];
       }
+    } else if (play.kind === "out") {
+      sets[seat] = [];
     } else if (play.kind === "flower") {
       // Flowers are not laid out in a replay, so there is no step to show.
       continue;

@@ -16,6 +16,7 @@ import {
   flowerOwner,
   isFlower,
   nextSeat,
+  SEATS,
   windName,
   windPosition,
   sortTiles,
@@ -24,7 +25,7 @@ import {
 import { type Meld, chowPartners, removeTiles, takeTiles } from "./melds";
 import { analyzeShape, waitingTiles } from "./winning";
 import { thrownBy } from "./waits";
-import { type PatternHit, type ScoreResult, scoreHand } from "./scoring";
+import { type PatternHit, type ScoreResult, faanValue, scoreHand } from "./scoring";
 import {
   DEFAULT_RULES,
   type RuleConfig,
@@ -60,6 +61,8 @@ export interface PlayerState {
    */
   taken?: { at: number; by: Seat }[];
   isHuman: boolean;
+  /** Knocked out when the wall ran out: no tiles and no turns until the next hand. */
+  out?: boolean;
 }
 
 export interface ClaimOption {
@@ -113,15 +116,18 @@ export interface HandRecord {
   pattern?: { name: string; chinese: string } | null;
   /** The other players who won on the same discard, at a table that pays every winner. */
   alsoWon?: { winner: Seat; faan: number; value: number }[];
+  /** Never played: won for having met every objective before it. */
+  outright?: boolean;
 }
 
 /** A move worth showing in a play log, with the tiles it involved. */
 export interface PlayNote {
   /**
    * `swap` is a win turned away with a gem, `trade` a chow exchanged for
-   * another player's set, and `flower` a bonus tile that a perk brought.
+   * another player's set, and `flower` a bonus tile that a perk brought. `out`
+   * is a player knocked out when the wall ran out.
    */
-  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower";
+  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower" | "out";
   /**
    * The discard, the completed set, the winning tile, the set or flower that
    * changed hands, or the tile swapped away and what lies in the pond instead.
@@ -279,10 +285,49 @@ function replaceFlowers(state: GameState, seat: Seat): boolean {
     p.hand = p.hand.filter((t) => t.id !== flower.id);
     p.flowers.push(flower);
     log(state, seat, `${windName(seat, state.dealer)} reveals ${tileName(flower.code)}`);
-    const replacement = drawBack(state);
+    const replacement = drawBack(state) ?? (knockOut(state) && !p.out ? drawBack(state) : null);
     if (!replacement) return false;
     p.hand.push(replacement);
   }
+}
+
+/** Everything a player has face up in front of them: sets and flowers. What they threw is the table's. */
+function faceUp(p: PlayerState): number {
+  return p.flowers.length + p.melds.reduce((n, m) => n + m.tiles.length, 0);
+}
+
+/** The next seat round the table that is still in the hand. */
+function nextPlaying(state: GameState, seat: Seat): Seat {
+  return ([1, 2, 3] as const).map((step) => nextSeat(seat, step)).find((s) => !player(state, s).out) ?? seat;
+}
+
+/**
+ * The wall is spent: the computer player with the most face up leaves the hand,
+ * and all they held goes back into it. On a tie it is whoever would have played
+ * first. False once there is nobody left to go, and the hand is a washout.
+ */
+function knockOut(state: GameState): boolean {
+  while (liveTiles(state) === 0) {
+    const playing = state.players.filter((p) => !p.out);
+    const order = (p: PlayerState) => nextSeat(p.seat, -state.turn - 1);
+    const [gone] = playing.filter((p) => !p.isHuman).sort((a, b) => faceUp(b) - faceUp(a) || order(a) - order(b));
+    if (!gone || playing.length === 1) return false;
+    const shown = faceUp(gone);
+    const rng = createRng((state.rngSeed ^ Math.imul(state.logSeq + 1, 0x9e3779b9)) >>> 0);
+    state.wall = shuffle([...state.wall, ...gone.hand, ...gone.melds.flatMap((m) => m.tiles), ...gone.flowers], rng);
+    gone.hand = [];
+    gone.melds = [];
+    gone.flowers = [];
+    gone.out = true;
+    state.lastTileInPlay = false;
+    log(
+      state,
+      gone.seat,
+      `The wall is spent. ${windName(gone.seat, state.dealer)} has the most face up (${shown}) and is knocked out; their tiles are the new wall`,
+      { kind: "out", tiles: [] },
+    );
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -374,6 +419,7 @@ export function startHand(previous: GameState): GameState {
     p.flowers = [];
     p.discards = [];
     p.taken = [];
+    p.out = false;
   }
 
   // Deal 13 tiles to each player, starting with the dealer.
@@ -419,12 +465,14 @@ export function startHand(previous: GameState): GameState {
 
 /** Mutating draw used internally; `replacement` marks a kong replacement draw. */
 function drawTile(state: GameState, seat: Seat, replacement: boolean): void {
-  const tile = replacement ? drawBack(state) : drawFront(state);
+  const p = player(state, seat);
+  const draw = () => (replacement ? drawBack(state) : drawFront(state));
+  const tile = draw() ?? (knockOut(state) && !p.out ? draw() : null);
   if (!tile) {
-    endInWashout(state);
+    if (p.out) drawTile(state, nextPlaying(state, seat), false);
+    else endInWashout(state);
     return;
   }
-  const p = player(state, seat);
   p.hand.push(tile);
   state.turn = seat;
   state.drawnTileId = tile.id;
@@ -433,7 +481,8 @@ function drawTile(state: GameState, seat: Seat, replacement: boolean): void {
 
   if (isFlower(tile.code)) {
     if (!replaceFlowers(state, seat)) {
-      endInWashout(state);
+      if (p.out) drawTile(state, nextPlaying(state, seat), false);
+      else endInWashout(state);
       return;
     }
     // The tile actually held is the last replacement drawn.
@@ -447,11 +496,11 @@ function drawTile(state: GameState, seat: Seat, replacement: boolean): void {
 export function advanceTurn(previous: GameState): GameState {
   const state = clone(previous);
   if (state.phase !== "action" && state.phase !== "claiming") return state;
-  if (liveTiles(state) === 0) {
+  if (!knockOut(state)) {
     endInWashout(state);
     return state;
   }
-  const seat = nextSeat(state.turn, 1);
+  const seat = nextPlaying(state, state.turn);
   state.lastDiscard = null;
   state.pendingClaims = [];
   drawTile(state, seat, false);
@@ -858,7 +907,7 @@ export function collectClaims(state: GameState, tile: Tile, from: Seat): Pending
   const claims: PendingClaim[] = [];
   for (let step = 1; step <= 3; step++) {
     const seat = nextSeat(from, step);
-    const options = claimOptionsFor(state, seat, tile, from, step === 1).filter(
+    const options = claimOptionsFor(state, seat, tile, from, seat === nextPlaying(state, from)).filter(
       (o) => !lastTile || o.type === "win",
     );
     if (options.length > 0) claims.push({ seat, options });
@@ -1081,10 +1130,6 @@ export function resolveClaims(previous: GameState, decisions: ClaimDecision[]): 
     }
     state.pendingClaims = [];
     state.phase = "action";
-    if (liveTiles(state) === 0) {
-      endInWashout(state);
-      return state;
-    }
     return advanceTurn(state);
   }
 
@@ -1348,7 +1393,7 @@ function endInWashout(state: GameState): void {
     state,
     null,
     playOutWallInPlay(state.config)
-      ? "The wall is exhausted — washed-out hand (流局)"
+      ? "The wall is exhausted, with nobody left to knock out — washed-out hand (流局)"
       : "Only the dead wall is left — washed-out hand (流局)",
   );
 }
@@ -1517,6 +1562,48 @@ export function nextHand(previous: GameState): GameState {
     log(state, null, `The ${name} round is complete; the ${SEAT_NAMES[(round + 1) as Seat]} round begins.`);
   }
   state = startHand(state);
+  return state;
+}
+
+/** Hands still to be dealt this round after the one just settled, if the deal passes on every one of them. */
+export function handsLeft(state: Pick<GameState, "phase" | "dealership" | "result">): number {
+  if (state.phase !== "handOver") return 0;
+  return 4 - state.dealership - (state.result?.dealerKeeps ? 0 : 1);
+}
+
+/**
+ * Give a seat the rest of the round: every hand left is its own, undealt, at the
+ * most a hand pays and from all three as a self-drawn win is. The deal passes on
+ * each, the winner's own included, or a dealer who cannot lose would never finish.
+ */
+export function winTheRest(previous: GameState, seat: Seat): GameState {
+  if (previous.phase !== "handOver") return previous;
+  const state = clone(previous);
+  const faan = state.config.limitFaan;
+  const value = faanValue(faan, state.config);
+  const payments = SEATS.map((s) => (s === seat ? value * 3 : -value));
+  for (let left = handsLeft(state); left > 0; left -= 1) {
+    state.handNumber += 1;
+    state.dealer = nextSeat(previous.dealer, 4 - left - previous.dealership);
+    state.scores = state.scores.map((s, i) => s + payments[i]);
+    state.history.push({
+      handNumber: state.handNumber,
+      roundWind: state.roundWind,
+      dealer: state.dealer,
+      type: "win",
+      winner: seat,
+      from: null,
+      faan,
+      value,
+      payments: [...payments],
+      scores: [...state.scores],
+      pattern: null,
+      outright: true,
+    });
+  }
+  state.dealership = 4;
+  state.phase = "gameOver";
+  log(state, null, "Every objective is met: the rest of the round is won outright.");
   return state;
 }
 

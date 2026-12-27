@@ -76,7 +76,7 @@ const history: HandRecord[] = [
 /** Round 2 over, both of its objectives met unless the run was lost. */
 function gameOver(view: RoomView, status: "cleared" | "lost" = "cleared"): RoomView {
   const objective = (title: string, met: boolean) =>
-    ({ kind: "winHands", target: 1, title, progress: met ? "1 of 1" : "0 of 1", status: met ? "met" : "failed", onTrack: null }) as const;
+    ({ kind: "winHands", target: 1, title, progress: met ? "1 of 1" : "0 of 1", status: met ? "met" : "failed" }) as const;
   return {
     ...view,
     phase: "gameOver",

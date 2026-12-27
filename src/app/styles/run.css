@@ -421,10 +421,6 @@
   color: var(--on-gold);
 }
 
-.objective--holding .objective__mark {
-  border-color: var(--gold);
-}
-
 .objective--failed .objective__mark {
   border-color: var(--danger);
   background: var(--chip-neg);
@@ -933,4 +929,11 @@
 
 .phone .claims.trades > .claim {
   flex: none;
+}
+
+.objectives__won {
+  margin: 0 0 6px;
+  color: var(--gold);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
 }

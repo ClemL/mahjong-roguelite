@@ -16,9 +16,6 @@ const STATE: Record<ObjectiveProgress["status"], { mark: string; word: string }>
 /** What the round did to one, said until it is settled. */
 const CHANGE = { new: "New", up: "Raised" };
 
-/** Settled at the end of the round, and good as things stand. */
-const holding = (o: ObjectiveProgress) => o.status === "open" && o.onTrack === true;
-
 /**
  * The round's objectives and where each one stands. The state is a mark and a
  * word as well as a colour, so it reads the same to anyone who cannot tell the
@@ -35,7 +32,7 @@ export function ObjectiveList({
   return (
     <ul className={compact ? "objectives objectives--compact" : "objectives"} aria-label="Objectives">
       {objectives.map((o) => (
-        <li key={o.kind} className={`objective objective--${holding(o) ? "holding" : o.status}`}>
+        <li key={o.kind} className={`objective objective--${o.status}`}>
           <span className="objective__mark" aria-hidden>
             {STATE[o.status].mark}
           </span>
@@ -46,7 +43,7 @@ export function ObjectiveList({
             </span>
             <span className="objective__progress">{o.progress}</span>
           </span>
-          <span className="objective__state">{holding(o) ? "On track" : STATE[o.status].word}</span>
+          <span className="objective__state">{STATE[o.status].word}</span>
         </li>
       ))}
     </ul>
@@ -82,6 +79,16 @@ export function MetCount({ run }: { run: RunView }) {
     <span className="objectives__count">
       {objectivesMet(run)} of {run.objectives.length} met
     </span>
+  );
+}
+
+/** Said while a hand is still being played with nothing left to meet. */
+export function RoundWon({ run }: { run: RunView }) {
+  if (run.status !== "playing" || objectivesMet(run) < run.objectives.length) return null;
+  return (
+    <p className="objectives__won" role="status">
+      All met. After this hand, the rest of the round is yours.
+    </p>
   );
 }
 

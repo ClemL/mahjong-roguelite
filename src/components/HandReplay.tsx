@@ -24,6 +24,8 @@ export function describeStep(step: ReplayStep, name: (seat: Seat) => string): st
   }
   const tile = tileName(play.tiles[0]);
   switch (play.kind) {
+    case "out":
+      return `${who} was knocked out, with the most tiles face up. Their tiles are the new wall.`;
     case "swap":
       return `${who} spent a gem: ${name(play.denied ?? step.seat)} did not win on ${tile}${
         play.tiles[1] ? `, and ${tileName(play.tiles[1])} lay there instead` : ""

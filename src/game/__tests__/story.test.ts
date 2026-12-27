@@ -13,7 +13,7 @@ const RANK = { none: 0, furnace: 1, neon: 2, demon: 3 };
 /** A round as badly, or as well, as any story asks. */
 const played = (round: number, well: boolean): RoundRecord => ({
   round, cleared: true, objectives: [], hands: 5, wins: well ? 3 : 1, bestFaan: well ? 5 : 1, chips: well ? 130 : 80,
-  selfDrawn: well ? 1 : 0, eastWins: well ? 1 : 0, thrown: well ? 0 : 2,
+  selfDrawn: well ? 1 : 0, eastWins: well ? 2 : 0, thrown: well ? 0 : 2,
 });
 const rounds = (...well: boolean[]) => well.map((w, i) => played(i + 1, w));
 const seedOf = (id: string) => Array.from({ length: 200 }, (_, s) => s).find((s) => storyOf(s) === id)!;

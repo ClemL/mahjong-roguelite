@@ -50,6 +50,8 @@ export function summarizeGame(history: readonly HandRecord[]): GameSummary {
     ];
     for (const { winner, faan, pattern } of won) {
       wins[winner] += 1;
+      // Nobody played these, so they are no feat of anybody's.
+      if (hand.outright) continue;
       if (hand.from === null) selfDraws += 1;
       else thrown[hand.from] += 1;
       if (faan > (biggest?.faan ?? -1)) biggest = { hand: index + 1, winner, faan, pattern };
