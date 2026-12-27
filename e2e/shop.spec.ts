@@ -6,7 +6,7 @@ import { PHONE_LANDSCAPE, PHONE_PORTRAIT, expectNoSidewaysScroll, finish, gather
  * takes minutes, and what is checked here is what fits on the screen; buying is
  * tested against the store in `src/server`.
  */
-async function clearRound(page: Page): Promise<{ bought: string[] }> {
+async function clearRound(page: Page, change: Record<string, unknown> = {}): Promise<{ bought: string[] }> {
   const bought: string[] = [];
   const opened = Date.now();
   let real: Record<string, unknown> & { run: Record<string, unknown>; version: number } | null = null;
@@ -23,6 +23,7 @@ async function clearRound(page: Page): Promise<{ bought: string[] }> {
       upgrades: [...bought],
       // Two exchanges, one of them about somebody rebuilt, four lines into the talk already.
       parlor: { talk: [0, 41, 1], rebuilt: { tiger: "furnace" }, openFor: 12_000 + Date.now() - opened },
+      ...change,
     },
   });
   await page.route("**/api/runs/state*", async (route) => {
@@ -72,3 +73,25 @@ for (const [held, phone] of [["sideways", PHONE_LANDSCAPE], ["upright", PHONE_PO
     await finish(table, kris);
   });
 }
+
+test("the fullest shop a player can unlock fits both screens, rare ones named", async ({ browser }) => {
+  const { table, kris } = await gather(browser);
+  await startRun(table.page, kris.page);
+  for (const { page } of [table, kris]) {
+    await clearRound(page, {
+      purse: 270,
+      offers: ["redDragon", "oneSuit", "pearl", "dragons"],
+      perks: { chips: 170, luck: 4, offers: 1, discount: 10 },
+    });
+    const shop = page.getByRole("region", { name: "Shop" });
+    await expect(shop.getByRole("button")).toHaveCount(4);
+    for (const offer of await shop.getByRole("button").all()) await expect(offer).toBeInViewport({ ratio: 0.9 });
+    await expect(shop.getByText("Legendary")).toBeVisible();
+    await expect(shop.getByRole("button", { name: "Buy Dragon’s Pearl for 135 chips" })).toBeEnabled();
+    await expectNoSidewaysScroll(page);
+    // The tablet fades it in.
+    if (process.env.SHOP_SHOTS) await page.waitForTimeout(1500);
+    if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-full-${page === kris.page ? "phone" : "tablet"}.png` });
+  }
+  await finish(table, kris);
+});

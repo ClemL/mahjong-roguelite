@@ -264,7 +264,7 @@ export function TableSettings({
               />
               <SwitchRow
                 label="Achievements"
-                hint="A small pop-up when you earn one — a self-draw, three pungs, a hat trick of wins — and every one listed when the round ends"
+                hint="A small pop-up when you earn one — a self-draw, three pungs, a hat trick of wins — and every one listed when the round ends. Switched off, they still count and still unlock things"
                 checked={view.settings.achievements !== false}
                 disabled={api.busy}
                 onChange={(value) => void api.control({ type: "achievements", value })}

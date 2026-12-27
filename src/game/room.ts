@@ -35,7 +35,7 @@ import type { Meld } from "./melds";
 import type { RuleConfig } from "./rules";
 import { createRng } from "./rng";
 import { type GameStats, type PublicStats, countPlays, emptyStats, publicStats } from "./gameStats";
-import { type Earned, newlyEarned } from "./achievements";
+import { type Earned, type Past, newlyEarned } from "./achievements";
 import {
   type Run,
   type RunView,
@@ -47,6 +47,7 @@ import {
   nextRound,
   roundIsLost,
   runView,
+  runWon,
   settleRound,
 } from "./run";
 import { OPPONENTS as CAST, type Form, type Sign } from "./opponents";
@@ -123,7 +124,7 @@ export interface RoomSettings {
   rotation: 0 | 1 | 2 | 3;
   /** Whether the player may take back a discard in the moment after throwing it. */
   takeBack: boolean;
-  /** Whether the player earns achievements, and sees them pop up. */
+  /** Whether achievements pop up and are listed. They are earned either way, since they unlock things for good. */
   achievements: boolean;
 }
 
@@ -379,12 +380,12 @@ function dealRound(room: Room, now: number): void {
 }
 
 /** Start a run from round 1, dropping whatever run was over. */
-export function startRun(room: Room, seed: number, now: number): void {
+export function startRun(room: Room, seed: number, now: number, past?: Past | null): void {
   if (!room.player) throw new RoomError("Scan the code with your phone to sit down first");
   if (room.run && (room.run.status === "playing" || room.run.status === "cleared")) {
     throw new RoomError("This run is still going. Give it up first to start another.");
   }
-  room.run = newRun(seed, room.player.profile, now);
+  room.run = newRun(seed, room.player.profile, now, past);
   room.achievements = [];
   dealRound(room, now);
 }
@@ -561,12 +562,15 @@ export function drain(room: Room, now: number): boolean {
 function noteGame(room: Room): boolean {
   if (!room.run) return false;
   countPlays(room.stats, room.state.log);
-  if (!room.settings.achievements || !room.player) return false;
-  const fresh = newlyEarned(room.state, room.stats, room.achievements, {
-    seat: PLAYER_SEAT,
-    name: room.player.name,
-    round: room.run.round,
-  });
+  if (!room.player) return false;
+  const { run } = room;
+  const fresh = newlyEarned(
+    room.state,
+    room.stats,
+    room.achievements,
+    { seat: PLAYER_SEAT, name: room.player.name, round: run.round },
+    { ...run, won: runWon(run) },
+  );
   room.achievements = [...room.achievements, ...fresh];
   return fresh.length > 0;
 }
@@ -756,7 +760,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
     look: room.look,
     gameId: room.gameId,
     stats: publicStats(room.stats),
-    achievements: room.achievements,
+    achievements: room.settings.achievements ? room.achievements : [],
     progressSaved: !room.unsaved,
     db: phone ? null : room.db,
   };

@@ -35,7 +35,8 @@ The chips you finish a cleared round with go into your purse, and the shop opens
 until the next round is dealt, on both screens. It puts out three upgrades,
 drawn from the run's seed, and never one you own. Buy as many as the purse
 allows; what is left is kept. They last for the run, and the next round still
-opens on 100 chips each. Nothing carries over to another run.
+opens on 100 chips each. No upgrade carries over to another run; what your
+[achievements](#achievements) unlock does.
 
 | Upgrade | Adds | Chips |
 | --- | --- | --- |
@@ -49,6 +50,17 @@ opens on 100 chips each. Nothing carries over to another run.
 | Closed Fan 門前清 | +1 faan when you have claimed no set | 60 |
 | Flower Basket 花 | +1 faan with two or more flowers or seasons | 60 |
 | Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 80 |
+| **Rare** · Lantern Festival 三元 | +1 faan for each set of Dragons, whichever dragon | 100 |
+| **Rare** · Stone Garden 碰碰 | +2 faan when all four sets are pungs or kongs | 100 |
+| **Rare** · Single Ink 一色 | +2 faan when every set of a suit is of the same suit | 110 |
+| **Rare** · Hundred Flowers 百花 | +1 faan for every two flowers or seasons | 110 |
+| **Legendary** · Dragon’s Pearl 龍珠 | +1 faan on every win | 150 |
+| **Legendary** · Moon from the Sea 撈月 | +2 faan when you draw the winning tile | 150 |
+| **Legendary** · Dragon Throne 龍椅 | +2 faan while you are East | 150 |
+
+The first place in the shop is always a common upgrade. Each of the others is
+rare 15% of the time and legendary 3%, and more often with the right
+achievements.
 
 The extra faan counts like any other: towards the minimum of 1, the limit of 10,
 the payout and the objectives. The computer players never have any. They are in
@@ -60,6 +72,41 @@ six of them new at each shop. Anyone the run has upgraded looks it, and a few
 exchanges are about that. You are not in the conversation, and nobody tells you
 what to buy. Both screens are at the same line, and **Table talk** turns it off.
 The exchanges are in [`src/game/parlor.ts`](src/game/parlor.ts).
+
+### Achievements
+
+There are sixteen. Each can be earned once a run, and the first time ever it
+unlocks something for good, from the next run on:
+
+| Achievement | How | Unlocks |
+| --- | --- | --- |
+| 🎯 Off the Mark | Win a hand | +10 starting chips |
+| ✋ Self-Made 自摸 | Win on a tile you drew yourself | +10 starting chips |
+| 🥋 Pung Fu | Claim 3 pungs in one round | +10 starting chips |
+| 🍜 Chow Hound | Claim 4 chows in one round | +10 starting chips |
+| 🔔 Kong Gong | Make a kong | +10 starting chips |
+| 🌸 Flower Garden | Hold 4 flowers or seasons at once | +10 starting chips |
+| 🏆 Top of the Table | Finish a round with the most chips | +20 starting chips |
+| 🍵 Regular | Clear 10 rounds, over all your runs | +20 starting chips |
+| 🀄 Old Hand | Win 50 hands, over all your runs | +20 starting chips |
+| 📜 Story’s End | Win a run | +50 starting chips |
+| 🐟 Big Fish | Win a hand worth 5 faan or more | Better odds of rare upgrades |
+| 🎩 Hat Trick | Win 3 hands in one round | Better odds of rare upgrades |
+| 🐋 Whale | Win a hand worth 8 faan or more | Better odds of rare upgrades |
+| 💎 Rare Find | Buy a rare or legendary upgrade | Better odds of rare upgrades |
+| ⛰️ Halfway House | Clear 3 rounds in one run | +1 upgrade in every shop |
+| 🧧 Good Customer | Own 4 upgrades in one run | 10% off in the shop |
+
+They add up: with all sixteen a run starts with 170 chips, the shop puts out four
+upgrades at 10% off, and the odds are 35% rare and 11% legendary, five points and
+two for each step. The starting chips go into the purse for the first shop, not onto the table:
+every round is still scored from 100 each, which the objectives read.
+
+What was earned is saved with each run and added up when a run starts, so runs
+played before this existed count for what their figures show. If the record cannot
+be read at that moment the run starts without the unlocks and says so. The list is
+on the phone beside **Your progress**, and past the discards during a round.
+They are in [`src/game/achievements.ts`](src/game/achievements.ts).
 
 ### The opponents
 
@@ -152,20 +199,25 @@ draw and winning as East, until its story is over.
 Measured in December 2026 with the Normal computer in the player's chair, which
 plays its hand and ignores the objectives. 1,500 runs' objectives were checked
 against 640 simulated rounds (5.4 hands each on average) without the shop, and
-against 140 or so for each round spending on the cheapest upgrades it could
-afford:
+against about 143 for each round spending on the cheapest upgrades it could
+afford, for a new player and for one with every achievement:
 
 | Round | 1 | 2 | 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Objectives, on average | 3 | 3.6 | 4.1 | 4.7 | 5.2 | 5.6 |
 | Cleared, buying nothing | 77.7% | 72.6% | 62.6% | 45.7% | 28.5% | 18.3% |
-| Cleared, with the shop | 74.2% | 71.1% | 71.1% | 50.9% | 30.4% | 26.1% |
-| Upgrades owned | 0 | 1.5 | 3.5 | 5.7 | 7.7 | 9.9 |
-| Faan a win, with the shop | 1.84 | 2.11 | 2.56 | 2.95 | 3.62 | 4.28 |
+| Cleared, with the shop | 74.6% | 72.1% | 71.4% | 52.0% | 29.8% | 25.3% |
+| Cleared, with every achievement too | 74.2% | 73.8% | 75.1% | 52.8% | 30.2% | 26.0% |
+| Upgrades owned, new player | 0 | 1.4 | 3.3 | 5.3 | 7.5 | 9.6 |
+| Upgrades owned, every achievement | 0 | 3.4 | 5.9 | 8.5 | 11.1 | 13.7 |
+| Faan a win, new player | 1.84 | 2.17 | 2.61 | 2.93 | 3.85 | 4.24 |
+| Faan a win, every achievement | 1.84 | 2.82 | 3.52 | 4.00 | 5.10 | 5.73 |
 
 Nothing is for sale before round 2, so the gap in round 1 is the noise in the
-smaller sample. Multiplied out, that is about a 1.1% chance of winning a six-round run without the
-shop and 1.9% with it. A person who plays towards the objectives should do
+smaller samples, and differences of a few points elsewhere are within it too. Multiplied out, that
+is about a 1.1% chance of winning a six-round run without the shop, 1.9% with it
+and 2.2% with every achievement: they make wins bigger, not more frequent, and the
+later objectives ask for both. A person who plays towards the objectives should do
 better; how much better has not been measured.
 
 Of the rounds that were cleared, a story's first turn went the first way in
@@ -517,12 +569,9 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
   by suit and number to count what has gone; the newest discard is ringed.
 - The dealer keeps the deal after winning (連莊); a loss or a washout passes it
   on.
-- **Achievements** are on unless the tablet turns them off, under **Pace &
-  play**: 🎯 Off the Mark (win a hand), ✋ Self-Made 自摸 (win off your own draw),
-  🐟 Big Fish (a win of 5 faan or more), 🎩 Hat Trick (three wins), 🥋 Pung Fu
-  (three pungs), 🍜 Chow Hound (four chows), 🔔 Kong Gong (a kong), 🌸 Flower
-  Garden (four flowers held at once) and 🏆 Top of the Table (most chips at the end of a round). Each is
-  earned once a run.
+- **Achievements** pop up as they are earned, once each a run, unless the tablet
+  turns that off under **Pace & play**. Switched off, they still count and still
+  unlock things. All sixteen are [listed above](#achievements).
 - **Sound** is each device's own. The tablet also calls claims and wins aloud —
   碰, 上, 槓, 食糊, 自摸 — in Cantonese where the device has a voice for it and in
   English where not; **Spoken calls**, under **This tablet**, turns that off, and

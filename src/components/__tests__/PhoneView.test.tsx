@@ -790,7 +790,7 @@ describe("PhoneView — everyone's discards", () => {
     expect(ponds()).toBeNull();
     const page = summary()!;
     expect(within(page).getAllByRole("row")).toHaveLength(5);
-    expect(within(page).getByText("Your achievements · 0 of 9")).toBeTruthy();
+    expect(within(page).getByText("Your achievements · 0 of 16")).toBeTruthy();
     // It is the last screen: a further swipe right stays on it.
     swipe(container, 120);
     expect(summary()).toBeTruthy();

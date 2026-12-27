@@ -2,12 +2,13 @@
 
 import { Portrait } from "./Portrait";
 import { useRef } from "react";
-import { ACHIEVEMENTS } from "@/game/achievements";
+import { ACHIEVEMENTS, NO_PAST } from "@/game/achievements";
 import { useFrameScroll } from "@/hooks/useFrameScroll";
 import type { RoomView } from "@/game/room";
 import { type Seat, seatWind, tileGlyph } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { standings } from "./TableSide";
+import { AchievementBoard, PerkList } from "./Achievements";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
 import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
@@ -48,9 +49,9 @@ export function PhoneSummary({
   const recent = mine.slice(-RECENT_HANDS).reverse();
 
   const on = view.settings.achievements !== false;
-  const earned = view.achievements;
-  const earnedIds = new Set(earned.map((a) => a.id));
-  const earnedIn = new Map(earned.map((a) => [a.id, `round ${a.round}, hand ${a.hand}`]));
+  const past = view.run?.past ?? NO_PAST;
+  const earnedIn = new Map(view.achievements.map((a) => [a.id, `Earned in round ${a.round}, hand ${a.hand}`]));
+  const got = new Set([...past.earned, ...earnedIn.keys()]);
   // Longer than a phone is tall once the badges are in; the sheet keeps every
   // touch for the swipe, so a finger scrolls it through this.
   const sheet = useRef<HTMLElement>(null);
@@ -163,28 +164,17 @@ export function PhoneSummary({
         <div className="phone-summary__col">
           {on ? (
             <>
+              {view.run ? <PerkList perks={view.run.perks} title="This run started with" /> : null}
+              {view.run?.pastUnread ? (
+                <p className="phone-summary__line">
+                  Your record could not be read when this run started, so it began without what you have unlocked. Nothing
+                  is lost: the next run has it.
+                </p>
+              ) : null}
               <h3 className="phone-summary__title">
-                Your achievements · {earnedIds.size} of {ACHIEVEMENTS.length}
+                Your achievements · {got.size} of {ACHIEVEMENTS.length}
               </h3>
-              <ul className="phone-summary__badges">
-                {ACHIEVEMENTS.map((a) => {
-                  const got = earnedIds.has(a.id);
-                  return (
-                    <li key={a.id} className={got ? "phone-summary__badge phone-summary__badge--got" : "phone-summary__badge"}>
-                      <span className="phone-summary__badge-icon" aria-hidden>
-                        {a.icon}
-                      </span>
-                      <span className="phone-summary__badge-text">
-                        <span className="phone-summary__badge-title">{a.title}</span>
-                        <span className="phone-summary__badge-detail">
-                          {got ? `Earned in ${earnedIn.get(a.id)}` : a.detail}
-                        </span>
-                      </span>
-                      <span className="sr-only">{got ? ", earned" : ", not yet"}</span>
-                    </li>
-                  );
-                })}
-              </ul>
+              <AchievementBoard past={past} notes={earnedIn} />
             </>
           ) : (
             <p className="phone-summary__line">Achievements are switched off on the tablet.</p>

@@ -12,14 +12,24 @@
  * spent in the shop that is open until the next round is dealt. What it sells
  * lasts as long as the run.
  */
+import {
+  ACHIEVEMENTS,
+  type AchievementId,
+  BIG_FISH_FAAN,
+  HALFWAY_ROUNDS,
+  type Past,
+  WHALE_FAAN,
+  perksOf,
+} from "./achievements";
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
 import { type ParlorView, drawTalk, rebuiltBy } from "./parlor";
+import { NO_PERKS, type Perks } from "./perks";
 import { type Chapter, STORY_ROUNDS, chapterOf } from "./story";
 import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
 import { type Seat, WINDS } from "./tiles";
-import { UPGRADES, type UpgradeId, drawOffers } from "./upgrades";
+import { type UpgradeId, drawOffers, priceOf } from "./upgrades";
 
 /** Clearing this many rounds, a whole story, wins the run. It can be carried on past that for as long as it lasts. */
 export const ROUNDS_TO_WIN = STORY_ROUNDS;
@@ -69,6 +79,13 @@ export interface Run {
   offers: UpgradeId[];
   /** When the last cleared round was settled, and the shop opened. Missing from runs begun before it was kept. */
   shopOpenedAt?: number;
+  /**
+   * What the player had done before this run, as it was read when it started.
+   * Null when it could not be read; missing for a player who keeps no record.
+   */
+  past?: Past | null;
+  /** What that gave the run. Settled at the start, so nothing about a run changes under it. */
+  perks?: Perks;
 }
 
 /** The run as its screens see it. */
@@ -93,6 +110,12 @@ export interface RunView {
   offers: UpgradeId[];
   /** What is being said around the shop, while it is open. */
   parlor: ParlorView | null;
+  /** What the player's achievements gave this run. */
+  perks: Perks;
+  /** What they had earned before it, or null when that is not known. */
+  past: Past | null;
+  /** It should have been known: the record could not be read when the run started. */
+  pastUnread: boolean;
 }
 
 function mix(seed: number, n: number): number {
@@ -101,7 +124,8 @@ function mix(seed: number, n: number): number {
   return (x ^ (x >>> 13)) >>> 0;
 }
 
-export function newRun(seed: number, profile: string | null, now: number): Run {
+export function newRun(seed: number, profile: string | null, now: number, past?: Past | null): Run {
+  const perks = perksOf(past?.earned ?? []);
   return {
     id: `${now.toString(36)}-${mix(seed, 0x7f).toString(36)}`,
     seed,
@@ -112,9 +136,11 @@ export function newRun(seed: number, profile: string | null, now: number): Run {
     status: "playing",
     objectives: drawObjectives(seed, 1),
     rounds: [],
-    purse: 0,
+    purse: perks.chips,
     upgrades: [],
     offers: [],
+    past,
+    perks,
   };
 }
 
@@ -170,20 +196,20 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
   // Finished in debt, there is nothing to bring away, but nothing is owed either.
   run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
   run.shopOpenedAt = now;
-  run.offers = drawOffers(run.seed, run.round, run.upgrades);
+  run.offers = drawOffers(run.seed, run.round, run.upgrades, run.perks);
 }
 
 /** Why this upgrade cannot be bought right now, or null if it can. */
-export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse">, id: UpgradeId): string | null {
+export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse" | "perks">, id: UpgradeId): string | null {
   if (run.status !== "cleared") return "The shop is only open between rounds";
   if (run.upgrades.includes(id)) return "You already have that";
   if (!run.offers.includes(id)) return "The shop does not have that";
-  return run.purse < UPGRADES[id].price ? "You do not have enough chips for that" : null;
+  return run.purse < priceOf(id, run.perks?.discount) ? "You do not have enough chips for that" : null;
 }
 
 /** Pay for an upgrade. The caller has asked `buyRefusal` first. */
 export function buyUpgrade(run: Run, id: UpgradeId): void {
-  run.purse -= UPGRADES[id].price;
+  run.purse -= priceOf(id, run.perks?.discount);
   run.upgrades = [...run.upgrades, id];
 }
 
@@ -220,6 +246,9 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
       run.status === "cleared"
         ? { talk: drawTalk(run), rebuilt: rebuiltBy(run), openFor: Math.max(0, now - (run.shopOpenedAt ?? now)) }
         : null,
+    perks: run.perks ?? NO_PERKS,
+    past: run.past ?? null,
+    pastUnread: run.past === null,
   };
 }
 
@@ -235,9 +264,11 @@ export interface RunSummary {
   handsPlayed: number;
   handsWon: number;
   bestFaan: number;
+  /** What it earned. Missing from runs saved before achievements were kept. */
+  achievements?: AchievementId[];
 }
 
-export function summarize(run: Run): RunSummary {
+export function summarize(run: Run, achievements: AchievementId[] = []): RunSummary {
   const sum = (of: (r: RoundRecord) => number) => run.rounds.reduce((n, r) => n + of(r), 0);
   return {
     id: run.id,
@@ -249,6 +280,7 @@ export function summarize(run: Run): RunSummary {
     handsPlayed: sum((r) => r.hands),
     handsWon: sum((r) => r.wins),
     bestFaan: Math.max(0, ...run.rounds.map((r) => r.bestFaan)),
+    achievements,
   };
 }
 
@@ -277,5 +309,28 @@ export function totals(runs: readonly RunSummary[]): ProgressTotals {
     handsPlayed: sum((r) => r.handsPlayed),
     handsWon: sum((r) => r.handsWon),
     bestFaan: most((r) => r.bestFaan),
+  };
+}
+
+/** What a run's figures show it earned, whether or not it was kept with them: older runs count too. */
+function shownBy(run: RunSummary): AchievementId[] {
+  const shown: [AchievementId, boolean][] = [
+    ["offTheMark", run.handsWon > 0],
+    ["bigFish", run.bestFaan >= BIG_FISH_FAAN],
+    ["whale", run.bestFaan >= WHALE_FAAN],
+    ["halfway", run.roundsCleared >= HALFWAY_ROUNDS],
+    ["storysEnd", run.outcome === "won"],
+  ];
+  return shown.filter(([, earned]) => earned).map(([id]) => id);
+}
+
+/** Everything the runs on record have earned a player, and what counts towards the rest. */
+export function pastOf(runs: readonly RunSummary[]): Past {
+  const { roundsCleared, handsWon } = totals(runs);
+  const counts = { roundsCleared, handsWon };
+  const earned = new Set(runs.flatMap((run) => [...(run.achievements ?? []), ...shownBy(run)]));
+  return {
+    ...counts,
+    earned: ACHIEVEMENTS.filter(({ id, goal }) => earned.has(id) || (goal && counts[goal.count] >= goal.of)).map((a) => a.id),
   };
 }

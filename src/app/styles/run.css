@@ -286,6 +286,16 @@
   font-size: calc(14px * var(--text-scale, 1));
 }
 
+.phone-join__achievements {
+  grid-column: 1 / -1;
+}
+
+.phone-join__note {
+  margin: 0 0 8px;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
 /* ---- the player's progress ---- */
 
 .progress {
@@ -642,6 +652,26 @@
   background: var(--raise-0);
 }
 
+.shop__rarity {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: calc(10.5px * var(--text-scale, 1));
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+.shop__offer--rare {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.shop__offer--legendary {
+  border-color: var(--gold);
+  background: var(--accent-wash);
+}
+
 .shop__offer--owned {
   border-color: var(--gold);
 }
@@ -660,6 +690,10 @@
 .shop__zh,
 .upgrade__zh {
   color: var(--gold);
+}
+
+.shop__zh {
+  white-space: nowrap;
 }
 
 .shop__detail {
@@ -734,4 +768,13 @@
 
 .phone-result__you > .shop .shop__offer {
   padding: 3px 4px 3px 10px;
+}
+
+/* With the fourth that an achievement unlocks, there is no room to spare around them. */
+.phone-result__you > .shop .shop__offers:has(> :nth-child(4)) {
+  gap: 3px;
+}
+
+.phone-result__you > .shop .shop__offers:has(> :nth-child(4)) > .shop__offer {
+  padding-block: 0;
 }

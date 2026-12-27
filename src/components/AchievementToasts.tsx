@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Earned, achievement } from "@/game/achievements";
+import { perkText } from "@/game/perks";
 import type { RoomView } from "@/game/room";
 
 /** How long a toast stays up. */
@@ -22,8 +23,14 @@ export function AchievementToasts({ view, children }: { view: RoomView; children
   const seen = useRef<{ run: string; count: number } | null>(null);
   const list = view.achievements;
   const run = view.run?.id ?? "";
+  const on = view.settings.achievements !== false;
 
   useEffect(() => {
+    // Switched off, the list is empty; back on, what was earned meanwhile is not news.
+    if (!on) {
+      seen.current = null;
+      return;
+    }
     const before = seen.current;
     seen.current = { run, count: list.length };
     if (before === null) return;
@@ -31,7 +38,7 @@ export function AchievementToasts({ view, children }: { view: RoomView; children
     const from = before.run === run ? before.count : 0;
     const fresh = list.map((earned, i) => ({ key: `${run}:${i}`, earned })).slice(from);
     if (fresh.length > 0) setShown((current) => [...current, ...fresh].slice(-MAX_SHOWN));
-  }, [list, run]);
+  }, [list, run, on]);
 
   return (
     <div className="toasts" aria-live="polite">
@@ -64,9 +71,10 @@ function Toast({ earned, onDone }: { earned: Earned; onDone: () => void }) {
         {a.icon}
       </span>
       <span className="toast__text">
-        <span className="toast__kicker">Achievement</span>
+        <span className="toast__kicker">{earned.first ? "New achievement" : "Achievement"}</span>
         <span className="toast__title">{a.title}</span>
         <span className="toast__detail">{a.detail}</span>
+        {earned.first ? <span className="toast__unlocks">From your next run: {perkText(a.unlocks)}</span> : null}
       </span>
     </div>
   );
