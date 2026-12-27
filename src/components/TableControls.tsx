@@ -21,7 +21,7 @@ import { TableSettings } from "./TableSettings";
 import { nextStep, roundLabel } from "./runText";
 import { useBackToClose } from "./backToClose";
 
-/** Who sits in a chair: the player's name, the computer's Robot name, or nobody while no phone is in it. */
+/** Who sits in a chair: the player's name, the opponent's name, or nobody while no phone is in it. */
 export function occupantName(player: PublicPlayer): string {
   return player.occupant.name ?? (player.occupant.kind === "open" ? "Your seat" : SEAT_NAMES[player.seat]);
 }

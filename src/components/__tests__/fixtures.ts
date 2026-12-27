@@ -9,17 +9,17 @@ import {
   newRoom,
   nextMoveAt,
   play,
-  robotName,
   sitDown,
   skipOpening,
   startRun,
   viewFor,
 } from "@/game/room";
+import { OPPONENTS, drawOpponents } from "@/game/opponents";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 
-/** Everyone at the table, the player first. */
-export const NAMES = ["Kris", robotName(1), robotName(2), robotName(3)];
+/** Everyone at the first round of `dealt()`, the player first. */
+export const NAMES = ["Kris", ...drawOpponents(42, 1).map((sign) => OPPONENTS[sign].name)];
 
 export const MEMORY = { source: "memory", label: "memory", expires: null } as const;
 

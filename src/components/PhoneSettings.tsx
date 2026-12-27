@@ -218,6 +218,14 @@ export function PhoneSettings({
         />
         {display ? (
           <SwitchRow
+            label="Table talk"
+            hint="What your opponents say about a claim or a win, popped up at the top of the screen"
+            checked={display.tableTalk === "on"}
+            onChange={(on) => display.setTableTalk(on ? "on" : "off")}
+          />
+        ) : null}
+        {display ? (
+          <SwitchRow
             label="Keep awake"
             hint={
               wakeLock === "unsupported"

@@ -53,6 +53,39 @@ The extra faan counts like any other: towards the minimum of 1, the limit of 10,
 the payout and the objectives. The computer players never have any. They are in
 [`src/game/upgrades.ts`](src/game/upgrades.ts).
 
+### The opponents
+
+Three opponents a round, a different three each time: one for every sign of the
+zodiac, so a winning run meets all twelve once. Carried on past round 4, they
+come round again in another order.
+
+| | | |
+| --- | --- | --- |
+| 鼠 **Abacus Shu**, moneylender | 牛 **Old Niu**, smith of few words | 虎 **Marshal Hu**, boastful general |
+| 兔 **Lady Tu**, sweet and poisonous | 龍 **Prince Long**, bored royalty | 蛇 **Madam Shé**, keeper of secrets |
+| 馬 **Rider Ma**, reckless gambler | 羊 **Poet Yang**, dreamer | 猴 **Trickster Hou**, prankster |
+| 雞 **Maestro Ji**, vain performer | 狗 **Captain Gou**, earnest guard | 豬 **Uncle Zhu**, generous cook |
+
+They introduce themselves on the tablet once a round has been dealt, until you
+throw a tile or tap through. During a hand they remark on a claim, a kong or now
+and then a discard, in a bubble by their rack and at the top of the phone; both
+screens say the same thing. The hand's result and the round's end each carry a
+last word. **Table talk** in either device's settings turns it off there.
+
+They differ in what they say, not in how they play: all twelve are the Normal
+computer, which is what the pass rates below were measured against. Who sits
+down and what they say are in [`src/game/opponents.ts`](src/game/opponents.ts),
+and when in [`src/game/banter.ts`](src/game/banter.ts).
+
+The pictures come in four styles, under Settings › Look › Opponents: Underworld
+(the default), Lacquer, Woodblock and Ink wash. They are drawn by code in
+`scripts/portraits`, one drawing per character printed four ways, and committed
+to `public/opponents`. After changing a drawing:
+
+```bash
+node scripts/portraits/render.mjs
+```
+
 ### Objectives
 
 Drawn from the run's own seed, never two of a kind in a round. The targets are
@@ -381,6 +414,8 @@ src/game/          Rules engine — no React, no DOM
   replay.ts        A finished hand rebuilt move by move from its log
   objectives.ts    What a round asks for, by round, and where each stands
   run.ts           A run: its rounds, how one is judged, its purse, what is kept of it
+  opponents.ts     The twelve opponents, what each says, and who sits down when
+  banter.ts        What is said about a change at the table, from two views of it
   upgrades.ts      What the shop sells: each upgrade's price and when it pays
   room.ts          The table: the player's seat, draining, redaction
   sound.ts         Web Audio cues, synthesised at runtime

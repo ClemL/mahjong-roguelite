@@ -64,7 +64,7 @@ describe("how a round went", () => {
 
   it("say who claimed the most, and what each made", () => {
     render(<PlayerStats view={finished()} name={name} />);
-    expect(screen.getByText("Most pungs: Kris and Robot Hanna, 4")).toBeTruthy();
+    expect(screen.getByText(`Most pungs: Kris and ${NAMES[2]}, 4`)).toBeTruthy();
     expect(screen.getByText(`Most chows: ${NAMES[1]}, 5`)).toBeTruthy();
     const kris = screen.getByRole("row", { name: /^Kris/ });
     expect(within(kris).getAllByRole("cell").map((c) => c.textContent)).toEqual(["4", "0"]);

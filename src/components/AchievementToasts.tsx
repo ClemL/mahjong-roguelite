@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Earned, achievement } from "@/game/achievements";
 import type { RoomView } from "@/game/room";
 
@@ -15,9 +15,9 @@ type Shown = { key: string; earned: Earned };
  * Small pop-ups for achievements as they are earned, read off the room view:
  * the newest entries in its list since this screen last looked. A screen that
  * has just opened, or come back, shows none of the ones it missed — they are
- * in the round's summary.
+ * in the round's summary. `children` go under them in the same stack.
  */
-export function AchievementToasts({ view }: { view: RoomView }) {
+export function AchievementToasts({ view, children }: { view: RoomView; children?: ReactNode }) {
   const [shown, setShown] = useState<Shown[]>([]);
   const seen = useRef<{ run: string; count: number } | null>(null);
   const list = view.achievements;
@@ -42,6 +42,7 @@ export function AchievementToasts({ view }: { view: RoomView }) {
           onDone={() => setShown((current) => current.filter((s) => s.key !== key))}
         />
       ))}
+      {children}
     </div>
   );
 }

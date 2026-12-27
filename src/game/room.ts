@@ -49,6 +49,7 @@ import {
   runView,
   settleRound,
 } from "./run";
+import { OPPONENTS as CAST, type Sign, drawOpponents } from "./opponents";
 import { isUpgradeId } from "./upgrades";
 
 /** The player's chair: first to deal in every round, which is what makes them East. */
@@ -90,14 +91,6 @@ export const DEAL_FLIGHT_MS = 850;
 /** When the last stack of the deal lands, counted from the moment the hand is dealt. */
 export const DEAL_MS = WALL_BUILD_MS + DEAL_STEP_MS * (DEAL_STACKS - 1) + DEAL_FLIGHT_MS;
 export const FLOWER_STEP_MS = 700;
-
-/** Who the computer plays as in each chair; the first is never used, since the player sits there. */
-export const DEFAULT_NAMES = ["Calvin", "Louis", "Hanna", "Clem"] as const;
-
-/** A computer seat goes by a name, so it reads as an opponent and not a slot. */
-export function robotName(seat: Seat): string {
-  return `Robot ${DEFAULT_NAMES[seat]}`;
-}
 
 /** What the player goes by when they typed nothing. */
 export const DEFAULT_PLAYER_NAME = "Player";
@@ -166,6 +159,8 @@ export interface TableLook {
   tiles: string;
   body: string;
   backs: string;
+  /** How the opponents are drawn. A phone from before there were any does not send it. */
+  portraits?: string;
 }
 
 /** Where this table's state is kept, as the tablet may be told: never an address or a token. */
@@ -245,7 +240,7 @@ export interface PublicPlayer {
   /** Where a tile thrown into this pond was taken by someone else, and by whom: the table leaves a space. */
   taken: { at: number; by: Seat }[];
   /** The player's chair is `open` while no phone holds it. */
-  occupant: { kind: "open" | "ai" | "human"; name: string | null };
+  occupant: { kind: "open" | "ai" | "human"; name: string | null; sign?: Sign };
 }
 
 export interface RoomView {
@@ -698,6 +693,12 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
   // Once a hand is settled every hand goes face up, as at a real table. A run
   // given up mid-hand has no result, and shows nothing it was not showing.
   const settled = (state.phase === "handOver" || state.phase === "gameOver") && state.result !== null;
+  const opponents = room.run ? drawOpponents(room.run.seed, room.run.round) : null;
+  const opponent = (seat: Seat): PublicPlayer["occupant"] => {
+    const sign = opponents?.[seat - 1];
+    // Until a run is dealt nobody has come to the table, and the seat goes by its wind.
+    return sign ? { kind: "ai", name: CAST[sign].name, sign } : { kind: "ai", name: null };
+  };
   const players: PublicPlayer[] = state.players.map((p) => ({
     seat: p.seat,
     handCount: p.hand.length,
@@ -708,7 +709,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
     taken: p.taken ?? [],
     occupant:
       p.seat !== PLAYER_SEAT
-        ? { kind: "ai", name: robotName(p.seat) }
+        ? opponent(p.seat)
         : room.player
           ? { kind: "human", name: room.player.name }
           : { kind: "open", name: null },

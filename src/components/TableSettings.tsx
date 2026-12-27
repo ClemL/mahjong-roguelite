@@ -287,6 +287,12 @@ export function TableSettings({
               {display ? (
                 <>
                   <SwitchRow
+                    label="Table talk"
+                    hint="Your opponents introduce themselves each round, and say what they think of a claim or a win"
+                    checked={display.tableTalk === "on"}
+                    onChange={(on) => display.setTableTalk(on ? "on" : "off")}
+                  />
+                  <SwitchRow
                     label="Turn light"
                     hint="The discard area of whoever is to play is lit a little"
                     checked={display.turnGlow === "on"}

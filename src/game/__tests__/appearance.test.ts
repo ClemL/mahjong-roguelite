@@ -32,6 +32,7 @@ describe("normalizeAppearance", () => {
       tiles: "numerals",
       body: "ivory",
       backs: "table",
+      portraits: "underworld",
     });
   });
 
@@ -44,7 +45,7 @@ describe("normalizeAppearance", () => {
 
 describe("APPEARANCE_INIT_SCRIPT", () => {
   it("restores every setting a stored appearance carries", () => {
-    const saved = { theme: "midnight", suits: "classic", tiles: "western", body: "twotone", backs: "crimson" };
+    const saved = { theme: "midnight", suits: "classic", tiles: "western", body: "twotone", backs: "crimson", portraits: "lacquer" };
     const root = { dataset: {} as Record<string, string> };
     const run = new Function("localStorage", "document", APPEARANCE_INIT_SCRIPT);
     run({ getItem: () => JSON.stringify(saved) }, { documentElement: root });

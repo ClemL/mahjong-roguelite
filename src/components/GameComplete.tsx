@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, useState } from "react";
+import type { Remark } from "@/game/banter";
 import type { RoomView } from "@/game/room";
 import { STARTING_CHIPS } from "@/game/rules";
 import { summarizeGame } from "@/game/summary";
@@ -12,6 +13,7 @@ import { ShareScores } from "./ShareScores";
 import { PlayerStats } from "./GameStats";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
 import { Shop, UpgradeList } from "./Shop";
+import { Quote } from "./TableTalk";
 import { runHeadline } from "./runText";
 import type { UpgradeId } from "@/game/upgrades";
 
@@ -38,6 +40,7 @@ export function GameComplete({
   onNewRun,
   onBuy,
   busy,
+  remark = null,
 }: {
   view: RoomView;
   name: (seat: Seat) => string;
@@ -46,6 +49,8 @@ export function GameComplete({
   onNewRun: () => void;
   onBuy: (id: UpgradeId) => void;
   busy: boolean;
+  /** An opponent's last word on the round. */
+  remark?: Remark | null;
 }) {
   const [mode, setMode] = useState<"chart" | "table" | "players">("chart");
   const summary = summarizeGame(view.history);
@@ -71,6 +76,7 @@ export function GameComplete({
             <h2 className="result-sheet__title">{headline.title}</h2>
             <p className="result-sheet__subtitle">{headline.detail}</p>
           </div>
+          <Quote remark={remark} bust />
           <div className="result-sheet__head-actions">
             <button type="button" className="btn btn--ghost" onClick={onHide}>
               See the table

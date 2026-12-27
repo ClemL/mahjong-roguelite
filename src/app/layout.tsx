@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="jade" data-suits="vivid" data-tiles="traditional" data-body="ivory" data-backs="table">
+    <html lang="en" data-theme="jade" data-suits="vivid" data-tiles="traditional" data-body="ivory" data-backs="table" data-portraits="underworld">
       <head>
         {/* Restores the saved appearance before first paint, so a chosen
             theme never flashes the default one. */}

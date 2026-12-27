@@ -246,7 +246,11 @@ describe("the end of a round", () => {
     expect(container.querySelectorAll(".chips-chart__line")).toHaveLength(4);
     const labels = Array.from(container.querySelectorAll(".chips-chart__label")).map((l) => l.textContent);
     // A name too long for the margin is cut short; its number never is.
-    expect(labels).toEqual(["Kris 44", "Robot Lo… 184", expect.stringMatching(/^Robot Ha.* 76$/), expect.stringMatching(/^Robot Cl.* 96$/)]);
+    expect(labels[0]).toBe("Kris 44");
+    [184, 76, 96].forEach((chips, i) => {
+      expect(labels[i + 1]!.startsWith(NAMES[i + 1].slice(0, 7))).toBe(true);
+      expect(labels[i + 1]!.endsWith(` ${chips}`)).toBe(true);
+    });
 
     // The keyboard steps the crosshair through the hands, as a pointer would.
     const chart = container.querySelector(".chips-chart") as HTMLElement;

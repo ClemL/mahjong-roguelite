@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { handRemark, roundRemark } from "@/game/banter";
 import type { PublicPlayer, RoomView } from "@/game/room";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { Meld } from "@/game/melds";
@@ -48,6 +49,9 @@ import { TableSide } from "./TableSide";
 import { ObjectiveList } from "./Objectives";
 import { objectivesMet, roundLabel, runHeadline } from "./runText";
 import { AchievementToasts } from "./AchievementToasts";
+import { ChatBubble, MeetOpponents } from "./TableTalk";
+import { Portrait } from "./Portrait";
+import { useRemarks } from "@/hooks/useRemarks";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import { useCallouts } from "@/hooks/useCallouts";
 import {
@@ -195,6 +199,7 @@ function Rack({
       <span className="rack__wind" aria-hidden>
         {tileGlyph(seatWind(seat, view.dealer))}
       </span>
+      {player.occupant.sign ? <Portrait sign={player.occupant.sign} size="mini" /> : null}
       <span className="rack__who">
         <span className="rack__name">
           <span className="rack__name-text">{occupantName(player)}</span>
@@ -250,6 +255,15 @@ function Rack({
       {status ? <span className="rack__status">{status}</span> : null}
     </section>
   );
+}
+
+/** Against the inner edge of a rack, where its owner's words come from. */
+function besideRack(layout: TableLayout, position: number): CSSProperties {
+  const gap = layout.rack + 10;
+  const { cx, cy } = layout.racks[position];
+  if (position === 1) return { right: gap, top: cy, translate: "0 -50%" };
+  if (position === 3) return { left: gap, top: cy, translate: "0 -50%" };
+  return { left: cx, [position === 0 ? "bottom" : "top"]: gap, translate: "-50% 0" };
 }
 
 /** The player throws from the phone in their hand; the computer from its rack. */
@@ -778,6 +792,8 @@ export function Felt({
   useClaimFlight(felt, view, position);
   usePondArrival(felt, view, position);
   const opening = useOpening(view);
+  const talking = display.tableTalk === "on";
+  const remark = useRemarks(view, { on: talking, settled: false });
   const won = over && view.result?.type === "win" ? view.result : null;
   const winKey = won ? `win-${view.handNumber}` : null;
   // Whichever ceremony was skipped, by its key: a deal or a win, never a later one.
@@ -895,6 +911,12 @@ export function Felt({
             }}
             enabled={display.wall === "on" && !opened}
           />
+          <MeetOpponents view={view} on={talking} hidden={opened || view.paused} />
+          {remark ? (
+            <div aria-live="polite">
+              <ChatBubble key={remark.key} remark={remark} className="felt__chat" style={besideRack(layout, position(remark.seat))} />
+            </div>
+          ) : null}
           {/* A moment has the felt to itself; the sheet follows it, or a skip. */}
           {sheet.open && !momentLive ? (
             <SheetSlot host={sheetHost}>
@@ -913,6 +935,7 @@ export function Felt({
                   onNewRun={onNewRun}
                   onBuy={onBuy}
                   busy={busy}
+                  remark={talking ? roundRemark(view) : null}
                 />
               ) : (
                 <TableResult
@@ -923,6 +946,7 @@ export function Felt({
                   onNextHand={onAdvance}
                   onReplay={() => setReplaying(view.handNumber)}
                   busy={busy}
+                  remark={talking ? handRemark(view) : null}
                 />
               )}
             </SheetSlot>

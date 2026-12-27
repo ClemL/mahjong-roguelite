@@ -1,5 +1,6 @@
 "use client";
 
+import { Portrait } from "./Portrait";
 import { useRef } from "react";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { useFrameScroll } from "@/hooks/useFrameScroll";
@@ -112,6 +113,9 @@ export function PhoneSummary({
                       <span className="phone-summary__wind" aria-hidden>
                         {tileGlyph(seatWind(seat, view.dealer))}
                       </span>{" "}
+                      {view.players[seat].occupant.sign ? (
+                        <Portrait sign={view.players[seat].occupant.sign} size="mini" className="phone-summary__face" />
+                      ) : null}
                       {seat === you ? "You" : nameOf(seat)}
                     </th>
                     <td className="phone-summary__num phone-summary__chips">{chipsOf(view.scores[seat])}</td>

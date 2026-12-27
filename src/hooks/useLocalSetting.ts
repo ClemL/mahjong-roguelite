@@ -57,6 +57,9 @@ export const SPEECH_LANGUAGES: readonly SpeechLanguage[] = ["cantonese", "englis
 
 /** What the tablet draws besides the game itself. */
 export interface TabletDisplay {
+  /** The opponents' introductions and remarks. */
+  tableTalk: OnOff;
+  setTableTalk: (value: OnOff) => void;
   /** Light the discard area of the seat whose turn it is. */
   turnGlow: OnOff;
   setTurnGlow: (value: OnOff) => void;
@@ -78,6 +81,7 @@ export interface TabletDisplay {
 }
 
 export function useTabletDisplay(): TabletDisplay {
+  const [tableTalk, setTableTalk] = useLocalSetting<OnOff>("hk-mahjong.table-talk", "on", ON_OFF);
   const [turnGlow, setTurnGlow] = useLocalSetting<OnOff>("hk-mahjong.turn-glow", "on", ON_OFF);
   // Off unless asked for: drawn faintly under the discards, it is texture more than information.
   const [wall, setWall] = useLocalSetting<OnOff>("hk-mahjong.wall", "off", ON_OFF);
@@ -95,6 +99,8 @@ export function useTabletDisplay(): TabletDisplay {
     SPEECH_LANGUAGES,
   );
   return {
+    tableTalk,
+    setTableTalk,
     turnGlow,
     setTurnGlow,
     wall,
@@ -222,6 +228,9 @@ export interface PhoneDisplay {
   /** The screen held on while the table is open on this phone. */
   keepAwake: OnOff;
   setKeepAwake: (value: OnOff) => void;
+  /** The opponents' remarks, popped up over the hand. */
+  tableTalk: OnOff;
+  setTableTalk: (value: OnOff) => void;
   /** A line under three tiles in the hand that already make a set — one of the assists. */
   setHints: OnOff;
   setSetHints: (value: OnOff) => void;
@@ -246,6 +255,7 @@ export interface PhoneDisplay {
  * is never off for Louis.
  */
 export function usePhoneDisplay(name?: string | null): PhoneDisplay {
+  const [tableTalk, setTableTalk] = useLocalSetting<OnOff>("hk-mahjong.table-talk", "on", ON_OFF);
   const [playLog, setPlayLog] = useLocalSetting<OnOff>("hk-mahjong.play-log", "on", ON_OFF);
   const [size, setSize] = useLocalSetting<PhoneSize>("hk-mahjong.ui-size", "standard", [
     "compact",
@@ -264,6 +274,8 @@ export function usePhoneDisplay(name?: string | null): PhoneDisplay {
   const takeBackLocked = alwaysTakesBack(name);
   const takeBack = takeBackLocked ? "on" : takeBackChoice;
   return {
+    tableTalk,
+    setTableTalk,
     playLog,
     setPlayLog,
     size,

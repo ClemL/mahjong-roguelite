@@ -19,6 +19,9 @@ export type TileStyle = "pips" | "traditional" | "indexed" | "numerals" | "weste
 export type TileBody = "ivory" | "bone" | "twotone" | "amber" | "flat";
 export type TileBacks = "table" | "emerald" | "crimson" | "sapphire" | "gold" | "ebony";
 
+/** How the opponents are drawn; the pictures themselves are made by `scripts/portraits`. */
+export type PortraitStyle = "underworld" | "lacquer" | "woodblock" | "inkwash";
+
 export const THEMES: Option<Theme>[] = [
   { value: "jade", label: "Jade", hint: "The classic green felt" },
   { value: "slate", label: "Slate", hint: "Neutral dark grey" },
@@ -62,12 +65,20 @@ export const TILE_BACKS: Option<TileBacks>[] = [
   { value: "ebony", label: "Ebony", hint: "Near black" },
 ];
 
+export const PORTRAIT_STYLES: Option<PortraitStyle>[] = [
+  { value: "underworld", label: "Underworld", hint: "Bold ink, deep shadow and a burning rim" },
+  { value: "lacquer", label: "Lacquer", hint: "Gold leaf on black and vermilion" },
+  { value: "woodblock", label: "Woodblock", hint: "Muted pigments printed on paper" },
+  { value: "inkwash", label: "Ink wash", hint: "Brush and water, with one red left in" },
+];
+
 export interface Appearance {
   theme: Theme;
   suits: SuitPalette;
   tiles: TileStyle;
   body: TileBody;
   backs: TileBacks;
+  portraits: PortraitStyle;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -76,6 +87,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   tiles: "traditional",
   body: "ivory",
   backs: "table",
+  portraits: "underworld",
 };
 
 export const STORAGE_KEY = "hk-mahjong.appearance";
@@ -106,6 +118,7 @@ const FIELDS: { [K in keyof Appearance]: readonly Option<Appearance[K]>[] } = {
   tiles: TILE_STYLES,
   body: TILE_BODIES,
   backs: TILE_BACKS,
+  portraits: PORTRAIT_STYLES,
 };
 
 const FIELD_KEYS = Object.keys(FIELDS) as (keyof Appearance)[];

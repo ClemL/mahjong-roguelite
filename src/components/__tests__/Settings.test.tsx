@@ -12,6 +12,8 @@ const appearance: AppearanceApi = { appearance: DEFAULT_APPEARANCE, set: vi.fn()
 
 function tabletDisplay(): TabletDisplay {
   return {
+    tableTalk: "on",
+    setTableTalk: vi.fn(),
     turnGlow: "on",
     setTurnGlow: vi.fn(),
     wall: "on",
@@ -29,6 +31,8 @@ function tabletDisplay(): TabletDisplay {
 
 function phoneDisplay(): PhoneDisplay {
   return {
+    tableTalk: "on",
+    setTableTalk: vi.fn(),
     playLog: "on",
     setPlayLog: vi.fn(),
     size: "standard",

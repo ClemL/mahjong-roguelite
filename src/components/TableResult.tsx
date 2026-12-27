@@ -1,5 +1,7 @@
 "use client";
 
+import type { Remark } from "@/game/banter";
+import { Quote } from "./TableTalk";
 import type { CSSProperties, ReactNode } from "react";
 import type { HandResult } from "@/game/engine";
 import type { PublicPlayer, RoomView } from "@/game/room";
@@ -357,7 +359,10 @@ export function TableResult({
   onNextHand,
   onReplay,
   busy,
+  remark = null,
 }: {
+  /** What an opponent has to say about it. */
+  remark?: Remark | null;
   view: RoomView;
   name: (seat: Seat) => string;
   /** The size the tiles in it are drawn at. */
@@ -408,6 +413,7 @@ export function TableResult({
                 : "The wall ran out before anyone went out. Nobody pays."}
             </p>
           </div>
+          <Quote remark={remark} />
           {winner !== null ? (
             <div className="result-sheet__gain">
               <span className="result-sheet__gain-value">{signed(gain)}</span>

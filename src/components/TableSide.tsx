@@ -1,7 +1,8 @@
 "use client";
 
 import { type ReactNode, useId } from "react";
-import type { RoomView, SpeedLevel } from "@/game/room";
+import type { PublicPlayer, RoomView, SpeedLevel } from "@/game/room";
+import { Portrait } from "./Portrait";
 import { type RuleConfig, othersPayHalfInPlay } from "@/game/rules";
 import { type Seat, roundName, seatWind, tileGlyph } from "@/game/tiles";
 import type { RoomApi } from "@/hooks/useRoom";
@@ -175,6 +176,11 @@ function ObjectivesCard({ view, controls }: { view: RoomView; controls: PaneCont
   );
 }
 
+/** The opponent in a seat, small; the player has no picture. */
+function SeatFace({ player }: { player: PublicPlayer }) {
+  return player.occupant.sign ? <Portrait sign={player.occupant.sign} size="mini" /> : null;
+}
+
 /** Everyone's chips, their place, and what the last hand did to them. */
 function ScoreCard({ view, controls }: { view: RoomView; controls: PaneControls }) {
   const name = (seat: Seat) => occupantName(view.players[seat]);
@@ -220,6 +226,7 @@ function ScoreCard({ view, controls }: { view: RoomView; controls: PaneControls 
                     <span className="side__wind" aria-hidden>
                       {tileGlyph(seatWind(seat, view.dealer))}
                     </span>
+                    <SeatFace player={view.players[seat]} />
                     <span className="side__name">{name(seat)}</span>
                     {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
                   </span>

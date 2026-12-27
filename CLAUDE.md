@@ -84,6 +84,8 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   sound.ts         Web Audio cues, synthesised at runtime
   objectives.ts    What a round asks for, by round, and where each stands
   run.ts           A run: its rounds, how one is judged, its purse and shop, what is kept of it
+  opponents.ts     The twelve opponents, what each says, and who sits down when
+  banter.ts        What is said about a change at the table, from two views of it
   upgrades.ts      What the shop sells: each upgrade's price and when it adds faan
   room.ts          The table: the player's seat, draining, redaction (pure)
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
@@ -92,6 +94,7 @@ src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
+  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve, styles.js the four printings
 src/film/          The explainer film — hand-drawn canvas animation, no React
   rough.ts         Wobbled lines, shapes, ink text; the boil
   paper.ts         Sheet, grain, torn scraps, tape
@@ -145,6 +148,13 @@ public/updates.txt Changelog, oldest first
   the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
   (`GameState.upgrades`); nothing else in the engine asks about them. A new one needs a unit test, and
   measured pass rates as a new target does.
+* **The opponents talk; they do not play differently.** All twelve are the same computer, so a round's pass rate
+  does not depend on who sits down. A line is at most 90 characters, never hurries the player, and says
+  nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the
+  tablet and the phone agree.
+* **Portraits are generated.** Change `scripts/portraits`, run `render.mjs`, look at the result (`--sheet out.png`
+  puts them side by side) and commit `public/opponents`; never edit a picture. `<Portrait>` names every
+  style's file and `data-portraits` on `<html>` picks one in CSS.
 * **The player is never on a clock.** Nothing times, counts or rewards how fast they play. The five
   seconds of take back hold the table, not the player.
 * **A round is saved to the player's progress once.** `progressSaved` in the view says whether it was;

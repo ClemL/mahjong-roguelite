@@ -51,6 +51,8 @@ import { intoFrame, screenAngle } from "./screenFrame";
 import { MiniPonds } from "./MiniPonds";
 import { PhoneSummary } from "./PhoneSummary";
 import { AchievementToasts } from "./AchievementToasts";
+import { ChatBubble } from "./TableTalk";
+import { useRemarks } from "@/hooks/useRemarks";
 import { useRoomyScreen } from "@/hooks/useRoomyScreen";
 import { SkipLink, SkipTarget } from "./SkipLink";
 
@@ -200,6 +202,7 @@ export function PhoneView({
   const fullscreen = useFullscreen("landscape");
   const layout = usePhoneLayout();
   const display = usePhoneDisplay(me.occupant.name);
+  const remark = useRemarks(view, { on: display.tableTalk === "on", settled: true });
   useHaptics(view, display.vibrate === "on");
   const wakeLock = useWakeLock(display.keepAwake === "on");
   useTableLook(view, appearance);
@@ -1180,7 +1183,9 @@ export function PhoneView({
           style={{ left: "50%", top: "45%" }}
         />
       ) : null}
-      <AchievementToasts view={view} />
+      <AchievementToasts view={view}>
+        {remark ? <ChatBubble key={remark.key} remark={remark} /> : null}
+      </AchievementToasts>
       {forming && !forming.landed ? (
         <FormingMeld key={forming.key} meld={forming.meld} onDone={forming.land} />
       ) : null}
