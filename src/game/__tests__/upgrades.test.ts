@@ -4,7 +4,7 @@ import { DEFAULT_RULES } from "../rules";
 import { type WinContext, scoreHand } from "../scoring";
 import { findSets } from "../sets";
 import type { Tile, TileCode } from "../tiles";
-import { SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers } from "../upgrades";
+import { SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers, priceOf, rarityOdds } from "../upgrades";
 
 const tiles = (codes: string): Tile[] => codes.split(" ").map((code, i) => ({ id: `${code}-${i}`, code }));
 
@@ -77,6 +77,24 @@ describe("upgrades", () => {
     expect(adds("kong", MIXED)).toBe(0);
   });
 
+  it("pay more for the rare ones", () => {
+    expect(adds("dragons", "dr dr dr dg dg dg m1 m2 m3 p4 p5 p6 s5 s5")).toBe(2);
+    expect(adds("dragons", CHOWS)).toBe(0);
+    const pungs = "m1 m1 m1 p4 p4 p4 s7 s7 s7 ww ww ww s5 s5";
+    expect(adds("stones", pungs)).toBe(2);
+    expect(adds("stones", MIXED)).toBe(0);
+    // Honors beside one suit are allowed; a second suit is not, and nor are no suits at all.
+    expect(adds("oneSuit", "m1 m2 m3 m4 m5 m6 m7 m7 m7 ww ww ww dr dr")).toBe(2);
+    expect(adds("oneSuit", MIXED)).toBe(0);
+    expect(adds("bloom", MIXED, { flowers: tiles("f1 f3 f5 f6 f7") })).toBe(2);
+    expect(adds("bloom", MIXED)).toBe(0);
+    expect(adds("pearl", MIXED)).toBe(1);
+    expect(adds("moon", MIXED, { selfDrawn: true })).toBe(2);
+    expect(adds("moon", MIXED)).toBe(0);
+    expect(adds("throne", MIXED, { dealer: 1 })).toBe(2);
+    expect(adds("throne", MIXED)).toBe(0);
+  });
+
   it("are counted when choosing how to read a hand that splits two ways", () => {
     // Three chows or three pungs: with Bookends the pung of 1s is worth more.
     const split = "m1 m1 m1 m2 m2 m2 m3 m3 m3 p4 p5 p6 s5 s5";
@@ -143,7 +161,34 @@ describe("the shop's stock", () => {
     expect(drawOffers(1, 9, UPGRADE_IDS)).toEqual([]);
   });
 
-  it("always has something the chips of one round could buy", () => {
-    for (const id of UPGRADE_IDS) expect(UPGRADES[id].price).toBeLessThanOrEqual(80);
+  it("always has something the chips of one round could buy, whatever the luck", () => {
+    for (let seed = 0; seed < 200; seed += 1) {
+      const [first] = drawOffers(seed, 1, [], { luck: 4, offers: 1 });
+      expect(UPGRADES[first].rarity).toBe("common");
+      expect(UPGRADES[first].price).toBeLessThanOrEqual(80);
+    }
+  });
+
+  it("has more that is rare with more luck, close to the odds it states, and more altogether with more places", () => {
+    const share = (luck: number) => {
+      // Past the first place, which is always common.
+      const drawn = Array.from({ length: 3000 }, (_, seed) => drawOffers(seed * 7919, 1, [], { luck, offers: 0 })[1]);
+      const of = (rarity: string) => (100 * drawn.filter((id) => UPGRADES[id].rarity === rarity).length) / drawn.length;
+      return { rare: of("rare"), legendary: of("legendary") };
+    };
+    for (const luck of [0, 4]) {
+      const odds = rarityOdds(luck);
+      expect(odds.common + odds.rare + odds.legendary).toBe(100);
+      expect(Math.abs(share(luck).rare - odds.rare)).toBeLessThan(3);
+      expect(Math.abs(share(luck).legendary - odds.legendary)).toBeLessThan(2);
+    }
+    expect(drawOffers(1, 1, [], { luck: 0, offers: 1 })).toHaveLength(SHOP_OFFERS + 1);
+  });
+
+  it("takes a discount off in whole chips", () => {
+    expect(priceOf("redDragon")).toBe(40);
+    expect(priceOf("redDragon", 10)).toBe(36);
+    expect(priceOf("pearl", 10)).toBe(135);
+    expect(priceOf("bloom", 15)).toBe(94);
   });
 });

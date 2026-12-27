@@ -6,6 +6,7 @@
  * player's alone. The extra faan is faan like any other: it counts towards the
  * minimum, the limit, the payout and the objectives.
  */
+import { NO_PERKS, type Perks } from "./perks";
 import { createRng } from "./rng";
 import { DRAGONS, type Suit, type TileCode, WINDS, isTerminal, suitOf } from "./tiles";
 
@@ -24,9 +25,19 @@ export const UPGRADE_IDS = [
   "concealed",
   "flowers",
   "east",
+  "dragons",
+  "stones",
+  "oneSuit",
+  "bloom",
+  "pearl",
+  "moon",
+  "throne",
 ] as const;
 
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
+
+/** How seldom the shop has it, which is also how strong it is and what it costs. */
+export type Rarity = "common" | "rare" | "legendary";
 
 /** A winning hand, as far as an upgrade asks about it. */
 export interface UpgradeHand {
@@ -45,7 +56,8 @@ export interface Upgrade {
   name: string;
   /** What it does, in full. */
   detail: string;
-  /** In chips. */
+  rarity: Rarity;
+  /** In chips, before any discount. */
   price: number;
   /** Faan it adds to this hand. */
   faan: (hand: UpgradeHand) => number;
@@ -59,6 +71,7 @@ function perTriplet(triplet: (code: TileCode) => boolean): Pick<Upgrade, "faan" 
 }
 
 const once = (when: (hand: UpgradeHand) => boolean) => (hand: UpgradeHand) => (when(hand) ? 1 : 0);
+const twice = (when: (hand: UpgradeHand) => boolean) => (hand: UpgradeHand) => (when(hand) ? 2 : 0);
 const setOf = (suit: Suit) => once((hand) => hand.sets.some((s) => suitOf(s.codes[0]) === suit));
 
 /** Flowers and seasons, together, that Flower Basket asks for. */
@@ -68,20 +81,27 @@ export const BASKET_FLOWERS = 2;
 export const UPGRADES: Record<UpgradeId, Upgrade> = Object.fromEntries(
   (
     [
-      { id: "redDragon", chinese: "紅中", name: "Red Lantern", price: 40, detail: "+1 faan for a set of Red Dragons", ...perTriplet((c) => c === DRAGONS[0]) },
-      { id: "greenDragon", chinese: "發財", name: "Jade Seal", price: 40, detail: "+1 faan for a set of Green Dragons", ...perTriplet((c) => c === DRAGONS[1]) },
-      { id: "whiteDragon", chinese: "白板", name: "Blank Page", price: 40, detail: "+1 faan for a set of White Dragons", ...perTriplet((c) => c === DRAGONS[2]) },
-      { id: "winds", chinese: "風牌", name: "Weather Vane", price: 50, detail: "+1 faan for each set of Winds, whichever wind it is", ...perTriplet((c) => WINDS.includes(c)) },
-      { id: "ends", chinese: "幺九", name: "Bookends", price: 50, detail: "+1 faan for each pung or kong of 1s or 9s", ...perTriplet(isTerminal) },
-      { id: "characters", chinese: "萬子", name: "Ink Brush", price: 80, detail: "+1 faan with a chow, pung or kong of Characters", faan: setOf("m") },
-      { id: "dots", chinese: "筒子", name: "Loose Change", price: 80, detail: "+1 faan with a chow, pung or kong of Dots", faan: setOf("p") },
-      { id: "bamboo", chinese: "索子", name: "Bamboo Grove", price: 80, detail: "+1 faan with a chow, pung or kong of Bamboo", faan: setOf("s") },
-      { id: "allChows", chinese: "平糊", name: "Long River", price: 50, detail: "+1 faan when all four sets are chows", faan: once((h) => h.sets.length === 4 && h.sets.every((s) => s.type === "chow")) },
-      { id: "kong", chinese: "槓", name: "Fourth Wheel", price: 40, detail: "+1 faan for each kong", faan: (h) => h.sets.filter((s) => s.type === "kong").length },
-      { id: "selfDraw", chinese: "自摸", name: "Lucky Fingers", price: 60, detail: "+1 faan when you draw the winning tile yourself", faan: once((h) => h.selfDrawn) },
-      { id: "concealed", chinese: "門前清", name: "Closed Fan", price: 60, detail: "+1 faan when you have claimed no set", faan: once((h) => h.concealed) },
-      { id: "flowers", chinese: "花", name: "Flower Basket", price: 60, detail: `+1 faan with ${BASKET_FLOWERS} or more flowers or seasons`, faan: once((h) => h.flowers >= BASKET_FLOWERS) },
-      { id: "east", chinese: "莊家", name: "Morning Sun", price: 50, detail: "+1 faan while you are East", faan: once((h) => h.east) },
+      { id: "redDragon", chinese: "紅中", name: "Red Lantern", rarity: "common", price: 40, detail: "+1 faan for a set of Red Dragons", ...perTriplet((c) => c === DRAGONS[0]) },
+      { id: "greenDragon", chinese: "發財", name: "Jade Seal", rarity: "common", price: 40, detail: "+1 faan for a set of Green Dragons", ...perTriplet((c) => c === DRAGONS[1]) },
+      { id: "whiteDragon", chinese: "白板", name: "Blank Page", rarity: "common", price: 40, detail: "+1 faan for a set of White Dragons", ...perTriplet((c) => c === DRAGONS[2]) },
+      { id: "winds", chinese: "風牌", name: "Weather Vane", rarity: "common", price: 50, detail: "+1 faan for each set of Winds, whichever wind it is", ...perTriplet((c) => WINDS.includes(c)) },
+      { id: "ends", chinese: "幺九", name: "Bookends", rarity: "common", price: 50, detail: "+1 faan for each pung or kong of 1s or 9s", ...perTriplet(isTerminal) },
+      { id: "characters", chinese: "萬子", name: "Ink Brush", rarity: "common", price: 80, detail: "+1 faan with a chow, pung or kong of Characters", faan: setOf("m") },
+      { id: "dots", chinese: "筒子", name: "Loose Change", rarity: "common", price: 80, detail: "+1 faan with a chow, pung or kong of Dots", faan: setOf("p") },
+      { id: "bamboo", chinese: "索子", name: "Bamboo Grove", rarity: "common", price: 80, detail: "+1 faan with a chow, pung or kong of Bamboo", faan: setOf("s") },
+      { id: "allChows", chinese: "平糊", name: "Long River", rarity: "common", price: 50, detail: "+1 faan when all four sets are chows", faan: once((h) => h.sets.length === 4 && h.sets.every((s) => s.type === "chow")) },
+      { id: "kong", chinese: "槓", name: "Fourth Wheel", rarity: "common", price: 40, detail: "+1 faan for each kong", faan: (h) => h.sets.filter((s) => s.type === "kong").length },
+      { id: "selfDraw", chinese: "自摸", name: "Lucky Fingers", rarity: "common", price: 60, detail: "+1 faan when you draw the winning tile yourself", faan: once((h) => h.selfDrawn) },
+      { id: "concealed", chinese: "門前清", name: "Closed Fan", rarity: "common", price: 60, detail: "+1 faan when you have claimed no set", faan: once((h) => h.concealed) },
+      { id: "flowers", chinese: "花", name: "Flower Basket", rarity: "common", price: 60, detail: `+1 faan with ${BASKET_FLOWERS} or more flowers or seasons`, faan: once((h) => h.flowers >= BASKET_FLOWERS) },
+      { id: "east", chinese: "莊家", name: "Morning Sun", rarity: "common", price: 50, detail: "+1 faan while you are East", faan: once((h) => h.east) },
+      { id: "dragons", chinese: "三元", name: "Lantern Festival", rarity: "rare", price: 100, detail: "+1 faan for each set of Dragons, whichever dragon it is", ...perTriplet((c) => DRAGONS.includes(c)) },
+      { id: "stones", chinese: "碰碰", name: "Stone Garden", rarity: "rare", price: 100, detail: "+2 faan when all four sets are pungs or kongs", faan: twice((h) => h.sets.length === 4 && h.sets.every((s) => s.type !== "chow")) },
+      { id: "oneSuit", chinese: "一色", name: "Single Ink", rarity: "rare", price: 110, detail: "+2 faan when every set of a suit is of the same suit", faan: twice((h) => new Set(h.sets.map((s) => suitOf(s.codes[0])).filter(Boolean)).size === 1) },
+      { id: "bloom", chinese: "百花", name: "Hundred Flowers", rarity: "rare", price: 110, detail: "+1 faan for every two flowers or seasons", faan: (h) => Math.floor(h.flowers / 2) },
+      { id: "pearl", chinese: "龍珠", name: "Dragon’s Pearl", rarity: "legendary", price: 150, detail: "+1 faan on every win", faan: once(() => true) },
+      { id: "moon", chinese: "撈月", name: "Moon from the Sea", rarity: "legendary", price: 150, detail: "+2 faan when you draw the winning tile yourself", faan: twice((h) => h.selfDrawn) },
+      { id: "throne", chinese: "龍椅", name: "Dragon Throne", rarity: "legendary", price: 150, detail: "+2 faan while you are East", faan: twice((h) => h.east) },
     ] satisfies Upgrade[]
   ).map((u) => [u.id, u]),
 ) as Record<UpgradeId, Upgrade>;
@@ -98,13 +118,43 @@ export function tripletBonus(code: TileCode, owned: readonly UpgradeId[]): numbe
 /** How many upgrades the shop puts out at a time. */
 export const SHOP_OFFERS = 3;
 
-/** What the shop has after a round: drawn from the run's seed, and never something already owned. */
-export function drawOffers(seed: number, round: number, owned: readonly UpgradeId[]): UpgradeId[] {
+/** What it costs with this much off, in whole chips. */
+export function priceOf(id: UpgradeId, discount = 0): number {
+  return Math.round((UPGRADES[id].price * (100 - discount)) / 100);
+}
+
+/** The chance, in percent, of each rarity for a place in the shop, with this much luck. */
+export function rarityOdds(luck: number): Record<Rarity, number> {
+  const rare = 15 + 5 * luck;
+  const legendary = 3 + 2 * luck;
+  return { common: 100 - rare - legendary, rare, legendary };
+}
+
+/**
+ * What the shop has after a round: drawn from the run's seed, and never
+ * something already owned. The first is always a common one while there are
+ * any, so that there is something the chips of a single round can buy.
+ */
+export function drawOffers(
+  seed: number,
+  round: number,
+  owned: readonly UpgradeId[],
+  { luck, offers: extra }: Pick<Perks, "luck" | "offers"> = NO_PERKS,
+): UpgradeId[] {
   const rng = createRng((seed ^ Math.imul(round, 0xc2b2ae35)) >>> 0);
-  const pool = UPGRADE_IDS.filter((id) => !owned.includes(id));
+  const odds = rarityOdds(luck);
+  const left = UPGRADE_IDS.filter((id) => !owned.includes(id));
   const offers: UpgradeId[] = [];
-  while (offers.length < SHOP_OFFERS && pool.length > 0) {
-    offers.push(...pool.splice(Math.floor(rng.next() * pool.length), 1));
+  while (offers.length < SHOP_OFFERS + extra && left.length > 0) {
+    const roll = rng.next() * 100;
+    const wanted: Rarity =
+      offers.length === 0 || roll >= odds.rare + odds.legendary ? "common" : roll < odds.legendary ? "legendary" : "rare";
+    const of = left.filter((id) => UPGRADES[id].rarity === wanted);
+    // A rarity that has run out gives its place to whatever there is.
+    const pool = of.length > 0 ? of : left;
+    const id = pool[Math.floor(rng.next() * pool.length)];
+    left.splice(left.indexOf(id), 1);
+    offers.push(id);
   }
   return offers;
 }

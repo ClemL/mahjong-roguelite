@@ -1,9 +1,11 @@
 "use client";
 
+import { ACHIEVEMENTS, perksOf } from "@/game/achievements";
 import { type ObjectiveProgress, objectiveShort } from "@/game/objectives";
 import type { RunView } from "@/game/run";
 import type { Progress } from "@/server/progress";
 import { objectivesMet } from "./runText";
+import { PerkList } from "./Achievements";
 
 const STATE: Record<ObjectiveProgress["status"], { mark: string; word: string }> = {
   met: { mark: "✓", word: "Met" },
@@ -86,7 +88,7 @@ export function MetCount({ run }: { run: RunView }) {
 /** What the player has done over every run on record. */
 export function ProgressTotals({ progress }: { progress: Progress | null }) {
   if (!progress) return null;
-  const { totals } = progress;
+  const { totals, past } = progress;
   if (totals.runs === 0) {
     return <p className="progress__none">No runs on record yet. Your progress is kept from the first round you finish.</p>;
   }
@@ -96,6 +98,7 @@ export function ProgressTotals({ progress }: { progress: Progress | null }) {
     ["Most rounds cleared", totals.bestRound],
     ["Objectives met", totals.objectivesMet],
     ["Hands won", `${totals.handsWon} of ${totals.handsPlayed}`],
+    ["Achievements", `${past.earned.length} of ${ACHIEVEMENTS.length}`],
     ["Best hand", totals.bestFaan > 0 ? `${totals.bestFaan} faan` : "—"],
   ];
   return (
@@ -108,6 +111,7 @@ export function ProgressTotals({ progress }: { progress: Progress | null }) {
           </div>
         ))}
       </dl>
+      <PerkList perks={perksOf(past.earned)} title="Your next run starts with" />
       {progress.kept ? null : (
         <p className="progress__none">This server has no database for progress, so it is forgotten when the server restarts.</p>
       )}

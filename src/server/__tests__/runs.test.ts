@@ -226,6 +226,42 @@ describe("the player's progress", () => {
     expect((await readProgress(profile)).totals.runs).toBe(1);
   });
 
+  it("keeps what was earned, and the next run starts with what it unlocked", async () => {
+    online();
+    const profile = "44444444-4444-4444-8444-444444444444";
+    const { table, phone } = await seated(profile);
+    expect((await act(phone, { type: "start" }))!.run).toMatchObject({ purse: 0, past: { earned: [] } });
+    const { store, id } = behind(table);
+    const room = (await store.load(id))!;
+    room.stats.kongs[0] = 1;
+    await store.compareAndSet({ ...room, version: room.version + 1 }, room.version);
+    // Noticed on a poll, and kept there and then: the run may never be touched again.
+    const seen = full(await readTable(table));
+    expect(seen.achievements).toMatchObject([{ id: "kongGong", first: true }]);
+    expect((await readProgress(profile)).past.earned).toEqual(["kongGong"]);
+    // It counts from the next run, not this one.
+    expect(seen.run!.purse).toBe(0);
+    await act(phone, { type: "giveUp" });
+    const next = full(await control(table, { type: "start" }));
+    expect(next.run).toMatchObject({ purse: 10, perks: { chips: 10 }, past: { earned: ["kongGong"] } });
+    expect(JSON.stringify(next)).not.toContain(profile);
+  });
+
+  it("starts a run without them when they cannot be read, and saves the last run before it is replaced", async () => {
+    online();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const profile = "55555555-5555-4555-8555-555555555555";
+    const { phone } = await seated(profile);
+    await act(phone, { type: "start" });
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "wrong");
+    await act(phone, { type: "giveUp" });
+    expect((await act(phone, { type: "start" }))!.run).toMatchObject({ status: "playing", purse: 0, pastUnread: true });
+    await act(phone, { type: "giveUp" });
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", mock.regularToken);
+    expect((await act(phone, { type: "start" }))!.run).toMatchObject({ pastUnread: false });
+    expect((await readProgress(profile)).recent.map((r) => r.outcome)).toEqual(["playing", "abandoned", "playing"]);
+  });
+
   it("belongs to a random id and to nothing else a phone might send", () => {
     expect(validProfile(PROFILE)).toBe(PROFILE);
     for (const bad of ["", "kris", `${PROFILE}x`, "*", 5, null]) expect(validProfile(bad)).toBeNull();

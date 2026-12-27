@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useState } from "react";
+import { NO_PAST } from "@/game/achievements";
 import { DEFAULT_PLAYER_NAME, NAME_LENGTH } from "@/game/room";
 import { primeAudio } from "@/game/sound";
 import { PLAYER_NAME, SEAT_HANDLE, profileId, recall, remember } from "@/hooks/device";
@@ -13,10 +14,26 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import { useTableLook } from "@/hooks/useTableLook";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import type { Progress } from "@/server/progress";
 import type { DeviceView } from "@/server/runs";
+import { AchievementBoard } from "./Achievements";
 import { ProgressTotals } from "./Objectives";
 import { PhoneSettings } from "./PhoneSettings";
 import { SettingsMenu } from "./SettingsMenu";
+
+/** Every achievement and what it unlocks, across the page under everything else. */
+function Achievements({ progress }: { progress: Progress | null }) {
+  const past = progress?.past ?? NO_PAST;
+  return (
+    <section className="phone-join__progress phone-join__achievements" aria-labelledby="join-achievements">
+      <h2 className="phone-join__heading" id="join-achievements">
+        Achievements
+      </h2>
+      <p className="phone-join__note">The first time you earn one, it unlocks something for every run after.</p>
+      <AchievementBoard past={past} />
+    </section>
+  );
+}
 
 /** Sitting down: a name, already filled in for anyone who has played before, and their record so far. */
 export function PhoneJoin({
@@ -99,6 +116,7 @@ export function PhoneJoin({
         </h2>
         <ProgressTotals progress={progress} />
       </section>
+      <Achievements progress={progress} />
     </div>
   );
 }
@@ -154,6 +172,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
         </h2>
         <ProgressTotals progress={progress} />
       </section>
+      <Achievements progress={progress} />
     </div>
   );
 }

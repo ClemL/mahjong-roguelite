@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type GameState, type HandRecord, createGame, nextHand } from "../engine";
+import type { AchievementId } from "../achievements";
 import { emptyStats } from "../gameStats";
 import type { Objective } from "../objectives";
 import { STARTING_CHIPS } from "../rules";
@@ -12,6 +13,7 @@ import {
   createRound,
   newRun,
   nextRound,
+  pastOf,
   runView,
   settleRound,
   summarize,
@@ -228,5 +230,42 @@ describe("progress over many runs", () => {
       bestFaan: 6,
     });
     expect(totals([])).toMatchObject({ runs: 0, bestRound: 0, bestFaan: 0 });
+  });
+});
+
+describe("what achievements give a run", () => {
+  const past = (...earned: AchievementId[]) => ({ earned, roundsCleared: 0, handsWon: 0 });
+
+  it("is in the purse and the shop from the start, and never on the table", () => {
+    const run = newRun(5, "p", 0, past("topOfTheTable", "halfway", "goodCustomer"));
+    expect(run.purse).toBe(20);
+    expect(createRound(run, 0).scores).toEqual([0, 0, 0, 0]);
+    clear(run);
+    expect(run.purse).toBe(20 + STARTING_CHIPS);
+    expect(run.offers).toHaveLength(4);
+    const [first] = run.offers;
+    buyUpgrade(run, first);
+    expect(run.purse).toBe(120 - Math.round(UPGRADES[first].price * 0.9));
+  });
+
+  it("is nothing for a run whose record could not be read, which says so, or one begun before there was any", () => {
+    const view = (run: Run) => runView(run, 0, createRound(run, 0), emptyStats(), 0);
+    expect(view(newRun(5, "p", 0, null))).toMatchObject({ purse: 0, past: null, pastUnread: true });
+    const old = newRun(5, "p", 0);
+    delete old.perks;
+    delete old.past;
+    expect(view(old)).toMatchObject({ perks: { chips: 0 }, past: null, pastUnread: false });
+    clear(old);
+    expect(old.offers).toHaveLength(3);
+  });
+
+  it("counts what older runs show they did, though nothing was kept of it then", () => {
+    const base = summarize(newRun(1, null, 0));
+    const { achievements: _, ...before } = { ...base, handsWon: 12, bestFaan: 8, roundsCleared: 4 };
+    expect(pastOf([])).toEqual(past());
+    expect(pastOf([before])).toEqual({ earned: ["offTheMark", "bigFish", "whale", "halfway"], roundsCleared: 4, handsWon: 12 });
+    expect(pastOf([before, { ...base, achievements: ["kongGong"] }, { ...before, id: "c" }, { ...before, id: "d" }]).earned).toEqual([
+      "offTheMark", "bigFish", "kongGong", "whale", "halfway", "regular",
+    ]);
   });
 });

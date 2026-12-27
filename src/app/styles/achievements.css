@@ -146,8 +146,7 @@
   list-style: none;
 }
 
-.achievements__list,
-.your-game__achievements {
+.achievements__list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -172,4 +171,87 @@
   margin-top: 6px;
   font-size: calc(12px * var(--text-scale, 1));
   color: var(--ink-dim);
+}
+
+/* ---- every achievement, and what each unlocks ---- */
+
+.feats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One still to earn is faded; one earned is ringed in gold and ticked. */
+.feat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
+  opacity: 0.75;
+}
+
+.feat--got {
+  opacity: 1;
+  border-color: var(--gold);
+  background: var(--accent-wash);
+}
+
+.feat__icon {
+  flex: none;
+  font-size: calc(18px * var(--text-scale, 1));
+  line-height: 1;
+}
+
+.feat__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.feat__title {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.feat__detail {
+  font-size: calc(10.5px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.feat__unlocks,
+.toast__unlocks {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.toast__unlocks {
+  font-size: calc(12px * var(--text-scale, 1));
+}
+
+.achievement-chip__new {
+  color: var(--gold);
+}
+
+.perks {
+  margin-block: 10px;
+}
+
+.perks__title {
+  margin: 0 0 4px;
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.perks__list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.45;
 }

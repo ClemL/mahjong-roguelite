@@ -1,6 +1,7 @@
 import "server-only";
 
-import { type ProgressTotals, type RunSummary, totals } from "@/game/run";
+import type { Past } from "@/game/achievements";
+import { type ProgressTotals, type RunSummary, pastOf, totals } from "@/game/run";
 import { command, regularCreds } from "./redis";
 
 /**
@@ -11,7 +12,8 @@ import { command, regularCreds } from "./redis";
  *
  * A run is written over itself as it goes on, so saving the same run twice
  * changes nothing and a retry is always safe. Totals are added up when read
- * rather than kept beside the runs, where the two could come to disagree.
+ * rather than kept beside the runs, where the two could come to disagree, and
+ * so are the achievements earned and what they unlock.
  *
  * A profile is a random id the phone made up and keeps to itself. Holding it is
  * what lets a phone read the progress, so it is never put in a view, and
@@ -52,6 +54,8 @@ export async function saveRun(profile: string, run: RunSummary): Promise<void> {
 
 export interface Progress {
   totals: ProgressTotals;
+  /** Every achievement earned so far, and what counts towards the rest. */
+  past: Past;
   /** The latest runs, newest first. */
   recent: RunSummary[];
   /** False when nothing keeps it past this server's restart. */
@@ -60,11 +64,20 @@ export interface Progress {
 
 const RECENT_RUNS = 10;
 
-export async function readProgress(profile: string): Promise<Progress> {
+async function readRuns(profile: string): Promise<RunSummary[]> {
   const creds = regularCreds();
   const values = creds
     ? ((await command(creds, ["HVALS", progressKey(profile)], TIMEOUT_MS)) as string[] | null) ?? []
     : [...(memory().get(profile)?.values() ?? [])];
-  const runs = values.map((v) => JSON.parse(v) as RunSummary).sort((a, b) => b.startedAt - a.startedAt);
-  return { totals: totals(runs), recent: runs.slice(0, RECENT_RUNS), kept: creds !== null };
+  return values.map((v) => JSON.parse(v) as RunSummary).sort((a, b) => b.startedAt - a.startedAt);
+}
+
+export async function readProgress(profile: string): Promise<Progress> {
+  const runs = await readRuns(profile);
+  return { totals: totals(runs), past: pastOf(runs), recent: runs.slice(0, RECENT_RUNS), kept: progressIsKept() };
+}
+
+/** What a player brings to a new run. */
+export async function readPast(profile: string): Promise<Past> {
+  return pastOf(await readRuns(profile));
 }

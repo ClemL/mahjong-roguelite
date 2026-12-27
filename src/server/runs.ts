@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
+import type { Past } from "@/game/achievements";
 import { validAppearance } from "@/game/appearance";
 import {
   type DbInfo,
@@ -26,7 +27,7 @@ import {
   viewFor,
 } from "@/game/room";
 import { summarize } from "@/game/run";
-import { progressIsKept, saveRun, validProfile } from "./progress";
+import { progressIsKept, readPast, saveRun, validProfile } from "./progress";
 import { provisionDatabase } from "./provision";
 import { regularCreds, waitUntilReachable } from "./redis";
 import { type DbRef, type Handle, open, seal } from "./seal";
@@ -108,7 +109,38 @@ function checkSeat(room: Room, handle: Handle): void {
 
 /** What the table's progress would be saved as, and under whom; null while there is nothing to keep. */
 function savedAs(room: Room): string | null {
-  return room.run && room.run.profile ? JSON.stringify(summarize(room.run)) : null;
+  return room.run && room.run.profile ? JSON.stringify(summaryOf(room)) : null;
+}
+
+function summaryOf(room: Room) {
+  return summarize(room.run!, room.achievements.map((a) => a.id));
+}
+
+/** Write the run to its player's progress, and have the table remember whether that worked. It never throws. */
+async function save(room: Room): Promise<void> {
+  room.unsaved = !(await saveRun(room.run!.profile!, summaryOf(room)).then(
+    () => true,
+    (error) => {
+      console.error(`[runs] progress not saved: ${error instanceof Error ? error.message : error}`);
+      return false;
+    },
+  ));
+}
+
+/**
+ * What the seated player brings to a run about to start: undefined for one who
+ * keeps no record, null when it cannot be read. The run starts all the same,
+ * without what it would have been given, and says so.
+ */
+async function pastFor(room: Room): Promise<Past | null | undefined> {
+  const profile = room.player?.profile;
+  if (!profile) return undefined;
+  // The last run's final chance: the new one is about to take its place.
+  if (room.unsaved && room.run?.profile) await save(room);
+  return readPast(profile).catch((error) => {
+    console.error(`[runs] progress not read: ${error instanceof Error ? error.message : error}`);
+    return null;
+  });
 }
 
 /**
@@ -122,28 +154,22 @@ function savedAs(room: Room): string | null {
  */
 async function mutate(
   handle: Handle,
-  apply: (room: Room, now: number) => void,
-  { settles = false, attempts = 5 } = {},
+  apply: (room: Room, now: number, past?: Past | null) => void,
+  { settles = false, starts = false, attempts = 5 } = {},
 ): Promise<{ room: Room; now: number }> {
   const store = storeFor(handle.d);
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const room = await load(store, handle.g);
     checkSeat(room, handle);
     const expected = room.version;
+    const past = starts ? await pastFor(room) : undefined;
+    // After the read, or the deal would be a moment old before anybody saw it.
     const now = Date.now();
     const before = savedAs(room);
-    apply(room, now);
+    apply(room, now, past);
     drain(room, now);
     const after = savedAs(room);
-    if (after !== null && (after !== before || (settles && room.unsaved))) {
-      room.unsaved = !(await saveRun(room.run!.profile!, summarize(room.run!)).then(
-        () => true,
-        (error) => {
-          console.error(`[runs] progress not saved: ${error instanceof Error ? error.message : error}`);
-          return false;
-        },
-      ));
-    }
+    if (after !== null && (after !== before || (settles && room.unsaved))) await save(room);
     room.version = expected + 1;
     room.updatedAt = now;
     if (await store.compareAndSet(room, expected)) return { room, now };
@@ -207,7 +233,10 @@ export async function readTable(sealed: string | null, since?: number): Promise<
     const room = await load(store, handle.g);
     checkSeat(room, handle);
     const expected = room.version;
+    const before = savedAs(room);
     if (!drain(room, now)) return viewOf(room, handle, now);
+    // An achievement can be earned on a poll: a flower drawn, say.
+    if (savedAs(room) !== before) await save(room);
     room.version = expected + 1;
     room.updatedAt = now;
     // Losing this race is fine: whoever won played the same moves, so read theirs.
@@ -246,10 +275,10 @@ export type RunCommand =
   | { type: "advance" }
   | { type: "giveUp" };
 
-function command(room: Room, wanted: RunCommand, now: number): void {
+function command(room: Room, wanted: RunCommand, now: number, past?: Past | null): void {
   switch (wanted.type) {
     case "start":
-      return startRun(room, newSeed(), now);
+      return startRun(room, newSeed(), now, past);
     case "advance":
       return advance(room, now);
     case "giveUp":
@@ -272,8 +301,8 @@ export async function act(sealed: string | null, action: PhoneAction): Promise<D
   const handle = requireHandle(sealed, "p");
   const { room, now } = await mutate(
     handle,
-    (r, at) => {
-      if (isRunCommand(action)) return command(r, action, at);
+    (r, at, past) => {
+      if (isRunCommand(action)) return command(r, action, at, past);
       if (action.type === "buy") return buy(r, action.upgrade);
       if (action.type === "leave") return standUp(r);
       if (action.type === "rename") {
@@ -282,7 +311,7 @@ export async function act(sealed: string | null, action: PhoneAction): Promise<D
       }
       play(r, action, at);
     },
-    { settles: isRunCommand(action) },
+    { settles: isRunCommand(action), starts: action.type === "start" },
   );
   return action.type === "leave" ? null : viewOf(room, handle, now);
 }
@@ -305,8 +334,8 @@ export async function control(sealed: string | null, wanted: TableCommand): Prom
   const handle = requireHandle(sealed, "h");
   const { room, now } = await mutate(
     handle,
-    (r, at) => {
-      if (isRunCommand(wanted)) return command(r, wanted, at);
+    (r, at, past) => {
+      if (isRunCommand(wanted)) return command(r, wanted, at, past);
       switch (wanted.type) {
         case "buy":
           return buy(r, wanted.upgrade);
@@ -338,7 +367,7 @@ export async function control(sealed: string | null, wanted: TableCommand): Prom
           throw new RoomError("Unknown command", 400);
       }
     },
-    { settles: isRunCommand(wanted) },
+    { settles: isRunCommand(wanted), starts: wanted.type === "start" },
   );
   return viewOf(room, handle, now);
 }

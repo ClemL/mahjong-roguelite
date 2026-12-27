@@ -4,13 +4,20 @@ import {
   BIG_FISH_FAAN,
   CHOW_HOUND_CHOWS,
   type Earned,
+  NO_PAST,
+  OLD_HAND_WINS,
+  REGULAR_ROUNDS,
+  type RunSoFar,
+  WHALE_FAAN,
   FLOWER_GARDEN_FLOWERS,
   HAT_TRICK_WINS,
   PUNG_FU_PUNGS,
   newlyEarned,
+  perksOf,
 } from "../achievements";
 import { type GameState, type HandRecord, createGame, endGame } from "../engine";
 import { emptyStats } from "../gameStats";
+import { perkText } from "../perks";
 import type { Seat } from "../tiles";
 
 const KRIS = { seat: 0 as Seat, name: "Kris", round: 2 };
@@ -93,6 +100,53 @@ describe("achievements", () => {
 
   it("each say how they are earned, and have an icon and a title", () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
-    for (const a of ACHIEVEMENTS) expect(a.icon && a.title && a.detail).toBeTruthy();
+    for (const a of ACHIEVEMENTS) expect(a.icon && a.title && a.detail && perkText(a.unlocks)).toBeTruthy();
+  });
+
+  const run = (change: Partial<RunSoFar> = {}): RunSoFar => ({ round: 1, won: false, rounds: [], upgrades: [], past: NO_PAST, ...change });
+  const cleared = (n: number, wins = 0) => Array.from({ length: n }, (_, i) => ({ round: i + 1, cleared: true, wins }));
+  const earns = (change: Partial<RunSoFar>, state = game()) => ids(newlyEarned(state, emptyStats(), [], KRIS, run(change)));
+
+  it("are earned for how far a run has got and what it has bought", () => {
+    expect(earns({ rounds: cleared(2) })).toEqual([]);
+    expect(earns({ rounds: cleared(3) })).toEqual(["halfway"]);
+    expect(earns({ won: true })).toEqual(["storysEnd"]);
+    expect(earns({ upgrades: ["redDragon", "kong", "dots"] })).toEqual([]);
+    expect(earns({ upgrades: ["redDragon", "kong", "dots", "east"] })).toEqual(["goodCustomer"]);
+    expect(earns({ upgrades: ["pearl"] })).toEqual(["rareFind"]);
+    const state = game();
+    state.history = [won(0, WHALE_FAAN)];
+    expect(earns({}, state)).toContain("whale");
+  });
+
+  it("add this run to every one before it, the hand just won included and no round twice", () => {
+    expect(earns({ past: { ...NO_PAST, roundsCleared: REGULAR_ROUNDS - 2 }, rounds: cleared(1) })).toEqual([]);
+    expect(earns({ past: { ...NO_PAST, roundsCleared: REGULAR_ROUNDS - 2 }, rounds: cleared(2) })).toEqual(["regular"]);
+    const state = game();
+    state.history = [won(0, 1)];
+    const past = { ...NO_PAST, handsWon: OLD_HAND_WINS - 3 };
+    expect(earns({ past, round: 2, rounds: cleared(1, 2) }, state)).toContain("oldHand");
+    // Round 1 is settled, so its win is in the record and must not be counted from the table as well.
+    expect(earns({ past, round: 1, rounds: cleared(1, 1) }, state)).not.toContain("oldHand");
+    // Met in an earlier run, it is not met again by the first hand of this one.
+    expect(earns({ past: { ...past, handsWon: 90, earned: ["oldHand"] } }, state)).not.toContain("oldHand");
+    // Not known, not guessed.
+    expect(earns({ past: null }, state)).not.toContain("oldHand");
+  });
+
+  it("say when it is the first time ever, and nothing when that is not known", () => {
+    const state = game();
+    state.history = [won(0, 1)];
+    const first = (past: RunSoFar["past"]) => newlyEarned(state, emptyStats(), [], KRIS, run({ past }))[0].first;
+    expect(first(NO_PAST)).toBe(true);
+    expect(first({ ...NO_PAST, earned: ["offTheMark"] })).toBeUndefined();
+    expect(first(null)).toBeUndefined();
+    expect(first(undefined)).toBeUndefined();
+  });
+
+  it("add up to what a run starts with", () => {
+    expect(perksOf([])).toEqual({ chips: 0, luck: 0, offers: 0, discount: 0 });
+    expect(perksOf(["offTheMark", "topOfTheTable", "bigFish"])).toEqual({ chips: 30, luck: 1, offers: 0, discount: 0 });
+    expect(perksOf(ACHIEVEMENTS.map((a) => a.id))).toEqual({ chips: 170, luck: 4, offers: 1, discount: 10 });
   });
 });

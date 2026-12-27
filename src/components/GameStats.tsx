@@ -1,6 +1,7 @@
 "use client";
 
 import { type Earned, achievement } from "@/game/achievements";
+import { perkText } from "@/game/perks";
 import { leaders } from "@/game/gameStats";
 import type { RoomView } from "@/game/room";
 import type { Seat } from "@/game/tiles";
@@ -24,6 +25,7 @@ export function AchievementList({ earned }: { earned: readonly Earned[] }) {
         return (
           <span key={e.id} className="achievement-chip" title={a.detail}>
             <span aria-hidden>{a.icon}</span> {a.title}
+            {e.first ? <strong className="achievement-chip__new">New: {perkText(a.unlocks)}</strong> : null}
           </span>
         );
       })}
@@ -86,16 +88,7 @@ export function YourGame({ view, seat }: { view: RoomView; seat: Seat }) {
     <div className="your-game">
       <span className="your-game__facts">{facts.join(" · ")}</span>
       {view.achievements.length > 0 ? (
-        <span className="your-game__achievements">
-          {view.achievements.map((e) => {
-            const a = achievement(e.id);
-            return (
-              <span key={e.id} className="achievement-chip" title={a.detail}>
-                <span aria-hidden>{a.icon}</span> {a.title}
-              </span>
-            );
-          })}
-        </span>
+        <AchievementList earned={view.achievements} />
       ) : null}
     </div>
   );

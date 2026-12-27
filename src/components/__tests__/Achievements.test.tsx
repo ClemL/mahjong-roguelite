@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { Earned } from "@/game/achievements";
+import { ACHIEVEMENTS, type Earned } from "@/game/achievements";
 import type { RoomView } from "@/game/room";
 import { AchievementToasts, TOAST_MS } from "../AchievementToasts";
+import { AchievementBoard } from "../Achievements";
 import { PlayerStats, YourGame } from "../GameStats";
+import { Shop } from "../Shop";
 import { TableLobby } from "../TableLobby";
 import { NAMES, dealt, empty, fakeApi, lobby, phoneView, sound, tableView } from "./fixtures";
 
@@ -45,6 +47,43 @@ describe("achievement toasts", () => {
     const run = { ...base.run!, id: "another-run" };
     rerender(<AchievementToasts view={withEarned(base, [{ ...selfMade, id: "offTheMark" }], { run })} />);
     expect(screen.getByText("Off the Mark")).toBeTruthy();
+  });
+});
+
+describe("what achievements unlock", () => {
+  it("is on the toast the first time ever, and only then", () => {
+    const base = phoneView(dealt());
+    const { rerender } = render(<AchievementToasts view={withEarned(base, [])} />);
+    rerender(<AchievementToasts view={withEarned(base, [selfMade, { ...pungFu, first: true }])} />);
+    expect(screen.getAllByText(/^From your next run/).map((e) => e.textContent)).toEqual(["From your next run: +10 starting chips"]);
+    expect(screen.getByText("New achievement")).toBeTruthy();
+  });
+
+  it("does not pop up what was earned while they were switched off", () => {
+    const base = phoneView(dealt());
+    const off = { settings: { ...base.settings, achievements: false } };
+    const { rerender } = render(<AchievementToasts view={withEarned(base, [], off)} />);
+    rerender(<AchievementToasts view={withEarned(base, [selfMade])} />);
+    expect(screen.queryByText("Self-Made 自摸")).toBeNull();
+    rerender(<AchievementToasts view={withEarned(base, [selfMade, pungFu])} />);
+    expect(screen.getByText("Pung Fu")).toBeTruthy();
+  });
+
+  it("is listed for every one, with how far the long ones have got", () => {
+    render(<AchievementBoard past={{ earned: ["offTheMark"], roundsCleared: 4, handsWon: 12 }} />);
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(ACHIEVEMENTS.length);
+    expect(items[0].textContent).toMatch(/Off the Mark.*\+10 starting chips.*, earned/);
+    expect(screen.getByText("Clear 10 rounds, over all your runs · 4 of 10")).toBeTruthy();
+  });
+
+  it("shows in the shop as a lower price, with what is rare said in words", () => {
+    const base = phoneView(dealt()).run!;
+    const run = { ...base, status: "cleared" as const, purse: 100, offers: ["redDragon", "pearl"] as const, perks: { ...base.perks, discount: 10 } };
+    render(<Shop run={{ ...run, offers: [...run.offers] }} busy={false} onBuy={() => {}} />);
+    expect(screen.getByRole("button", { name: "Buy Red Lantern for 36 chips" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /for 135 chips, 35 more/ })).toHaveProperty("disabled", true);
+    expect(screen.getByText("Legendary")).toBeTruthy();
   });
 });
 

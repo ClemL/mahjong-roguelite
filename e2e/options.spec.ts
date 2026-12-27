@@ -210,7 +210,7 @@ test("a foldable keeps everyone's discards beside the hand, a phone swipes right
   await sweep(middle.x + 60, middle.x + 260);
   await sweep(middle.x + 60, middle.x + 260);
   await expect(summary).toBeVisible();
-  await expect(summary.getByText(/Your achievements · 0 of 9/)).toBeVisible();
+  await expect(summary.getByText(/Your achievements · 0 of 16/)).toBeVisible();
   await sweep(middle.x + 300, middle.x + 100);
   await expect(ponds(kris.page)).toBeVisible();
   await sweep(middle.x + 300, middle.x + 100);

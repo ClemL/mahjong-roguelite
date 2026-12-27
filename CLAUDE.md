@@ -46,8 +46,8 @@ player's hand, held sideways, and the computer plays the other three seats. A ru
 rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
 Round 1 asks for three objectives; every later round raises two of them, or adds one and raises another.
 Missing one ends the run, and clearing six, the length of a story, wins it. Between
-rounds the chips a cleared round was finished with buy upgrades that last for the run; there are none on
-the account yet. Next.js App Router, deployed to Vercel.
+rounds the chips a cleared round was finished with buy upgrades that last for the run. Achievements unlock small
+bonuses for good, which every later run starts with. Next.js App Router, deployed to Vercel.
 
 Two databases. Each table provisions a temporary Upstash Redis of its own through
 `POST https://upstash.com/start-redis`; what a player has done across runs is kept in the regular one
@@ -89,7 +89,9 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   story.ts         The storylines: who sits down each round, in what form, and what they say to each other
   parlor.ts        The chat around the shop: its exchanges, which are heard, and how far it has got
   banter.ts        What is said about a change at the table, from two views of it
-  upgrades.ts      What the shop sells: each upgrade's price and when it adds faan
+  upgrades.ts      What the shop sells: each upgrade's rarity, price and when it adds faan
+  achievements.ts  What can be earned, how, and what each unlocks for good
+  perks.ts         The kinds of thing an achievement unlocks, and adding them up
   room.ts          The table: the player's seat, draining, redaction (pure)
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
 src/server/        start-redis provisioning, store, sealing, progress, run service — server only
@@ -151,6 +153,12 @@ public/updates.txt Changelog, oldest first
   the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
   (`GameState.upgrades`); nothing else in the engine asks about them. A new one needs a unit test, and
   measured pass rates as a new target does.
+* **What a player has earned is worked out, never stored.** Each run's summary lists what it earned; `pastOf` in
+  `run.ts` adds those up, with what older runs' figures show. `startRun` is given the result, and `run.perks` is
+  settled there: nothing earned changes the run it was earned in. A record that cannot be read must not stop a run.
+* **An achievement unlocks something small and never touches the table.** Starting chips go in the purse, since every
+  round is scored from `STARTING_CHIPS` and the objectives read it. A new kind of unlock is a field of `Perks`; measure
+  the pass rates with every achievement as well as with none.
 * **The opponents talk; they do not play differently.** All twelve are the same computer, so a round's pass rate
   does not depend on who sits down. A line is at most 90 characters, never hurries the player, and says
   nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the

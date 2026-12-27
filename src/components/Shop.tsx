@@ -1,7 +1,7 @@
 "use client";
 
 import type { RunView } from "@/game/run";
-import { UPGRADES, type UpgradeId } from "@/game/upgrades";
+import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
 
 /**
  * The shop between rounds: what it has put out, what each does and costs, and
@@ -21,14 +21,16 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
       </div>
       <ul className="shop__offers">
         {run.offers.map((id) => {
-          const { name, chinese, detail, price } = UPGRADES[id];
+          const { name, chinese, detail, rarity } = UPGRADES[id];
+          const price = priceOf(id, run.perks.discount);
           const owned = run.upgrades.includes(id);
           const short = price - run.purse;
           return (
-            <li key={id} className={`shop__offer${owned ? " shop__offer--owned" : ""}`}>
+            <li key={id} className={`shop__offer shop__offer--${rarity}${owned ? " shop__offer--owned" : ""}`}>
               <span className="shop__text">
                 <span className="shop__name">
                   {name} <span className="shop__zh">{chinese}</span>
+                  {rarity === "common" ? null : <span className="shop__rarity">{rarity === "rare" ? "Rare" : "Legendary"}</span>}
                 </span>
                 <span className="shop__detail">{detail}</span>
               </span>
