@@ -11,7 +11,7 @@
 import { isFlower, isTerminalOrHonor } from "./tiles";
 import type { Seat, TileCode } from "./tiles";
 import type { ClaimOption, GameState, KongOption } from "./engine";
-import { kongOptions, selfDrawScore } from "./engine";
+import { kongOptions, minFaanOf, selfDrawScore } from "./engine";
 import { faanValue } from "./scoring";
 import { CODE_INDEX, type CountVector, countsFromCodes } from "./winning";
 import type { Meld } from "./melds";
@@ -126,7 +126,7 @@ export const greedyAi: AiStrategy = {
 
     // Every discard is judged by the best route it leaves open: on a table
     // with a minimum, a quick hand that cannot be declared is worth nothing.
-    const minFaan = state.config.minFaan;
+    const minFaan = minFaanOf(state, seat);
     const seating = seatingOf(state, seat);
     let best: RoutePlan | null = null;
     let candidates: { id: string; code: TileCode }[] = [];
@@ -236,7 +236,7 @@ function bestPlanAfter(
 export function plannedClaim(state: GameState, seat: Seat, options: ClaimOption[]): ClaimOption | null {
   const melds = options.filter((o) => o.type !== "win");
   if (melds.length === 0) return null;
-  const minFaan = state.config.minFaan;
+  const minFaan = minFaanOf(state, seat);
   const seating = seatingOf(state, seat);
   const player = state.players[seat];
   const now = bestPlan(routes(countsFromCodes(concealedCodes(state, seat)), player.melds, seating), minFaan);
@@ -337,8 +337,8 @@ const REACH_EARLY = 0.6;
 const REACH_LATE = 0.25;
 
 /** What a route is worth playing for now: what it would pay, discounted for each step still to take. */
-function planWorth(plan: RoutePlan, state: GameState): number {
-  if (plan.faan < state.config.minFaan) return 0;
+function planWorth(plan: RoutePlan, state: GameState, seat: Seat): number {
+  if (plan.faan < minFaanOf(state, seat)) return 0;
   // The emptier the wall, the less likely each step is taken before someone else goes out.
   const reach = REACH_LATE + (REACH_EARLY - REACH_LATE) * Math.min(1, state.wall.length / 100);
   return faanValue(plan.faan, state.config) * reach ** (plan.shanten + 1);
@@ -373,7 +373,7 @@ export const hardAi: AiStrategy = {
       tried.add(tile.code);
       const index = CODE_INDEX.get(tile.code)!;
       counts[index] -= 1;
-      const worth = Math.max(...routes(counts, player.melds, seating).map((plan) => planWorth(plan, state)));
+      const worth = Math.max(...routes(counts, player.melds, seating).map((plan) => planWorth(plan, state, seat)));
       counts[index] += 1;
       if (tile.code === chosen.code) greedyWorth = worth;
       if (richest === null || worth > richest.worth) richest = { id: tile.id, worth };

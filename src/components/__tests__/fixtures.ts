@@ -5,6 +5,7 @@ import {
   type Room,
   type RoomView,
   advance,
+  chooseCharm,
   drain,
   newRoom,
   nextMoveAt,
@@ -40,11 +41,19 @@ export function lobby(seed = 42): Room {
   return room;
 }
 
+/** Past the perks, with the one that changes nothing at the table, so a seed deals what it deals. */
+export function begin(room: Room, now: number): void {
+  room.run!.charms = ["envelope", "jewel", "redraw"];
+  chooseCharm(room, "envelope");
+  advance(room, now);
+}
+
 /** The first hand of a run, dealt and shown, with East — the player — to throw. */
 export function dealt(seed = 42, now = Date.now()): Room {
   const room = empty(seed, now);
   sit(room, "Kris", now);
   startRun(room, seed, now);
+  begin(room, now);
   skipOpening(room, now);
   drain(room, now);
   return room;
@@ -62,14 +71,15 @@ export function runOn(room: Room, now: number): number {
   throw new Error("the table never came back to the player");
 }
 
-/** Play a hand out for the player, throwing the drawn tile and passing on everything. */
+/** Play a hand out for the player, throwing the drawn tile, passing on everything and letting every win stand. */
 export function playOut(room: Room, now: number): number {
   let at = now;
   for (let guard = 0; guard < 500; guard += 1) {
     at = runOn(room, at);
     const { state } = room;
     if (state.phase === "handOver" || state.phase === "gameOver") return at;
-    if (state.phase === "claiming") play(room, { type: "claim", optionId: null }, at);
+    if (room.threat) play(room, { type: "threat", dismiss: false }, at);
+    else if (state.phase === "claiming") play(room, { type: "claim", optionId: null }, at);
     else play(room, { type: "discard", tileId: state.drawnTileId ?? state.players[PLAYER_SEAT].hand[0].id }, at);
   }
   throw new Error("the hand never ended");

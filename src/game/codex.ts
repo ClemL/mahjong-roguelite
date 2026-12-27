@@ -7,11 +7,12 @@
  * It gives away nothing of a story: not who is upgraded, nor who the boss is.
  */
 import { ACHIEVEMENTS } from "./achievements";
+import { CHARM_IDS, CHARM_OFFERS } from "./charms";
 import { OBJECTIVE_KINDS, OPENING_OBJECTIVES, type ObjectiveKind, STEPS, objectiveTitle } from "./objectives";
 import type { Form, Sign } from "./opponents";
 import type { Perks } from "./perks";
 import { MEET_AGAIN_EVERY, STORY_IDS, STORY_ROUNDS } from "./story";
-import { type RuleNote, STARTING_CHIPS } from "./rules";
+import { DEFAULT_RULES, GEMS_PER_ROUND, type RuleNote, STARTING_CHIPS, minFaanFor } from "./rules";
 import type { TileCode } from "./tiles";
 import { type Rarity, SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, priceOf, rarityOdds } from "./upgrades";
 
@@ -31,7 +32,23 @@ export const RUN_NOTES: readonly RuleNote[] = [
     title: "Objectives",
     body:
       `Round 1 asks for ${inWords(OPENING_OBJECTIVES)} things. Every later round makes two of them harder, or adds a new ` +
-      "one and makes another harder. Meet them all to clear the round. Miss one and the run is over.",
+      "one and makes another harder. They are judged when the round is over. Meet them all to clear it. Miss one and the " +
+      "run ends there.",
+  },
+  {
+    title: "Your perk",
+    body:
+      `Before round 1 you choose one of ${inWords(CHARM_OFFERS)} perks, out of the ${inWords(CHARM_IDS.length)} there are. It ` +
+      "lasts for the whole run. Until the first deal you can change your mind.",
+  },
+  {
+    title: "Gems",
+    body:
+      `Every round starts by giving you ${inWords(GEMS_PER_ROUND)} gems, and any you do not spend are kept. When an opponent ` +
+      "is about to win, the table waits and you may spend one: the winning tile goes back into the wall and another, drawn " +
+      "at random, takes its place. In their hand, they play on with it. In a pond, it is the new discard, which anybody may " +
+      "claim. If the kong was being robbed, it is not made. The new tile can win too, and then you are asked again. With no " +
+      "tile left in the wall to swap, there is nothing to spend a gem on.",
   },
   {
     title: "Winning",
@@ -48,7 +65,7 @@ export const RUN_NOTES: readonly RuleNote[] = [
   {
     title: "The shop",
     body:
-      "Opens each time you clear a round. It also opens before round 1, if your achievements gave you chips enough to " +
+      "Opens each time you clear a round. It also opens before round 1, beside your perks, if your achievements gave you chips enough to " +
       `buy something in it. There are ${inWords(SHOP_OFFERS)} upgrades to choose from, or more with the right ` +
       "achievement. You may buy as many as you can pay for, on either screen, and what you do not spend is kept.",
   },
@@ -140,7 +157,9 @@ export const CAST_NOTES: readonly RuleNote[] = [
   },
   {
     title: "How they play",
-    body: "All twelve play the same game, upgraded or not. An upgrade changes how they look and what they say, never their tiles.",
+    body:
+      "All twelve play the same game, upgraded or not. An upgrade changes how they look and what they say, never their tiles. " +
+      `Their hands must be worth ${minFaanFor(DEFAULT_RULES, false)} faan to win. Yours need ${minFaanFor(DEFAULT_RULES, true)}.`,
   },
   {
     title: "The story",

@@ -1,0 +1,67 @@
+/**
+ * The perk a run is started with: three are put out before round 1, and the
+ * player keeps one of them for the whole run.
+ *
+ * They are called charms in the code because `perks.ts` is already what an
+ * achievement unlocks. Unlike those, and unlike the shop's upgrades, a charm
+ * bends a rule at the table: what each does is in `engine.ts` and `run.ts`,
+ * wherever the rule it bends is.
+ */
+import { createRng } from "./rng";
+
+export const CHARM_IDS = ["trade", "thief", "jewel", "redraw", "reach", "bouquet", "envelope"] as const;
+
+export type CharmId = (typeof CHARM_IDS)[number];
+
+/** How many of them a run puts out to choose from. */
+export const CHARM_OFFERS = 3;
+
+/** Gems the Jewel Box adds to what every round gives. */
+export const JEWEL_GEMS = 1;
+
+/** Chips the Red Envelope adds to the purse with every round cleared. */
+export const ENVELOPE_CHIPS = 30;
+
+export interface Charm {
+  chinese: string;
+  name: string;
+  /** What it does, in full. */
+  detail: string;
+}
+
+export const CHARMS: Record<CharmId, Charm> = {
+  trade: {
+    chinese: "交換",
+    name: "Trading Post",
+    detail: "Once a hand, when you chow, you may swap that chow for a set another player has on show",
+  },
+  thief: {
+    chinese: "偷花",
+    name: "Flower Thief",
+    detail: "Discard the same tile twice in a row and you take a flower or season of your own wind from whoever has one",
+  },
+  jewel: { chinese: "寶盒", name: "Jewel Box", detail: `+${JEWEL_GEMS} gem at the start of every round` },
+  redraw: {
+    chinese: "重摸",
+    name: "Second Draw",
+    detail: "Once a hand, on your turn, you may send the tile you just drew back to the wall for another at random",
+  },
+  reach: { chinese: "長手", name: "Long Reach", detail: "You may chow from any player, not only the one before you" },
+  bouquet: {
+    chinese: "迎春",
+    name: "Host’s Bouquet",
+    detail: "Every hand you deal starts with a flower or season of your own wind, if the wall has one",
+  },
+  envelope: { chinese: "利是", name: "Red Envelope", detail: `+${ENVELOPE_CHIPS} chips in your purse for every round you clear` },
+};
+
+export function isCharmId(value: unknown): value is CharmId {
+  return (CHARM_IDS as readonly unknown[]).includes(value);
+}
+
+/** The three this run may choose between, always the same for the same seed. */
+export function drawCharms(seed: number): CharmId[] {
+  const rng = createRng((seed ^ 0x3c6ef372) >>> 0);
+  const left = [...CHARM_IDS];
+  return Array.from({ length: CHARM_OFFERS }, () => left.splice(Math.floor(rng.next() * left.length), 1)[0]);
+}

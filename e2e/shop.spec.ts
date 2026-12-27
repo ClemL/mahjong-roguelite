@@ -109,6 +109,8 @@ test("a player with chips to start with shops before round 1, then plays it", as
       const run = {
         ...real.run,
         status: "opening",
+        // Chosen already: until then the perks have the shop's place on the phone.
+        charm: real.run.charms[0],
         purse: 170,
         offers: ["redDragon", "oneSuit", "pearl", "kong"],
         perks: { chips: 170, luck: 4, offers: 1, discount: 10 },

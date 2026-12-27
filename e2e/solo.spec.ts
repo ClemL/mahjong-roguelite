@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { expectNoSidewaysScroll, finish, open, settleHand } from "./helpers";
+import { expectNoSidewaysScroll, finish, open, pressStart, settleHand } from "./helpers";
 
 /** A OnePlus Open opened out: full screen upright, and lying down with the browser's bars. Then folded. */
 const OPENED = [
@@ -23,7 +23,7 @@ for (const { name, ...viewport } of OPENED) {
     // There is no second device to change to or to leave it for.
     await expect(table.getByRole("button", { name: "Change phone" })).toHaveCount(0);
     if (shot) await page.screenshot({ path: `${shot}-lobby-${viewport.width}.png` });
-    await hand.getByRole("button", { name: "Start the run" }).tap();
+    await pressStart(hand);
 
     await expect(table.locator(".tabletop")).toBeVisible();
     await expect(hand.locator(".phone__hand")).toBeInViewport({ ratio: 1 });
@@ -79,7 +79,7 @@ test("the shop is in the hand's half only, and a table that has ended goes back 
   await page.getByRole("button", { name: "Set up the table" }).tap();
   const table = page.frameLocator('iframe[title="The table"]');
   const hand = page.frameLocator('iframe[title="Your hand"]');
-  await hand.getByRole("button", { name: "Start the run" }).tap();
+  await pressStart(hand);
   await expect(table.locator(".tabletop")).toBeVisible();
   // Playing a round out takes minutes: both halves are shown the table with it just cleared.
   await page.route("**/api/runs/state*", async (route) => {
@@ -117,7 +117,7 @@ test("the screen is shared out as chosen, with every claim whole in the smallest
   await page.getByRole("button", { name: "Set up the table" }).tap();
   const table = page.frameLocator('iframe[title="The table"]');
   const hand = page.frameLocator('iframe[title="Your hand"]');
-  await hand.getByRole("button", { name: "Start the run" }).tap();
+  await pressStart(hand);
   await expect(table.locator(".tabletop")).toBeVisible();
   // A discard with as many claims on it as there can be, and flowers and a set already out.
   await page.route("**/api/runs/state*", async (route) => {

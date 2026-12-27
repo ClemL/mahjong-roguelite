@@ -57,6 +57,8 @@ import { AchievementToasts } from "./AchievementToasts";
 import { ChatBubble } from "./TableTalk";
 import { useRemarks } from "@/hooks/useRemarks";
 import { useRoomyScreen } from "@/hooks/useRoomyScreen";
+import { Gems } from "./Charms";
+import { ThreatChoice, threatText } from "./ThreatChoice";
 import { SkipLink, SkipTarget } from "./SkipLink";
 
 /** How far a finger has to travel before a press on a tile becomes a drag. */
@@ -277,7 +279,9 @@ export function PhoneView({
   // a win or a kong — the screen comes back to the hand and its buttons. Once
   // a move: swiped away again, the other screens stay while it is weighed up.
   const myTurn = view.turn === seat && view.phase === "action" && Boolean(view.actions?.canDiscard);
-  const decision = view.claim
+  const decision = view.threat
+    ? `threat:${view.version}`
+    : view.claim
     ? `claim:${view.lastDiscard?.tile.id}`
     : myTurn || view.actions?.canWin || (view.actions?.kongs?.length ?? 0) > 0
       ? `move:${view.handNumber}:${view.turn}:${view.drawnTileId}`
@@ -645,6 +649,7 @@ export function PhoneView({
   if (view.phase === "gameOver") prompt = view.run ? `${runHeadline(view.run).title}. ${runHeadline(view.run).detail}` : "The round is over.";
   else if (view.phase === "handOver") prompt = winText;
   else if (view.paused) prompt = "Paused. Press Resume on the tablet to carry on.";
+  else if (view.threat) prompt = threatText(view.threat, nameOf);
   else if (view.claim && view.claim.declared.length > 0)
     prompt = `${joinNames(view.claim.declared.map(nameOf))} won on ${tileName(view.lastDiscard!.tile.code)} — you can win on it too`;
   else if (view.claim) prompt = `${nameOf(view.lastDiscard!.from)} discarded ${tileName(view.lastDiscard!.tile.code)}`;
@@ -750,7 +755,7 @@ export function PhoneView({
   // The end of the game has its standings to show even when it was ended mid-hand.
   const showResult = over && (result !== null || view.phase === "gameOver") && resultAside !== resultKey;
   const promptLine = (
-    <p className={`phone__prompt${yourTurn || view.claim ? " phone__prompt--live" : ""}`}>
+    <p className={`phone__prompt${yourTurn || view.claim || view.threat ? " phone__prompt--live" : ""}`}>
       {prompt}
       {over && (result || view.phase === "gameOver") && !showResult ? (
         <button type="button" className="btn btn--sm phone__result-open" onClick={() => setResultAside(null)}>
@@ -800,8 +805,14 @@ export function PhoneView({
     ) : null;
   // Recent plays fill the space the buttons use, only while nothing there is
   // waiting on a decision.
+  const trades = view.charmMoves?.trades ?? [];
+  // The tile the perk would send back, while it still may.
+  const redrawn = view.charmMoves?.redraw ? me.hand.find((t) => t.id === view.drawnTileId) : undefined;
   const idle =
     !view.claim &&
+    !view.threat &&
+    trades.length === 0 &&
+    !redrawn &&
     !view.actions?.canWin &&
     (view.actions?.kongs?.length ?? 0) === 0 &&
     view.phase !== "handOver" &&
@@ -859,7 +870,7 @@ export function PhoneView({
         display.zoomOut !== "0" ? `phone--out-${display.zoomOut}` : "",
         // Your move — your turn or your call on a discard — lit in the same
         // colour the table lights your rack with.
-        yourTurn || view.claim ? "phone--acting" : "",
+        yourTurn || view.claim || view.threat ? "phone--acting" : "",
         showResult ? "phone--result" : "",
         display.stretch === "on" && !shelves ? "phone--stretch" : "",
         docked ? "phone--ponds" : "",
@@ -895,6 +906,7 @@ export function PhoneView({
           ) : null}
         </span>
         <span className="phone__wall">{view.wallCount} left</span>
+        <Gems run={view.run} />
         <span className="phone__bar-gap" />
         {/* Which screen this is, of the ones a swipe moves through. */}
         <span className="phone__pages" aria-hidden>
@@ -1037,7 +1049,14 @@ export function PhoneView({
           ) : null}
 
           <div className="actions phone__actions">
-            {view.claim && view.lastDiscard ? (
+            {view.threat ? (
+              <ThreatChoice
+                threat={view.threat}
+                gems={view.run?.gems ?? 0}
+                busy={api.busy || view.paused}
+                onAnswer={(dismiss) => void api.act({ type: "threat", dismiss })}
+              />
+            ) : view.claim && view.lastDiscard ? (
               <ClaimChoices
                 options={view.claim.options}
                 discard={view.lastDiscard.tile.code}
@@ -1064,6 +1083,42 @@ export function PhoneView({
                   </button>
                 ) : null}
                 {faanToggle}
+                {trades.length > 0 ? (
+                  <div className="claims trades" role="group" aria-label="Swap your chow for a set on show, or just discard">
+                    {trades.map(({ seat: from, index, meld }) => (
+                      <button
+                        key={`${from}-${index}`}
+                        type="button"
+                        className="claim"
+                        disabled={api.busy || view.paused}
+                        aria-label={`Swap your chow for ${nameOf(from)}’s ${meld.type} of ${meld.tiles.map((t) => tileName(t.code)).join(", ")}`}
+                        onClick={() => void api.act({ type: "trade", seat: from, index })}
+                      >
+                        <span className="claim__label">Swap · {nameOf(from)}</span>
+                        <span className="claim__meld" aria-hidden>
+                          {meld.tiles.map((t) => (
+                            <TileFace key={t.id} code={t.code} size="sm" />
+                          ))}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {redrawn && !armed ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={api.busy || view.paused}
+                    onClick={() => void api.act({ type: "redraw" })}
+                  >
+                    Draw again instead
+                    {hidden ? null : (
+                      <span className="btn__preview">
+                        <TileFace code={redrawn.code} size="sm" />
+                      </span>
+                    )}
+                  </button>
+                ) : null}
                 {(view.actions?.kongs ?? []).map((kong) => (
                   <button
                     key={`${kong.kind}-${kong.code}`}

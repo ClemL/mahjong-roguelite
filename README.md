@@ -21,16 +21,53 @@ there, and everything about playing with other people is gone.
    frees the seat and shows a new code; the hand waits as it is.
    Or, on a foldable opened out or on a tablet, press **Play on this screen
    alone**: no code and no second device ([One screen](#one-screen)).
-3. Start the run, from either screen.
+3. Start the run, from either screen, and choose one of three [perks](#perks).
 4. **You open every round as East, and the round ends when the deal comes back
    to you**: it has passed all four seats. A dealer who wins keeps the deal, so
    a round is at least four hands. Everyone starts each round on 100 chips.
 5. **Meet every objective to clear the round.** Round 1 asks for
    three. Every later round keeps those and either raises two of them, or adds a
-   new one and raises another; the list marks which are new or raised. A miss ends the run; if an objective can no
-   longer be met, the round ends after that hand rather than playing on.
+   new one and raises another; the list marks which are new or raised. They are judged when the round is over, and
+   a miss ends the run there. A round is always played to its end, even once an objective can no longer be met.
 6. **Eight rounds win the run**, and tell its story. You can stop there or carry on for as long as
    you last.
+
+### Gems
+
+Every round starts by giving you **two gems**; any you do not spend are kept.
+When an opponent is about to win, the table waits and your phone asks: spend a
+gem to turn the win away, or let it stand, with what it would cost you beside it.
+There is no hurry. Turned away, the winning tile goes back to a random place in
+the wall and another, drawn at random, takes its place:
+
+* **They drew it:** they get the new tile and play on.
+* **Somebody threw it:** the new tile lies in the pond instead, and anybody may
+  claim it.
+* **They were robbing a kong:** the kong is not made, and its owner plays on with
+  the new tile.
+
+The new tile can win too, and then you are asked again. With no gem, or no tile
+left in the wall, the win simply stands. Both screens see who is about to win, on
+what and for how much; nobody sees a tile that went into a hand.
+
+The computer players need **2 faan** to win. You need 1.
+
+### Perks
+
+Before round 1 you are offered three of these seven, drawn from the run's seed.
+The one you choose lasts for the run, and you can change your mind until the first
+deal. They are in [`src/game/charms.ts`](src/game/charms.ts), where they are called
+charms, because the code calls what an achievement unlocks a perk.
+
+| Perk | What it does |
+| --- | --- |
+| Trading Post 交換 | Once a hand, when you chow, swap that chow for a set another player has on show. A concealed kong is not on show. If nobody has a set yet, it waits for a later chow |
+| Flower Thief 偷花 | Discard the same tile twice in a row and take a flower or season of your own wind from whoever has one |
+| Jewel Box 寶盒 | +1 gem at the start of every round |
+| Second Draw 重摸 | Once a hand, on your turn, send the tile you just drew back to the wall for another at random |
+| Long Reach 長手 | Chow from any player's discard, not only the one before you |
+| Host’s Bouquet 迎春 | Every hand you deal opens with a flower or season of yours, if the wall has one |
+| Red Envelope 利是 | +30 chips in your purse for every round you clear |
 
 ### The shop
 
@@ -43,7 +80,7 @@ opens on 100 chips each. No upgrade carries over to another run; what your
 
 It also opens **before round 1** for a player whose achievements gave them chips
 enough to buy something in it, with round 1's objectives beside it to shop
-against. Anyone else goes straight to the deal.
+against and the perks above it. Anyone else only chooses a perk.
 
 | Upgrade | Adds | Chips |
 | --- | --- | --- |
@@ -69,7 +106,7 @@ The first place in the shop is always a common upgrade. Each of the others is
 rare 15% of the time and legendary 3%, and more often with the right
 achievements.
 
-The extra faan counts like any other: towards the minimum of 1, the limit of 10,
+The extra faan counts like any other: towards your minimum of 1, the limit of 10,
 the payout and the objectives. The computer players never have any. They are in
 [`src/game/upgrades.ts`](src/game/upgrades.ts).
 
@@ -280,7 +317,8 @@ Prices, targets and rules are read from the code that uses them; the words are i
   individual dragon triplets, Full Flush suppresses Half Flush, and so on).
 - Classic Hong Kong payout table: 10 faan limit (滿糊 = 128 points), doubling
   1 · 2 · 4 · 8 · 16 · 24 · 32 · 48 · 64 · 96 · 128.
-- The faan minimum is **1**, not the Hong Kong standard of 3.
+- The faan minimum is **1** for you, not the Hong Kong standard of 3, and **2** for the
+  computer players.
 - Self-draw: all three opponents pay. Win on a discard: the discarder pays the
   hand's value and the other two pay half of it each, rounded up.
 - Liability (包): whoever discards the tile that gives a player their third

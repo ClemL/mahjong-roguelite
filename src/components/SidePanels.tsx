@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_RULES, type RuleConfig, type RuleNote, flowersInPlay, ruleNotes, sevenPairsInPlay } from "@/game/rules";
+import { DEFAULT_RULES, type RuleConfig, type RuleNote, flowersInPlay, minFaanFor, ruleNotes, sevenPairsInPlay } from "@/game/rules";
 
 /** Titled notes, one under another. */
 export function NoteList({ notes }: { notes: readonly RuleNote[] }) {
@@ -73,7 +73,9 @@ export function FaanTable({ config }: { config: RuleConfig }) {
       <p className="seat__meta" style={{ margin: "10px 0" }}>
         {config.minFaan <= 0
           ? "No faan minimum — a chicken hand (雞糊) wins for 1 point."
-          : `Minimum ${config.minFaan} faan to win.`}{" "}
+          : `Minimum ${config.minFaan} faan to win${
+              minFaanFor(config, false) > config.minFaan ? `, ${minFaanFor(config, false)} for the computer` : ""
+            }.`}{" "}
         Capped at {config.limitFaan} faan ({config.payoutTable[config.limitFaan]} points).
       </p>
       <table className="faan-table">

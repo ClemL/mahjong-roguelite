@@ -55,7 +55,10 @@ export function runHeadline(run: RunView): RunHeadline {
 /** What pressing on from a settled hand brings up. */
 export function nextStep(view: RoomView, last: boolean): { label: string; note: string } {
   if (view.run?.roundLost) {
-    return { label: "End the round", note: "An objective can no longer be met, so the round ends here." };
+    return {
+      label: last ? "Finish the round" : "Next hand",
+      note: "An objective can no longer be met. The round plays on, and the run ends with it.",
+    };
   }
   if (last) return { label: "Finish the round", note: "The deal is back with you. That was the last hand of the round." };
   return { label: "Next hand", note: "" };

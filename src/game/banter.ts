@@ -54,6 +54,9 @@ function aboutPlay(view: RoomView, entry: LogEntry): Remark | null {
   if (!play || seat === null) return null;
   // How a hand ended is `handRemark`'s to talk about.
   if (play.kind === "win") return null;
+  if (play.kind === "swap") return play.denied === undefined ? null : say(view, play.denied, "denied", entry.id);
+  // A perk at work is told by the table, and a flower or a chow gone is not worth a word.
+  if (play.kind === "trade" || play.kind === "flower") return null;
   const theirs = seat !== 0;
   const moment: Moment | null =
     play.kind === "discard"

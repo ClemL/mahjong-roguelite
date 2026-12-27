@@ -12,6 +12,7 @@ import {
   type RuleConfig,
   flowersInPlay,
   liabilityInPlay,
+  minFaanFor,
   multipleWinnersInPlay,
   othersPayHalfInPlay,
   playOutWallInPlay,
@@ -74,6 +75,7 @@ const EDGES = ["bottom", "right", "top", "left"];
 export function rulesInForce(config: RuleConfig): string[] {
   return [
     `Min ${config.minFaan} faan`,
+    ...(minFaanFor(config, false) > config.minFaan ? [`Computer min ${minFaanFor(config, false)}`] : []),
     flowersInPlay(config) ? "Flowers in" : "No flowers",
     liabilityInPlay(config) ? "包 Liability" : "No liability",
     othersPayHalfInPlay(config) ? "Others pay half" : "Discarder pays alone",

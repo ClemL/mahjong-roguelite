@@ -13,6 +13,7 @@ import {
   SET_NOTES,
   upgradeShelves,
 } from "@/game/codex";
+import { CHARMS, CHARM_IDS } from "@/game/charms";
 import type { Found } from "@/game/achievements";
 import { FORMS, FORM_LABELS, OPPONENTS, SIGNS } from "@/game/opponents";
 import { NO_PERKS } from "@/game/perks";
@@ -58,10 +59,23 @@ function Tiles({ codes }: { codes: readonly TileCode[] }) {
   );
 }
 
-function RunTab() {
+function RunTab({ run }: { run: RunView | null }) {
   return (
     <>
       <NoteList notes={RUN_NOTES} />
+      <Section title="The perks">
+        <ul className="codex__list codex__list--two">
+          {CHARM_IDS.map((id) => (
+            <li key={id} className="codex__item">
+              <strong>
+                {CHARMS[id].name} {CHARMS[id].chinese}
+              </strong>
+              {run?.charm === id ? <span className="codex__price">✓ Yours</span> : null}
+              <span className="codex__about">{CHARMS[id].detail}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
       <Section title="What a round may ask">
         <ul className="codex__list">
           {OBJECTIVE_NOTES.map(({ kind, first, last, from, about }) => (
@@ -248,7 +262,7 @@ export function CodexDialog({ config = RUN_RULES, run = null, found, onClose }: 
       </div>
       {/* Focusable, so the arrow keys scroll it: most pages have nothing in them to tab to. */}
       <div ref={page} className="codex__page" role="tabpanel" id={`${ids}-page`} aria-labelledby={`${ids}-${tab}`} tabIndex={0}>
-        {tab === "run" ? <RunTab /> : null}
+        {tab === "run" ? <RunTab run={run} /> : null}
         {tab === "rules" ? <RulesTab config={config} /> : null}
         {tab === "upgrades" ? <UpgradesTab run={run} found={known} /> : null}
         {tab === "characters" ? <CharactersTab run={run} found={known} /> : null}

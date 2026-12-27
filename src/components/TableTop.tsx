@@ -29,7 +29,9 @@ import { TileFace } from "./TileView";
 import { TableResult, joinNames, winnersOf } from "./TableResult";
 import { HandReplay } from "./HandReplay";
 import { GameComplete } from "./GameComplete";
+import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
+import { threatText } from "./ThreatChoice";
 import type { UpgradeId } from "@/game/upgrades";
 import {
   ChipStack,
@@ -917,6 +919,17 @@ export function Felt({
             }}
             enabled={display.wall === "on" && !opened}
           />
+          {/* On one screen the hand below says it, and is where it is answered. */}
+          {view.threat && !view.paused && pane() === null ? (
+            <div
+              className="felt__threat"
+              role="status"
+              style={{ top: layout.console.cy + layout.console.h / 2, maxWidth: Math.max(280, layout.console.w) }}
+            >
+              <strong>{threatText(view.threat, (s) => occupantName(view.players[s]))}</strong>
+              <span>Spend a gem or let it stand, on your phone.</span>
+            </div>
+          ) : null}
           <MeetOpponents view={view} on={talking} hidden={opened || view.paused} />
           {remark ? (
             <div aria-live="polite">
@@ -1105,6 +1118,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                     </div>
                     {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
                     {view.run ? <UpgradeList run={view.run} /> : null}
+                    <Gems run={view.run} />
                     <div className="actions">
                       <TableActions api={api} view={view} sheet={sheet} />
                       <TableMenu
@@ -1136,6 +1150,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
               </span>
               <span className="felt__chip-small">R{view.run?.round ?? 0} · hand {view.handNumber}</span>
               <span className="sr-only"> objectives met</span>
+              {pane() === null ? <Gems run={view.run} className="felt__chip-small" /> : null}
             </span>
           ),
         }}

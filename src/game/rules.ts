@@ -47,6 +47,11 @@ export interface RuleConfig {
    * 0 allows a chicken hand (雞糊) to win for a single point.
    */
   minFaan: number;
+  /**
+   * The least the computer may win with, where that is more than `minFaan`.
+   * Missing from a table saved before it was asked for more than the player is.
+   */
+  botMinFaan?: number;
   /** Faan cap — 滿糊. */
   limitFaan: number;
   /** payoutTable[faan] = points a single payer owes. */
@@ -147,6 +152,7 @@ export const DEFAULT_RULES: RuleConfig = {
   // One faan, not the Hong Kong standard of three: a table of mixed hands
   // finishes far more of them, and the minimum is one tap away in settings.
   minFaan: 1,
+  botMinFaan: 2,
   limitFaan: 10,
   payoutTable: DEFAULT_PAYOUT_TABLE,
   othersPayHalf: true,
@@ -160,6 +166,14 @@ export const DEFAULT_RULES: RuleConfig = {
   sevenPairs: false,
   faan: DEFAULT_FAAN,
 };
+
+/** Gems the player is given as each round starts. One turns a computer's win away. */
+export const GEMS_PER_ROUND = 2;
+
+/** The least a seat may win with: the table's minimum, and more than that for the computer. */
+export function minFaanFor(config: Pick<RuleConfig, "minFaan" | "botMinFaan">, isHuman: boolean): number {
+  return isHuman ? config.minFaan : Math.max(config.minFaan, config.botMinFaan ?? 0);
+}
 
 /** Wind rounds this game runs. A table saved before the option existed ran one. */
 export function roundsInGame(config: Pick<RuleConfig, "rounds">): number {
@@ -234,11 +248,15 @@ export interface RuleNote {
   body: string;
 }
 
-function describeMinimum(minFaan: number): string {
-  if (minFaan <= 0) {
-    return "There is no faan minimum, so even a chicken hand (雞糊, 0 faan) may be declared for one point.";
-  }
-  return `A win must be worth at least ${minFaan} faan, bonus tiles included.`;
+function describeMinimum(config: RuleConfig): string {
+  const { minFaan } = config;
+  const theirs = minFaanFor(config, false);
+  return (
+    (minFaan <= 0
+      ? "There is no faan minimum, so even a chicken hand (雞糊, 0 faan) may be declared for one point."
+      : `A win must be worth at least ${minFaan} faan, bonus tiles included.`) +
+    (theirs > minFaan ? ` The computer’s hands must be worth at least ${theirs}.` : "")
+  );
 }
 
 /** Plain-language summary of the ruleset, rendered in the Rules panel. */
@@ -295,7 +313,7 @@ export function ruleNotes(config: RuleConfig = DEFAULT_RULES): RuleNote[] {
           ? `, or — a house rule at this table — Seven Pairs (七對子): seven different pairs, all concealed, ` +
             `worth ${faanFor(config, "sevenPairs")} faan. `
           : ". ") +
-        describeMinimum(config.minFaan) +
+        describeMinimum(config) +
         (sacredDiscardInPlay(config)
           ? " Sacred discard (現打), a house rule at this table: you may not win off a discard, or rob a kong, " +
             "on a tile you have thrown yourself this hand. Winning by self-draw is still allowed."

@@ -96,6 +96,7 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   upgrades.ts      What the shop sells: each upgrade's rarity, price and when it adds faan
   achievements.ts  What can be earned, how, and what each unlocks for good
   codex.ts         What the codex says of a run, the objectives, the upgrades and the characters
+  charms.ts        The perks a run chooses one of three from; called charms here, since perks.ts was taken
   perks.ts         The kinds of thing an achievement unlocks, and adding them up
   room.ts          The table: the player's seat, draining, redaction (pure)
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
@@ -162,6 +163,13 @@ public/updates.txt Changelog, oldest first
 * **What a player has earned is worked out, never stored.** Each run's summary lists what it earned; `pastOf` in
   `run.ts` adds those up, with what older runs' figures show. `startRun` is given the result, and `run.perks` is
   settled there: nothing earned changes the run it was earned in. A record that cannot be read must not stop a run.
+* **A gem turns an opponent's win away.** The computer never wins on its own: `room.ts` stops at `room.threat` until the player
+  answers, and `dismissWin` in `engine.ts` swaps the tile. The view says who, on what and for how much, since the table would
+  see that anyway; never what was drawn instead. The computer needs 2 faan (`botMinFaan`), so ask `minFaanFor`, not `minFaan`.
+* **"Perk" on screen is `charm` in the code.** One is chosen before round 1, so every run opens as `opening`. `CharmState`
+  in `GameState` is what it has left this hand. A new one is an entry in `charms.ts`, a unit test and a measured run; what the
+  player could do with it goes to the phone alone, in `charmMoves`.
+* **A round is played to its end**, even once an objective can no longer be met (`roundLost` only says so), and is judged then.
 * **The shop may open before round 1.** `openShop` in `run.ts` does it only when something on sale is affordable; the run is
   `opening`, nothing is dealt, and the view says `started: false`, so both screens are on their waiting pages. Ask
   `shopIsOpen` or `isUnderWay`, not for a status by name.

@@ -12,6 +12,7 @@ import { SIDE_PANES, type SidePane, type TabletDisplay, useFoldedPanes, useHidde
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
 import { Segmented, SwitchRow } from "./SettingControls";
@@ -149,14 +150,17 @@ function RoundCard({ view, controls }: { view: RoomView; controls: PaneControls 
       {/* One pip per dealership: done, this one, still to come. The round ends
           when the deal has been past all four. Told apart by shape as well as
           fill, and said in words above. */}
-      <ol className="side__deals" aria-hidden>
-        {Array.from({ length: DEALERSHIPS }, (_, i) => (
-          <li
-            key={i}
-            className={i + 1 < deal ? "side__deal side__deal--done" : i + 1 === deal ? "side__deal side__deal--now" : "side__deal"}
-          />
-        ))}
-      </ol>
+      <div className="side__dealsrow">
+        <ol className="side__deals" aria-hidden>
+          {Array.from({ length: DEALERSHIPS }, (_, i) => (
+            <li
+              key={i}
+              className={i + 1 < deal ? "side__deal side__deal--done" : i + 1 === deal ? "side__deal side__deal--now" : "side__deal"}
+            />
+          ))}
+        </ol>
+        <Gems run={view.run} />
+      </div>
     </Card>
   );
 }

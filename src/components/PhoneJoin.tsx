@@ -20,6 +20,7 @@ import type { Progress } from "@/server/progress";
 import type { DeviceView } from "@/server/runs";
 import { AchievementBoard, PerkList } from "./Achievements";
 import { AchievementToasts } from "./AchievementToasts";
+import { CharmPick } from "./Charms";
 import { CodexButton } from "./Codex";
 import { ObjectiveList, ProgressTotals } from "./Objectives";
 import { Parlor } from "./Parlor";
@@ -168,7 +169,11 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
           </SettingsMenu>
         </div>
         {run ? (
-          <Shop run={run} busy={api.busy} onBuy={(upgrade) => void api.act({ type: "buy", upgrade })} />
+          <>
+            <CharmPick run={run} busy={api.busy} onChoose={(charm) => void api.act({ type: "charm", charm })} />
+            {/* One thing to decide at a time: there is not the height for both. */}
+            {run.charm ? <Shop run={run} busy={api.busy} onBuy={(upgrade) => void api.act({ type: "buy", upgrade })} /> : null}
+          </>
         ) : (
           <>
             <p className="notice__text">
@@ -192,10 +197,10 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
           <button
             type="button"
             className="btn btn--primary btn--deal"
-            disabled={api.busy}
+            disabled={api.busy || !run.charm}
             onClick={() => void api.act({ type: "advance" })}
           >
-            Start round 1
+            {run.charm ? "Start round 1" : "Choose a perk to start"}
           </button>
           <Parlor run={run} openedAt={display.tableTalk === "on" ? openedAt : null} keep={4} />
           <h2 className="phone-join__heading">Round 1 asks for</h2>

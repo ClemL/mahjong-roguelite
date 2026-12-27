@@ -1,5 +1,6 @@
 "use client";
 
+import { CHARMS } from "@/game/charms";
 import { type RunView, shopIsOpen } from "@/game/run";
 import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
 
@@ -60,11 +61,22 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
   );
 }
 
-/** What the run has bought so far. Nothing at all until something has been. */
+/** The perk the run was started with, and what it has bought so far. */
 export function UpgradeList({ run, compact = false }: { run: RunView; compact?: boolean }) {
-  if (run.upgrades.length === 0) return null;
+  if (run.upgrades.length === 0 && !run.charm) return null;
   return (
-    <ul className={compact ? "upgrades upgrades--compact" : "upgrades"} aria-label="Your upgrades">
+    <ul className={compact ? "upgrades upgrades--compact" : "upgrades"} aria-label="Your perk and upgrades">
+      {run.charm ? (
+        <li className="upgrade upgrade--charm">
+          <span className="upgrade__zh" aria-hidden>
+            {CHARMS[run.charm].chinese}
+          </span>
+          <span className="upgrade__text">
+            <span className="upgrade__name">{CHARMS[run.charm].name}</span>{" "}
+            <span className="upgrade__detail">Perk · {CHARMS[run.charm].detail}</span>
+          </span>
+        </li>
+      ) : null}
       {run.upgrades.map((id) => {
         const { name, chinese, detail } = UPGRADES[id];
         return (

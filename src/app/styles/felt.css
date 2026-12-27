@@ -346,6 +346,25 @@
   transform: translateX(-50%);
 }
 
+/* An opponent about to win: just under the middle, since the tile they would win on lies in it. */
+.felt__threat {
+  position: absolute;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--modal-bg);
+  border: 2px solid var(--gold);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.35;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .felt--matching .discards .tile,
   .felt--matching .rack .tile,

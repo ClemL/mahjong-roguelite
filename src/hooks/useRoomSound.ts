@@ -69,6 +69,9 @@ export function useRoomSound(view: RoomView | null): SoundToggle {
     let cue: SoundName | null = null;
     if (view.phase === "handOver" && before.phase !== "handOver") {
       cue = view.result?.type !== "win" ? "washout" : signatureMoment(view.result) ? "flourish" : "win";
+    } else if (view.threat && !before.threat) {
+      // Something to answer, so it sounds like it.
+      cue = "claim";
     } else if (kongs(view) > kongs(before)) {
       cue = "kong";
     } else if (melds(view) > melds(before)) {

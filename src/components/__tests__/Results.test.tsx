@@ -153,13 +153,13 @@ describe("the table's hand result", () => {
     expect(screen.getByText("The deal is back with you. That was the last hand of the round.")).toBeTruthy();
   });
 
-  it("says when an objective has been missed for good, and ends the round there", () => {
+  it("says when an objective has been missed for good, and plays the round out all the same", () => {
     feltSize();
     const base = discardWin(tableView(dealt()));
     const lost: RoomView = { ...base, run: { ...base.run!, roundLost: true } };
     render(<TableTop api={fakeApi(lost)} view={lost} sound={sound} />);
-    expect(screen.getAllByRole("button", { name: "End the round" })).toHaveLength(2);
-    expect(screen.getByText("An objective can no longer be met, so the round ends here.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Next hand" })).toHaveLength(2);
+    expect(screen.getByText("An objective can no longer be met. The round plays on, and the run ends with it.")).toBeTruthy();
   });
 });
 

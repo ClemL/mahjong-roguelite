@@ -6,10 +6,14 @@
  * dealt once — more hands than four, since East winning keeps the deal. Each
  * round is an engine game of its own, one wind long: chips, hand numbers and
  * counts start afresh. The objectives do not: each round takes the last one's
- * and raises two, or adds one and raises another. Missing any ends the run.
+ * and raises two, or adds one and raises another. They are judged when the
+ * round is over, and missing any then ends the run.
  *
- * A run that starts with chips from achievements opens on the shop, if they
- * would buy anything in it, before the first round is dealt.
+ * Before the first round is dealt the player chooses one of three perks for
+ * the run. One that starts with chips from achievements has the shop open
+ * beside them, if they would buy anything in it.
+ *
+ * Every round also brings gems, each of which turns a computer's win away.
  *
  * The chips a cleared round is finished with go into the player's purse, to be
  * spent in the shop that is open until the next round is dealt. What it sells
@@ -25,6 +29,7 @@ import {
   WHALE_FAAN,
   perksOf,
 } from "./achievements";
+import { type CharmId, ENVELOPE_CHIPS, JEWEL_GEMS, drawCharms } from "./charms";
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
@@ -32,7 +37,7 @@ import { SIGNS } from "./opponents";
 import { type ParlorView, drawTalk, openingTalk, rebuiltBy } from "./parlor";
 import { NO_PERKS, type Perks } from "./perks";
 import { type Chapter, STORY_ROUNDS, chapterOf, tableOf } from "./story";
-import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
+import { DEFAULT_RULES, GEMS_PER_ROUND, STARTING_CHIPS } from "./rules";
 import { type Seat, WINDS } from "./tiles";
 import { UPGRADE_IDS, type UpgradeId, drawOffers, priceOf } from "./upgrades";
 
@@ -40,7 +45,7 @@ import { UPGRADE_IDS, type UpgradeId, drawOffers, priceOf } from "./upgrades";
 export const ROUNDS_TO_WIN = STORY_ROUNDS;
 
 /**
- * `opening` is the shop before round 1, with nothing dealt yet. `cleared` is
+ * `opening` is before round 1, with a perk to choose and nothing dealt yet. `cleared` is
  * between rounds, waiting for the next to be dealt. `lost` is an objective
  * missed; `abandoned` is a run given up.
  */
@@ -92,6 +97,12 @@ export interface Run {
   past?: Past | null;
   /** What that gave the run. Settled at the start, so nothing about a run changes under it. */
   perks?: Perks;
+  /** Gems in hand. What a round leaves unspent is kept. Missing from runs begun before there were any. */
+  gems?: number;
+  /** The perks put out before round 1. Missing from runs begun before there were any. */
+  charms?: CharmId[];
+  /** The one the player chose. */
+  charm?: CharmId | null;
 }
 
 /** The run as its screens see it. */
@@ -105,10 +116,7 @@ export interface RunView {
   /** All of the rounds it takes have been cleared, however the run ends after that. */
   won: boolean;
   objectives: ObjectiveProgress[];
-  /**
-   * An objective has been missed with hands still to play: the round ends with
-   * this hand's result.
-   */
+  /** An objective can no longer be met. The round is played out all the same, and judged when it is over. */
   roundLost: boolean;
   rounds: RoundRecord[];
   purse: number;
@@ -124,6 +132,10 @@ export interface RunView {
   pastUnread: boolean;
   /** Everybody they have met and everything they have bought, in this run or before it. */
   found: Found;
+  gems: number;
+  /** The perks to choose from, while there is still time to. */
+  charms: CharmId[];
+  charm: CharmId | null;
 }
 
 function mix(seed: number, n: number): number {
@@ -141,7 +153,7 @@ export function newRun(seed: number, profile: string | null, now: number, past?:
     startedAt: now,
     endedAt: null,
     round: 1,
-    status: "playing",
+    status: "opening",
     objectives: drawObjectives(seed, 1),
     rounds: [],
     purse: perks.chips,
@@ -149,6 +161,9 @@ export function newRun(seed: number, profile: string | null, now: number, past?:
     offers: [],
     past,
     perks,
+    gems: 0,
+    charms: drawCharms(seed),
+    charm: null,
   };
 }
 
@@ -159,6 +174,7 @@ export function createRound(run: Run, seat: Seat): GameState {
     config: { ...DEFAULT_RULES, rounds: 1 },
     humanSeat: seat,
     upgrades: run.upgrades,
+    charm: run.charm,
     roundWind: WINDS[(run.round - 1) % WINDS.length],
   });
 }
@@ -202,12 +218,12 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
     return;
   }
   // Finished in debt, there is nothing to bring away, but nothing is owed either.
-  run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
+  run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]) + (run.charm === "envelope" ? ENVELOPE_CHIPS : 0);
   run.shopOpenedAt = now;
   run.offers = drawOffers(run.seed, run.round, run.upgrades, run.perks);
 }
 
-/** The shop is open: between rounds, or before the first. */
+/** Nothing is being played, so the shop may be open: between rounds, or before the first. */
 export function shopIsOpen({ status }: Pick<Run, "status">): boolean {
   return status === "cleared" || status === "opening";
 }
@@ -221,20 +237,34 @@ export function isUnderWay(run: Pick<Run, "status">): boolean {
  * Open the shop before round 1, if there is anything in it the run's starting
  * chips would buy. If not it stays shut, and they wait for the first round's.
  */
-export function openShop(run: Run, now: number): boolean {
+export function openShop(run: Run, now: number): void {
   // Round 0's stock, so what round 1's shop has does not depend on this one.
   const offers = drawOffers(run.seed, 0, run.upgrades, run.perks);
-  if (!offers.some((id) => priceOf(id, run.perks?.discount) <= run.purse)) return false;
-  run.status = "opening";
+  if (!offers.some((id) => priceOf(id, run.perks?.discount) <= run.purse)) return;
   run.offers = offers;
   run.shopOpenedAt = now;
-  return true;
 }
 
-/** Shut the opening shop, for round 1 to be dealt. */
+/** Why this perk cannot be chosen, or null if it can. Until round 1 is dealt the choice can be changed. */
+export function charmRefusal(run: Pick<Run, "status" | "charms">, id: CharmId): string | null {
+  if (run.status !== "opening") return "A perk is chosen before round 1";
+  return run.charms?.includes(id) ? null : "That perk is not one of the three";
+}
+
+/** A perk is still to be chosen before round 1 can be dealt. */
+export function charmDue(run: Pick<Run, "status" | "charms" | "charm">): boolean {
+  return run.status === "opening" && Boolean(run.charms?.length) && !run.charm;
+}
+
+function giveGems(run: Run): void {
+  run.gems = (run.gems ?? 0) + GEMS_PER_ROUND + (run.charm === "jewel" ? JEWEL_GEMS : 0);
+}
+
+/** Put the perks and the opening shop away, for round 1 to be dealt. */
 export function beginRounds(run: Run): void {
   run.status = "playing";
   run.offers = [];
+  giveGems(run);
 }
 
 /** Why this upgrade cannot be bought right now, or null if it can. */
@@ -256,6 +286,7 @@ export function nextRound(run: Run): void {
   run.status = "playing";
   run.offers = [];
   run.objectives = drawObjectives(run.seed, run.round, run.objectives);
+  giveGems(run);
 }
 
 export function abandonRun(run: Run, seat: Seat, state: GameState, stats: GameStats, now: number): void {
@@ -280,7 +311,8 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     purse: run.purse,
     upgrades: run.upgrades,
     offers: shopIsOpen(run) ? run.offers : [],
-    parlor: shopIsOpen(run)
+    // Before round 1 there is only talk if there is a shop for it to be about.
+    parlor: shopIsOpen(run) && run.offers.length > 0
       ? {
           talk: run.status === "opening" ? openingTalk(run) : drawTalk(run),
           rebuilt: rebuiltBy(run, run.status === "opening" ? 0 : run.round),
@@ -291,6 +323,9 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     past: run.past ?? null,
     pastUnread: run.past === null,
     found: allFound([run.past?.found, foundIn(run)]),
+    gems: run.gems ?? 0,
+    charms: run.status === "opening" ? (run.charms ?? []) : [],
+    charm: run.charm ?? null,
   };
 }
 

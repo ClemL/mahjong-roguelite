@@ -14,18 +14,26 @@ import {
   type HandResult,
   type LogEntry,
   type Phase,
+  type TradeOption,
   type TurnActions,
   advanceTurn,
   answerClaim,
+  canRedraw,
+  canSwap,
   claimTurn,
   createGame,
   declareAddedKong,
   declareConcealedKong,
   declareSelfDraw,
   discard,
+  dismissWin,
   liveTiles,
   nextHand,
+  redraw,
   resolveClaims,
+  selfDrawScore,
+  tradeOptions,
+  tradeSet,
   turnActions,
 } from "./engine";
 import { needsTurnAdvance, stepAiTurn } from "./controller";
@@ -43,17 +51,19 @@ import {
   buyRefusal,
   buyUpgrade,
   beginRounds,
+  charmDue,
+  charmRefusal,
   createRound,
   newRun,
   isUnderWay,
   nextRound,
   openShop,
-  roundIsLost,
   runView,
   runWon,
   settleRound,
 } from "./run";
 import { OPPONENTS as CAST, type Form, type Sign } from "./opponents";
+import { isCharmId } from "./charms";
 import { tableOf } from "./story";
 import { isUpgradeId } from "./upgrades";
 
@@ -175,6 +185,19 @@ export interface DbInfo {
   expires: string | null;
 }
 
+/** A computer about to win, held until the player spends a gem on it or lets it stand. Everybody can see it. */
+export interface Threat {
+  seat: Seat;
+  faan: number;
+  /** What it would win on. */
+  tile: TileCode;
+  /** Whose discard or kong that is, or null for its own draw. */
+  from: Seat | null;
+  robbing: boolean;
+  /** The chips it would cost the player. */
+  cost: number;
+}
+
 export interface Room {
   id: string;
   /** Bumped on every mutation; clients poll against it. */
@@ -227,6 +250,8 @@ export interface Room {
   } | null;
   /** When the hand was paused, if it is. Nothing moves while it is set. */
   paused: { at: number } | null;
+  /** The win waiting on the player's word, if there is one. Missing from tables set up before there were gems. */
+  threat?: Threat | null;
   /** Finished rounds the regular database has not taken yet; see the service. */
   unsaved: boolean;
 }
@@ -280,6 +305,10 @@ export interface RoomView {
     declared: Seat[];
   } | null;
   actions: TurnActions | null;
+  /** A computer about to win, while the player decides whether a gem is worth it. */
+  threat: Threat | null;
+  /** What the player's perk lets them do right now, for their phone only. */
+  charmMoves: { trades: TradeOption[]; redraw: boolean } | null;
   settings: RoomSettings;
   /** The newest discard this hand, still shown after the next player draws. */
   lastPlayed: { tile: Tile; from: Seat } | null;
@@ -368,6 +397,7 @@ export function dealShowMs(state: GameState): number {
 function beginHand(room: Room, now: number): void {
   room.claimAnswer = null;
   room.takeBack = null;
+  room.threat = null;
   room.lastStepAt = now + dealShowMs(room.state);
 }
 
@@ -387,7 +417,7 @@ function isDealt({ run }: Room): boolean {
   return run !== null && run.status !== "opening";
 }
 
-/** Start a run from round 1, or from the shop before it for a player with chips to spend, dropping whatever run was over. */
+/** Start a run, dropping whatever run was over. Nothing is dealt until a perk has been chosen for it. */
 export function startRun(room: Room, seed: number, now: number, past?: Past | null): void {
   if (!room.player) throw new RoomError("Scan the code with your phone to sit down first");
   if (room.run && isUnderWay(room.run)) {
@@ -395,12 +425,13 @@ export function startRun(room: Room, seed: number, now: number, past?: Past | nu
   }
   room.run = newRun(seed, room.player.profile, now, past);
   room.achievements = [];
-  if (!openShop(room.run, now)) return dealRound(room, now);
-  // Nothing is dealt while it is open, and nothing is left on the table of the run before.
+  openShop(room.run, now);
+  // Nothing is left on the table of the run before.
   room.state = createGame({ seed, humanSeat: PLAYER_SEAT, deal: false });
   room.stats = emptyStats();
   room.claimAnswer = null;
   room.takeBack = null;
+  room.threat = null;
   room.lastPlayed = null;
   room.paused = null;
 }
@@ -414,18 +445,13 @@ export function advance(room: Room, now: number): void {
   if (!room.player) throw new RoomError("Scan the code with your phone to carry on");
   if (!run) throw new RoomError("Start a run first");
   if (run.status === "opening") {
+    if (charmDue(run)) throw new RoomError("Choose a perk first");
     beginRounds(run);
     dealRound(room, now);
     return;
   }
   if (state.phase === "handOver") {
-    // An objective that can no longer be met ends the round where it stands:
-    // there is nothing left to play it for.
-    if (roundIsLost(run, PLAYER_SEAT, state, room.stats)) {
-      room.state = { ...state, phase: "gameOver" };
-    } else {
-      room.state = nextHand(state);
-    }
+    room.state = nextHand(state);
     if (room.state.phase === "gameOver") {
       settleRound(run, PLAYER_SEAT, room.state, room.stats, now);
       noteGame(room);
@@ -440,6 +466,16 @@ export function advance(room: Room, now: number): void {
     return;
   }
   throw new RoomError(state.phase === "gameOver" ? "This run is over" : "The hand is still being played");
+}
+
+/** Choose the run's perk, or think again, until round 1 is dealt. Either screen may. */
+export function chooseCharm(room: Room, id: unknown): void {
+  if (!room.player) throw new RoomError("Scan the code with your phone to carry on");
+  if (!room.run) throw new RoomError("Start a run first");
+  if (!isCharmId(id)) throw new RoomError("There is no such perk", 400);
+  const refused = charmRefusal(room.run, id);
+  if (refused) throw new RoomError(refused);
+  room.run.charm = id;
 }
 
 /** Buy something from the shop, which either screen may do: the chips are the player's all the same. */
@@ -461,6 +497,7 @@ export function giveUp(room: Room, now: number): void {
   room.state = { ...room.state, phase: "gameOver" };
   room.claimAnswer = null;
   room.takeBack = null;
+  room.threat = null;
   room.paused = null;
 }
 
@@ -494,9 +531,10 @@ export function isOpeningTurn(state: GameState): boolean {
   );
 }
 
-/** The table is waiting on the player: for their answer to a discard, or for their turn. */
+/** The table is waiting on the player: for their answer to a discard or to a computer's win, or for their turn. */
 export function waitingOnPlayer(room: Room): boolean {
   if (!room.run) return false;
+  if (room.threat) return true;
   const { state } = room;
   if (state.phase === "claiming") return askedPlayer(room);
   // A discard waiting to be passed on is not the next person's move yet.
@@ -509,6 +547,48 @@ function askedPlayer(room: Room): boolean {
   return room.claimAnswer?.discard !== room.state.lastDiscard?.tile.id;
 }
 
+/** There is a gem to spend on a win, and a tile in the wall to swap for the one it is on. */
+function canDismiss(room: Room): boolean {
+  return (room.run?.gems ?? 0) > 0 && canSwap(room.state);
+}
+
+/** The table once a computer has been let win on what it is waiting to win on. */
+function letWin(state: GameState, seat: Seat): GameState {
+  return state.phase === "claiming" ? answerClaim(state, seat, "win") : declareSelfDraw(state, seat);
+}
+
+/** A computer's win, held for the player to say what becomes of it. */
+function threatOf(state: GameState, seat: Seat, faan: number): Threat {
+  const settled = letWin(state, seat);
+  const thrown = state.phase === "claiming" ? state.lastDiscard : null;
+  const drawn = state.players[seat].hand.find((t) => t.id === state.drawnTileId);
+  return {
+    seat,
+    faan,
+    tile: (thrown?.tile ?? drawn!).code,
+    from: thrown?.from ?? null,
+    robbing: thrown !== null && state.robbingKongTile !== null,
+    cost: Math.max(0, state.scores[PLAYER_SEAT] - settled.scores[PLAYER_SEAT]),
+  };
+}
+
+/** Spend a gem on the win being held, or let it stand. */
+function answerThreat(room: Room, dismiss: boolean, now: number): void {
+  const { threat } = room;
+  if (!threat) throw new RoomError("Nobody is about to win");
+  if (dismiss) {
+    if (!canDismiss(room)) throw new RoomError("You have no gem to spend");
+    room.run!.gems! -= 1;
+    room.state = dismissWin(room.state, threat.seat, PLAYER_SEAT);
+  } else {
+    room.state = letWin(room.state, threat.seat);
+  }
+  room.threat = null;
+  room.claimAnswer = null;
+  room.lastStepAt = now;
+  notePlayed(room);
+}
+
 /** What the player can do from their phone, besides sitting down and moving the run on. */
 export type PlayerAction =
   | { type: "discard"; tileId: string }
@@ -516,6 +596,11 @@ export type PlayerAction =
   | { type: "kong"; kind: "concealed" | "added"; code: TileCode }
   | { type: "win" }
   | { type: "takeBack" }
+  /** A computer is about to win: spend a gem to turn it away, or let it stand. */
+  | { type: "threat"; dismiss: boolean }
+  /** What the run's perk may allow: swapping a chow just made, or a tile just drawn. */
+  | { type: "trade"; seat: Seat; index: number }
+  | { type: "redraw" }
   /** The phone saying which assists it has on. */
   | { type: "assist"; takeBack: boolean };
 
@@ -530,6 +615,8 @@ export function play(room: Room, action: PlayerAction, now: number): void {
   if (!isDealt(room)) throw new RoomError("Nothing has been dealt yet");
   if (room.paused) throw new RoomError("The table is paused");
 
+  if (action.type === "threat") return answerThreat(room, action.dismiss === true, now);
+  if (room.threat) throw new RoomError("Somebody is about to win. Answer that first");
   if (action.type === "claim") {
     const turn = claimTurn(room.state);
     if (turn?.seat !== PLAYER_SEAT) throw new RoomError("There is nothing for you to claim");
@@ -559,6 +646,14 @@ export function play(room: Room, action: PlayerAction, now: number): void {
       break;
     case "win":
       room.state = declareSelfDraw(before, PLAYER_SEAT);
+      break;
+    case "trade":
+      room.state = tradeSet(before, PLAYER_SEAT, action.seat, action.index);
+      if (room.state === before) throw new RoomError("That set cannot be swapped for");
+      break;
+    case "redraw":
+      room.state = redraw(before, PLAYER_SEAT);
+      if (room.state === before) throw new RoomError("You cannot draw again now");
       break;
     default:
       throw new RoomError("That is not a move", 400);
@@ -615,7 +710,7 @@ export function nextMoveAt(room: Room): number {
 function step(room: Room, now: number): boolean {
   if (room.player) room.state.players[PLAYER_SEAT].isHuman = true;
   notePlayed(room);
-  if (standsStill(room)) return false;
+  if (standsStill(room) || room.threat) return false;
   const rng = createRng(room.rngSeed);
   for (let i = 0; i < room.rngCalls; i++) rng.next();
 
@@ -654,7 +749,14 @@ function step(room: Room, now: number): boolean {
         // Spent: the same discard can come back to them, once a stronger claim has been passed.
         room.claimAnswer = null;
       } else {
-        move(answerClaim(state, turn.seat, strategy.chooseClaim(state, turn.seat, turn.options, rng)?.id ?? null));
+        const choice = strategy.chooseClaim(state, turn.seat, turn.options, rng);
+        // Once somebody has won on the tile, a table that pays every winner has nothing left to turn away.
+        if (choice?.type === "win" && canDismiss(room) && !state.claimedWins?.length) {
+          room.threat = threatOf(state, turn.seat, choice.score!.scoredFaan);
+          changed = true;
+          break;
+        }
+        move(answerClaim(state, turn.seat, choice?.id ?? null));
       }
       // A claim is a move of its own: the table shows the discard landing and
       // then crossing to its new set, so the claimant's next discard waits a
@@ -675,6 +777,13 @@ function step(room: Room, now: number): boolean {
     // The computer's turn, at the table's pace.
     const due = room.lastStepAt + pace;
     if (now < due) break;
+    const winning = selfDrawScore(state, state.turn);
+    if (winning && canDismiss(room)) {
+      room.threat = threatOf(state, state.turn, winning.scoredFaan);
+      room.lastStepAt = due;
+      changed = true;
+      break;
+    }
     const next = stepAiTurn(state, rng, strategy);
     if (next === state) break;
     move(next);
@@ -739,6 +848,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
           ? { kind: "human", name: room.player.name }
           : { kind: "open", name: null },
   }));
+  const threat = room.threat ?? null;
   const asked = room.run !== null && state.phase === "claiming" && askedPlayer(room);
 
   return {
@@ -765,9 +875,11 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
     history: state.history,
     log: phone ? recentPlays(state) : state.log,
     config: state.config,
-    awaitingClaimSeats: asked ? [PLAYER_SEAT] : [],
+    awaitingClaimSeats: asked || threat ? [PLAYER_SEAT] : [],
     claim: phone && asked ? { options: claimTurn(state)!.options, declared: state.claimedWins ?? [] } : null,
     actions: phone ? turnActions(state, PLAYER_SEAT) : null,
+    threat,
+    charmMoves: phone ? { trades: tradeOptions(state, PLAYER_SEAT), redraw: canRedraw(state, PLAYER_SEAT) } : null,
     settings: room.settings,
     lastPlayed:
       room.lastPlayed && room.lastPlayed.hand === state.handNumber
