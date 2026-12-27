@@ -28,7 +28,7 @@ describe("every way through a story", () => {
         expect(Boolean(scene.epilogue), name).toBe(i === STORY_ROUNDS - 1);
       }
     }
-    expect(new Set(PATHS.map((p) => p.scenes[5].epilogue!.text)).size).toBe(PATHS.length);
+    expect(new Set(PATHS.map((p) => p.scenes[STORY_ROUNDS - 1].epilogue!.text)).size).toBe(PATHS.length);
   });
 
   it("gives lines only to the three at the table, two of them at least", () => {
@@ -55,11 +55,11 @@ describe("every way through a story", () => {
       for (const [i, scene] of scenes.entries())
         for (const { sign, form } of scene.table) {
           const rank = RANK[form ?? "none"];
-          expect(form === "demon", `${name} round ${i + 1}`).toBe(i === 5 && sign === scene.table[2].sign);
+          expect(form === "demon", `${name} round ${i + 1}`).toBe(i === STORY_ROUNDS - 1 && sign === scene.table[2].sign);
           if (form === "demon") expect(reached.get(sign) ?? 0, name).toBe(0);
           else expect(rank, `${name} round ${i + 1} ${sign}`).toBeGreaterThanOrEqual(reached.get(sign) ?? 0);
-          // The second upgrade is not seen before round 4.
-          if (form === "neon") expect(i, name).toBeGreaterThanOrEqual(3);
+          // The second upgrade is not seen before round 5.
+          if (form === "neon") expect(i, name).toBeGreaterThanOrEqual(4);
           reached.set(sign, rank);
         }
     }
@@ -80,37 +80,39 @@ describe("where a run is in its story", () => {
     expect(storyOf(9)).toBe(storyOf(9));
   });
 
-  it("turns on how rounds 2 and 5 were played, and on nothing else", () => {
+  it("turns on how rounds 3 and 7 were played, and on nothing else", () => {
     for (const id of STORY_IDS) {
       const seed = seedOf(id);
       const table = (round: number, ...well: boolean[]) => tableOf({ seed, round, rounds: rounds(...well) });
-      expect(table(3, false, true)).toEqual(STORIES[id].yes.scenes[0].table);
-      expect(table(3, true, false)).toEqual(STORIES[id].no.scenes[0].table);
-      expect(table(6, false, true, false, false, true)).toEqual(STORIES[id].yes.yes.table);
-      expect(table(6, false, true, true, true, false)).toEqual(STORIES[id].yes.no.table);
-      expect(table(6, true, false, true, true, true)).toEqual(STORIES[id].no.yes.table);
+      const run = (first: boolean, second: boolean) => rounds(!first, !first, first, !second, !second, !second, second);
+      const ended = (first: boolean, second: boolean) => tableOf({ seed, round: 8, rounds: run(first, second) });
+      expect(table(4, false, false, true)).toEqual(STORIES[id].yes.scenes[0].table);
+      expect(table(4, true, true, false)).toEqual(STORIES[id].no.scenes[0].table);
+      expect(ended(true, true)).toEqual(STORIES[id].yes.yes.table);
+      expect(ended(true, false)).toEqual(STORIES[id].yes.no.table);
+      expect(ended(false, true)).toEqual(STORIES[id].no.yes.table);
     }
   });
 
   it("does not let on which way it will go", () => {
-    expect(chapterOf({ seed: 3, round: 2, rounds: rounds(true, true) })).toMatchObject({ first: false, second: false });
-    expect(chapterOf({ seed: 3, round: 5, rounds: rounds(true, true, true, true, true) })).toMatchObject({ first: true, second: false });
+    expect(chapterOf({ seed: 3, round: 3, rounds: rounds(true, true, true) })).toMatchObject({ first: false, second: false });
+    expect(chapterOf({ seed: 3, round: 7, rounds: rounds(true, true, true, true, true, true, true) })).toMatchObject({ first: true, second: false });
   });
 
   it("is over after the last round, when everyone else comes round, with a boss who was never upgraded", () => {
     for (let seed = 1; seed < 100; seed += 1) {
-      const run = (round: number) => ({ seed, round, rounds: rounds(true, seed % 2 === 0, true, true, seed % 3 === 0) });
-      expect(chapterOf(run(7))).toBeNull();
+      const run = (round: number) => ({ seed, round, rounds: rounds(true, true, seed % 2 === 0, true, true, true, seed % 3 === 0) });
+      expect(chapterOf(run(9))).toBeNull();
       const machines = new Set<string>();
       const bosses = new Set<string>();
-      for (let round = 1; round <= 18; round += 1) {
+      for (let round = 1; round <= 20; round += 1) {
         const table = tableOf(run(round));
         expect(new Set(table.map((r) => r.sign)).size).toBe(3);
         for (const { sign, form } of table) if (form === "demon") bosses.add(sign); else if (form) machines.add(sign);
-        if (round > 6) expect(table.map((r) => r.form)).toEqual(["neon", "neon", "demon"]);
+        if (round > STORY_ROUNDS) expect(table.map((r) => r.form)).toEqual(["neon", "neon", "demon"]);
       }
       expect([...bosses].filter((b) => machines.has(b))).toEqual([]);
-      for (const from of [7, 11]) expect(new Set([0, 1, 2, 3].flatMap((i) => tableOf(run(from + i)).map((r) => r.sign))).size).toBe(12);
+      for (const from of [9, 13]) expect(new Set([0, 1, 2, 3].flatMap((i) => tableOf(run(from + i)).map((r) => r.sign))).size).toBe(12);
     }
   });
 });
@@ -120,8 +122,8 @@ describe("a story at the table", () => {
 
   it("is told the same on both screens, by whoever has the line, in the form they have come to", () => {
     const room = dealt(42, NOW);
-    room.run!.round = 6;
-    room.run!.rounds = rounds(true, true, true, true, true);
+    room.run!.round = STORY_ROUNDS;
+    room.run!.rounds = rounds(true, true, true, true, true, true, true);
     const [table, phone] = [viewFor(room, "table", NOW), viewFor(room, "player", NOW)];
     const scene = STORIES[storyOf(room.run!.seed)].yes.yes;
     const said = openingLines(table);
@@ -136,7 +138,7 @@ describe("a story at the table", () => {
 
   it("ends with its last line only if the last round is cleared", () => {
     const room = dealt(42, NOW);
-    room.run!.round = 6;
+    room.run!.round = STORY_ROUNDS;
     const view = viewFor(room, "table", NOW);
     const over = (status: "cleared" | "lost"): RoomView => ({ ...view, phase: "gameOver", run: { ...view.run!, status } });
     expect(roundRemark(over("cleared"))).toMatchObject({ moment: "story", text: STORIES[storyOf(room.run!.seed)].no.no.epilogue!.text });
@@ -145,7 +147,7 @@ describe("a story at the table", () => {
 
   it("gives way to introductions once it is over", () => {
     const room = dealt(42, NOW);
-    room.run!.round = 7;
+    room.run!.round = STORY_ROUNDS + 1;
     expect(openingLines(viewFor(room, "table", NOW)).map((r) => r.moment)).toEqual(["hello", "hello", "hello"]);
   });
 });

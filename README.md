@@ -26,7 +26,7 @@ there, and everything about playing with other people is gone.
    three. Every later round keeps those and either raises two of them, or adds a
    new one and raises another; the list marks which are new or raised. A miss ends the run; if an objective can no
    longer be met, the round ends after that hand rather than playing on.
-6. **Six rounds win the run**, and tell its story. You can stop there or carry on for as long as
+6. **Eight rounds win the run**, and tell its story. You can stop there or carry on for as long as
    you last.
 
 ### The shop
@@ -37,6 +37,10 @@ drawn from the run's seed, and never one you own. Buy as many as the purse
 allows; what is left is kept. They last for the run, and the next round still
 opens on 100 chips each. No upgrade carries over to another run; what your
 [achievements](#achievements) unlock does.
+
+It also opens **before round 1** for a player whose achievements gave them chips
+enough to buy something in it, with round 1's objectives beside it to shop
+against. Anyone else goes straight to the deal.
 
 | Upgrade | Adds | Chips |
 | --- | --- | --- |
@@ -94,12 +98,12 @@ unlocks something for good, from the next run on:
 | 🎩 Hat Trick | Win 3 hands in one round | Better odds of rare upgrades |
 | 🐋 Whale | Win a hand worth 8 faan or more | Better odds of rare upgrades |
 | 💎 Rare Find | Buy a rare or legendary upgrade | Better odds of rare upgrades |
-| ⛰️ Halfway House | Clear 3 rounds in one run | +1 upgrade in every shop |
+| ⛰️ Halfway House | Clear 4 rounds in one run | +1 upgrade in every shop |
 | 🧧 Good Customer | Own 4 upgrades in one run | 10% off in the shop |
 
 They add up: with all sixteen a run starts with 170 chips, the shop puts out four
 upgrades at 10% off, and the odds are 35% rare and 11% legendary, five points and
-two for each step. The starting chips go into the purse for the first shop, not onto the table:
+two for each step. The starting chips go into the purse, to spend before round 1, not onto the table:
 every round is still scored from 100 each, which the objectives read.
 
 What was earned is saved with each run and added up when a run starts, so runs
@@ -117,11 +121,11 @@ the run's story, and they change as it goes on:
 | --- | --- |
 | As they are | Everyone, until something is done to them |
 | First upgrade, **Furnace** | From round 2 |
-| Second upgrade, **Neon** | From round 4 |
-| Boss, the **Demon** | Round 6, the last |
+| Second upgrade, **Neon** | From round 5 |
+| Boss, the **Demon** | Round 8, the last |
 
 The boss is always somebody the run never fitted with machinery. Carried on past
-round 6, two in Neon and a Demon sit down each round, everybody once every four.
+round 8, two in Neon and a Demon sit down each round, everybody once every four.
 
 | <img src="public/opponents/furnace/tiger.webp" width="180" alt="Marshal Hu with riveted iron arms, a lens for an eye and smokestacks"><br>**Furnace** | <img src="public/opponents/neon/monkey.webp" width="180" alt="Trickster Hou with a glowing visor, circuit arms and cables"><br>**Neon** | <img src="public/opponents/demon/ox.webp" width="180" alt="Old Niu cracked with fire, flames behind"><br>**Demon** |
 | :---: | :---: | :---: |
@@ -160,18 +164,18 @@ node scripts/portraits/render.mjs
 
 ### The stories
 
-Each run tells one of three stories over its six rounds, drawn from its seed. The
+Each run tells one of three stories over its eight rounds, drawn from its seed. The
 opponents do all the talking; you never have a line and are never asked for one.
 A story turns twice on how you played, so each has four endings, twelve in all.
 (Spoilers: which way leads to which boss.)
 
-| Story | After round 2 | After round 5 | Bosses: yes‑yes, yes‑no, no‑yes, no‑no |
+| Story | After round 3 | After round 7 | Bosses: yes‑yes, yes‑no, no‑yes, no‑no |
 | --- | --- | --- | --- |
 | **The Smith’s Bargain** | Did you win two hands or more? | Did you never throw a winning tile? | Old Niu, Uncle Zhu, Uncle Zhu, Old Niu |
-| **The Vermilion Stage** | Did you finish with 100 chips or more? | Did you win on a tile you drew yourself? | Poet Yang, Madam Shé, Poet Yang, Madam Shé |
+| **The Vermilion Stage** | Did you finish with 110 chips or more? | Did you win on a tile you drew yourself? | Poet Yang, Madam Shé, Poet Yang, Madam Shé |
 | **The Empty Throne** | Did you win two hands or more? | Did you win a hand as East? | Captain Gou, Prince Long, Captain Gou, Prince Long |
 
-Clear round 6 and the boss has the last word. The scenes are in
+Clear round 8 and the boss has the last word. The scenes are in
 [`src/game/story.ts`](src/game/story.ts).
 
 ### Objectives
@@ -184,44 +188,56 @@ may ask it:
 
 | Objective | Steps (from round) |
 | --- | --- |
-| Win hands | 1 (R1), 2 (R4), 3 (R7) |
-| Win a hand of this many faan | 2 (R3), 3 (R6), 4 (R8) |
-| Win on tiles you drew | 1 (R5), 2 (R8) |
-| Win while you are East | 1 (R5), 2 (R8) |
+| Win hands | 1 (R1), 2 (R7), 3 (R10) |
+| Win a hand of this many faan | 2 (R3), 3 (R5), 4 (R7) |
+| Win on tiles you drew | 1 (R8), 2 (R11) |
+| Win while you are East | 1 (R8), 2 (R11) |
 | Finish on this many chips | 70, 75 (R1), 80 (R2), then 5 more a round to 110 (R8) |
-| Make sets from discards or kongs | 2, 3 (R1), 4 (R2), 5 (R4), 6 (R6), 7 (R8) |
-| Throw at most this many winning tiles | 4 (R1), 3 (R2), 2 (R3), 1 (R5), 0 (R8) |
+| Make sets from discards or kongs | 2, 3 (R1), 4 (R3), 5 (R5), 6 (R7), 7 (R9) |
+| Throw at most this many winning tiles | 4 (R1), 3 (R2), 2 (R4), 1 (R7), 0 (R10) |
 | Finish in this place or better | 3 (R1), 2 (R5), 1 (R8) |
 
 A run has at most one of the two that lean hardest on luck, winning on your own
 draw and winning as East, until its story is over.
 
 Measured in December 2026 with the Normal computer in the player's chair, which
-plays its hand and ignores the objectives. 1,500 runs' objectives were checked
-against 640 simulated rounds (5.4 hands each on average) without the shop, and
-against about 143 for each round spending on the cheapest upgrades it could
-afford, for a new player and for one with every achievement:
+plays its hand and ignores the objectives. 300 runs' objectives were checked
+against 1,452 simulated rounds without the shop, and against 300 or more for each
+round spending on the cheapest upgrades it could afford, for a new player and for
+one with every achievement, who also shops before round 1:
 
-| Round | 1 | 2 | 3 | 4 | 5 | 6 |
-| --- | --- | --- | --- | --- | --- | --- |
-| Objectives, on average | 3 | 3.6 | 4.1 | 4.7 | 5.2 | 5.6 |
-| Cleared, buying nothing | 77.7% | 72.6% | 62.6% | 45.7% | 28.5% | 18.3% |
-| Cleared, with the shop | 74.6% | 72.1% | 71.4% | 52.0% | 29.8% | 25.3% |
-| Cleared, with every achievement too | 74.2% | 73.8% | 75.1% | 52.8% | 30.2% | 26.0% |
-| Upgrades owned, new player | 0 | 1.4 | 3.3 | 5.3 | 7.5 | 9.6 |
-| Upgrades owned, every achievement | 0 | 3.4 | 5.9 | 8.5 | 11.1 | 13.7 |
-| Faan a win, new player | 1.84 | 2.17 | 2.61 | 2.93 | 3.85 | 4.24 |
-| Faan a win, every achievement | 1.84 | 2.82 | 3.52 | 4.00 | 5.10 | 5.73 |
+| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Objectives, on average | 3 | 3.6 | 4.3 | 5.0 | 5.4 | 5.6 | 5.8 | 6.2 |
+| Cleared, buying nothing | 76.0% | 71.2% | 60.9% | 52.4% | 37.3% | 26.7% | 16.1% | 8.4% |
+| Cleared, with the shop | 76.0% | 74.6% | 65.9% | 64.2% | 59.3% | 50.5% | 40.8% | 25.1% |
+| Cleared, with every achievement too | 78.2% | 75.6% | 68.6% | 64.3% | 65.0% | 58.1% | 42.4% | 23.9% |
+| Upgrades owned, new player | 0 | 1.5 | 3.4 | 5.4 | 7.5 | 9.8 | 12.0 | 14.2 |
+| Upgrades owned, every achievement | 2.5 | 4.8 | 7.2 | 9.6 | 12.2 | 14.8 | 17.1 | 18.9 |
+| Faan a win, new player | 1.86 | 2.15 | 2.53 | 2.96 | 3.68 | 4.31 | 5.30 | 6.09 |
+| Faan a win, every achievement | 2.48 | 3.10 | 3.67 | 4.38 | 5.28 | 6.13 | 7.04 | 7.78 |
 
-Nothing is for sale before round 2, so the gap in round 1 is the noise in the
-smaller samples, and differences of a few points elsewhere are within it too. Multiplied out, that
-is about a 1.1% chance of winning a six-round run without the shop, 1.9% with it
-and 2.2% with every achievement: they make wins bigger, not more frequent, and the
-later objectives ask for both. A person who plays towards the objectives should do
-better; how much better has not been measured.
+Differences of two or three points are within the noise, the opening shop's 76.0%
+to 78.2% in round 1 included: what holds most of round 1 back is winning a hand
+at all, which no upgrade helps with. Multiplied out, that is about a 0.02% chance of winning an
+eight-round run without the shop, 0.7% with it and 1.0% with every achievement.
+A person who plays towards the objectives should do better; how much better has
+not been measured.
+
+The steps were spaced out when a run went from six rounds to eight. Left as they
+were, round 8 was cleared 12% of the time and a run won about 0.03%.
 
 Of the rounds that were cleared, a story's first turn went the first way in
-54–58% without the shop and 57–72% with it, and its second in 45–54% and 42–50%.
+38–58% without the shop and 50–73% with it, and its second in 42–62% and 40–51%.
+
+### The codex
+
+**Codex** is on the start page, in the tablet's controls, and on the phone before
+a run and in its settings during one. It has four pages: how a run goes and what a
+round may ask, the rules with every pattern's faan, every upgrade at the price and
+odds this player gets, and the twelve characters. It gives away nothing of a story.
+Prices, targets and rules are read from the code that uses them; the words are in
+[`src/game/codex.ts`](src/game/codex.ts).
 
 ## What is implemented
 

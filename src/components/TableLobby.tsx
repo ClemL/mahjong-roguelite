@@ -11,6 +11,7 @@ import type { DeviceView } from "@/server/runs";
 import { ROUNDS_TO_WIN } from "@/game/run";
 import { AchievementToasts } from "./AchievementToasts";
 import { ObjectiveList } from "./Objectives";
+import { CodexButton } from "./Codex";
 import { Parlor } from "./Parlor";
 import { QrCode } from "./QrCode";
 import { givenLine } from "./runText";
@@ -112,6 +113,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
             ‹ Start page
           </a>
           <span className="topbar__spacer" />
+          <CodexButton config={view.config} run={view.run} />
           <SettingsMenu sheet={{ title: "Table settings", subtitle: "Before the first round" }}>
             <TableSettings api={api} view={view} sound={sound} appearance={appearance} display={display} />
           </SettingsMenu>

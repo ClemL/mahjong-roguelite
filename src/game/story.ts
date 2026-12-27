@@ -1,6 +1,6 @@
 /**
  * What goes on between the opponents over a run: a few storylines, one to a
- * run, six rounds long, told in what they say to each other as they sit down.
+ * run, eight rounds long, told in what they say to each other as they sit down.
  *
  * The player never says a word and is never asked for one. Twice a story looks
  * at how they played and goes one way or the other, so where it has got to is
@@ -36,24 +36,27 @@ interface Turn {
   asks: (round: RoundRecord) => boolean;
 }
 
-/** `opening` is rounds 1 and 2; then `yes` or `no` for 3 to 5; then one of that branch's two endings. */
+/** `opening` is rounds 1 to 3; then `yes` or `no` for 4 to 7; then one of that branch's two endings. */
 interface Branch {
-  scenes: readonly [Scene, Scene, Scene];
+  scenes: readonly [Scene, Scene, Scene, Scene];
   yes: Scene;
   no: Scene;
 }
 export interface Story {
   title: string;
-  opening: readonly [Scene, Scene];
-  /** Asked of round 2. */
+  opening: readonly [Scene, Scene, Scene];
+  /** Asked of round 3. */
   first: Turn;
   yes: Branch;
   no: Branch;
-  /** Asked of round 5. */
+  /** Asked of round 7. */
   second: Turn;
 }
 
-export const STORY_ROUNDS = 6;
+export const STORY_ROUNDS = 8;
+/** The rounds whose play the two turns look at. */
+const FIRST_TURN = 3;
+const SECOND_TURN = 7;
 
 const FORM_OF: Record<string, Form | undefined> = { f: "furnace", n: "neon", d: "demon" };
 
@@ -75,8 +78,8 @@ function scene(table: string, said: string, epilogue?: string): Scene {
 }
 
 const WON_TWO: Turn = { when: "you won two hands or more", asks: (r) => r.wins >= 2 };
-const AHEAD: Turn = { when: "you finished with 100 chips or more", asks: (r) => r.chips >= 100 };
-// By round 5 a cleared round is a good one, and more so with the shop, so the second turn asks what neither settles.
+const AHEAD: Turn = { when: "you finished with 110 chips or more", asks: (r) => r.chips >= 110 };
+// By round 7 a cleared round is a good one, and more so with the shop, so the second turn asks what neither settles.
 const THREW_NONE: Turn = { when: "you never threw a winning tile", asks: (r) => r.thrown === 0 };
 const OWN_DRAW: Turn = { when: "you won a hand on a tile you drew yourself", asks: (r) => (r.selfDrawn ?? 0) > 0 };
 const WON_AS_EAST: Turn = { when: "you won a hand while you were East", asks: (r) => (r.eastWins ?? 0) > 0 };
@@ -101,6 +104,14 @@ export const STORIES = {
          pig: I cook with fire, Marshal. I don’t let it cook with me.
          tiger: And you, silent one? No opinion? Then watch what iron can do.`,
       ),
+      scene(
+        "tiger:f dog horse",
+        `dog: Marshal, your back is a fire hazard. I have brought a bucket.
+         tiger: Keep your bucket! I won three hands before breakfast!
+         horse: Against who? You were alone in there. I checked before I bet.
+         dog: Old Niu says he only ever meant to build the one.
+         tiger: Because he fears what comes second! Tonight I prove the first!`,
+      ),
     ],
     first: WON_TWO,
     yes: {
@@ -120,6 +131,14 @@ export const STORIES = {
            tiger: Boasting was inefficient. It has been removed.
            dog: Mr. Shu, what exactly did he sign?
            rat: Page nine. The small print. Everyone signs page nine.`,
+        ),
+        scene(
+          "rat:f pig horse:f",
+          `horse: New legs, on credit! I ran straight past the first three payments!
+           rat: They run on my schedule, Rider. That is also on page nine.
+           pig: You haven’t touched your soup, Shu. It was hot when you sat down.
+           rat: I no longer need soup. I do need the building it is made in.
+           pig: My kitchen’s not for sale. …Shu? Why are you smiling?`,
         ),
         scene(
           "rat:n ox horse:f",
@@ -167,6 +186,14 @@ export const STORIES = {
            rat: The city ordered forty sets. Smile, Niu. You are rich.
            ox: Hands I fitted don’t shake mine any more.
            dog: I no longer look the rules up. They are simply here. Always.`,
+        ),
+        scene(
+          "horse:f ox pig",
+          `pig: Sit, Niu. You’re the last one on the street who still takes seconds.
+           ox: Forty sets. I watch them go by the window.
+           horse: I’m forty-one! No brakes! I never thought to ask about brakes!
+           pig: And when they come for my stove?
+           ox: Let them have the stove. Keep the fire. If it’s heavy, I’ll carry it.`,
         ),
         scene(
           "dog:n horse:f pig",
@@ -217,6 +244,14 @@ export const STORIES = {
          monkey: Somebody stole the last page of the script, by the way. Not me. This time.
          snake: How interesting that you should mention it first.`,
       ),
+      scene(
+        "rooster:f pig goat",
+        `pig: Opening night! Two hundred dumplings! Where does everybody want them?
+         rooster: Nowhere near my resonator. Grease gives me an echo.
+         goat: I have an Act One and an Act Two. After that, one blank page, breathing.
+         pig: Is it meant to breathe, Yang?
+         rooster: No matter! Tonight they will look at me, and at nothing else.`,
+      ),
     ],
     first: AHEAD,
     yes: {
@@ -236,6 +271,14 @@ export const STORIES = {
            snake: He is in the prop room, standing very still. I looked.
            pig: You switched him OFF?
            rabbit: The show goes on. Don’t I glow, Uncle? They can see me from the back row.`,
+        ),
+        scene(
+          "monkey:f goat snake",
+          `monkey: Lady Tu gave me new hands! For free! Nobody gives me things!
+           snake: She gave you nothing, dear. The old ones knew where her switch was.
+           goat: I asked for a stagehand. I did not mean it so exactly.
+           monkey: They keep going through my pockets. Is it stealing if they’re mine?
+           snake: Do tell me when they find something.`,
         ),
         scene(
           "rabbit:n monkey:f goat",
@@ -282,6 +325,15 @@ export const STORIES = {
            rooster: APPLAUSE. You see? On cue. Perfect every time.
            pig: That’s not a crowd, Ji. That’s a cupboard.
            rabbit: Hush, dear. He is so happy. And I am next in line.`,
+        ),
+        scene(
+          "rabbit:n goat snake",
+          `rabbit: I glow now, dears. The back row complained, so I had it replaced.
+           snake: I used to hear forty secrets a night in here. Tonight I heard one.
+           goat: Was it mine?
+           snake: It was a cupboard, ticking.
+           rabbit: Cheer up, poet. Nobody walks out any more.
+           goat: Nobody walks in.`,
         ),
         scene(
           "rooster:n monkey:f goat",
@@ -332,6 +384,14 @@ export const STORIES = {
          tiger: Chairs do not ask names.
          monkey: That’s what I said! It said, “Wrong.”`,
       ),
+      scene(
+        "dragon tiger dog",
+        `dragon: The note has a second page. “It will choose. Kindly keep it company.”
+         tiger: It need look no further! I have brought my own cushion!
+         dog: Marshal, please don’t salute the chair. It has started saluting back.
+         tiger: Good manners! I shall promote it!
+         dragon: Father never wrote “kindly” in his life. …Deal the tiles.`,
+      ),
     ],
     first: WON_TWO,
     yes: {
@@ -351,6 +411,14 @@ export const STORIES = {
            monkey: He’s polished that throne four times. With the guard’s own cape!
            dragon: Where is Gou? He is always at the door. It is the one thing I rely on.
            monkey: They told him he wasn’t needed. He’s still standing there.`,
+        ),
+        scene(
+          "snake dragon dog",
+          `dragon: Gou. You are away from the door. You are never away from the door.
+           dog: The Marshal says engines need no guard, Highness. Where do I go?
+           dragon: Go? You are the one thing in this palace that stays where I left it.
+           dog: …Then I’ll go back, Highness. It was calling me anyway.
+           snake: Doors do not call, Captain. …Captain?`,
         ),
         scene(
           "horse:n monkey:f dog",
@@ -399,6 +467,14 @@ export const STORIES = {
            horse: This one’s coming to us!`,
         ),
         scene(
+          "monkey dog dragon",
+          `monkey: The throne room’s next to the pantry now! And I didn’t do it!
+           dog: Confirmed, Highness. I guarded the door all night, and it walked.
+           dragon: And where is the Marshal, when there is finally something to fight?
+           dog: At the forge, Highness. He said he would come back as an army.
+           monkey: It asked my name again. I gave it his.`,
+        ),
+        scene(
           "tiger:f snake:n dragon",
           `tiger: I have brought an army! It is all me. The rest is on order.
            snake: The old king’s last words, Highness. A gift. “It wants a heart.”
@@ -444,7 +520,7 @@ export function storyOf(seed: number): StoryId {
   return STORY_IDS[Math.floor(createRng((seed ^ 0x2f6e2b1) >>> 0).next() * STORY_IDS.length)];
 }
 
-/** One way through a story: the scenes of its six rounds. */
+/** One way through a story: the scenes of its eight rounds. */
 export function pathOf(id: StoryId, first: boolean, second: boolean): Scene[] {
   const story: Story = STORIES[id];
   const branch = first ? story.yes : story.no;
@@ -458,7 +534,7 @@ function turns(run: Told): [boolean, boolean] {
     const record = run.rounds.find((r) => r.round === round);
     return record !== undefined && turn.asks(record);
   };
-  return [took(story.first, 2), took(story.second, 5)];
+  return [took(story.first, FIRST_TURN), took(story.second, SECOND_TURN)];
 }
 
 /**
@@ -476,7 +552,7 @@ export function chapterOf(run: Told): Chapter | null {
   if (run.round > STORY_ROUNDS) return null;
   const [first, second] = turns(run);
   // The turns still ahead are not given away.
-  return { story: storyOf(run.seed), round: run.round, first: run.round > 2 && first, second: run.round > 5 && second };
+  return { story: storyOf(run.seed), round: run.round, first: run.round > FIRST_TURN && first, second: run.round > SECOND_TURN && second };
 }
 
 export function sceneOf({ story, round, first, second }: Chapter): Scene {
@@ -485,6 +561,8 @@ export function sceneOf({ story, round, first, second }: Chapter): Scene {
 
 /** Bosses to a stretch of later rounds, one each: as many as were left alone, whichever story it was. */
 const LATER = SIGNS.length / 3;
+/** Past the end of a story, everybody is met once in this many rounds. */
+export const MEET_AGAIN_EVERY = LATER;
 
 /**
  * The three at the table, for seats 1 to 3. The story's cast to begin with;

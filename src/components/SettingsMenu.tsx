@@ -15,6 +15,7 @@ import { useBackToClose } from "./backToClose";
 export function SettingsMenu({
   label = "Settings",
   sheet,
+  codex,
   children,
 }: {
   label?: string;
@@ -23,6 +24,8 @@ export function SettingsMenu({
    * settings to be laid out in sections rather than one long list.
    */
   sheet?: { title: string; subtitle: string };
+  /** A button to the codex, beside the film in the drawer. */
+  codex?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -139,6 +142,7 @@ export function SettingsMenu({
                 >
                   Watch the film
                 </button>
+                {codex}
               </section>
             </div>
           </aside>

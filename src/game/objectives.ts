@@ -56,20 +56,22 @@ type Step = readonly [target: number, from: number];
 /**
  * Each kind, a step at a time. A run opens on three and raises them from round
  * to round, so what a step waits for is what keeps a round from asking too much
- * at once: the two that lean hardest on luck stay out until round 5.
+ * at once. What upgrades help with, a big hand and the chips it pays, comes
+ * early; winning more often, which they do nothing for, comes late, and the two
+ * that lean hardest on luck stay out until the last round of a story.
  *
  * Balanced on simulated rounds with the greedy computer in the player's chair,
  * which plays for nothing but its hand. The README lists what it clears;
  * someone playing towards the goals does better.
  */
 export const STEPS: Record<ObjectiveKind, readonly Step[]> = {
-  winHands: [[1, 1], [2, 4], [3, 7]],
-  bigHand: [[2, 3], [3, 6], [4, 8]],
-  selfDraw: [[1, 5], [2, 8]],
-  eastWin: [[1, 5], [2, 8]],
+  winHands: [[1, 1], [2, 7], [3, 10]],
+  bigHand: [[2, 3], [3, 5], [4, 7]],
+  selfDraw: [[1, 8], [2, 11]],
+  eastWin: [[1, 8], [2, 11]],
   chips: [[70, 1], [75, 1], [80, 2], [85, 3], [90, 4], [95, 5], [100, 6], [105, 7], [110, 8]],
-  claims: [[2, 1], [3, 1], [4, 2], [5, 4], [6, 6], [7, 8]],
-  safeHands: [[4, 1], [3, 2], [2, 3], [1, 5], [0, 8]],
+  claims: [[2, 1], [3, 1], [4, 3], [5, 5], [6, 7], [7, 9]],
+  safeHands: [[4, 1], [3, 2], [2, 4], [1, 7], [0, 10]],
   place: [[3, 1], [2, 5], [1, 8]],
 };
 
@@ -78,7 +80,7 @@ const FEWER: readonly ObjectiveKind[] = ["safeHands", "place"];
 
 /** Both come down to the luck of the draw, so a run has one of them until its story is over. */
 const LUCKY: readonly ObjectiveKind[] = ["selfDraw", "eastWin"];
-const LUCKY_TOGETHER_FROM = 7;
+const LUCKY_TOGETHER_FROM = 9;
 
 /** How many objectives a run opens with. */
 export const OPENING_OBJECTIVES = 3;

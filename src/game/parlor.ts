@@ -197,9 +197,64 @@ export const EXCHANGES: readonly Exchange[] = [
         pig: I’ll put scallions in it.`, { rebuilt: ["dog"] }),
   talk(`rabbit: Madam, does the new arm keep secrets too?
         snake: It keeps them alphabetically.`, { rebuilt: ["snake"] }),
+
+  // And more for everybody, since a run came to have eight rounds.
+  talk(`dog: Somebody has been feeding the statue.
+        pig: He looked hungry.
+        dog: He is granite, Uncle.
+        pig: He finished the bowl.`),
+  talk(`rooster: I shall be remembered for a hundred years!
+        rat: At what rate?`),
+  talk(`goat: I wrote a poem about the North Wind.
+        ox: How’s it go?
+        goat: South, mostly.`),
+  talk(`monkey: I can walk past the Captain without him seeing.
+        dog: I see you now.
+        monkey: This is me coming back.`),
+  talk(`dragon: At the palace we had a servant just to shuffle.
+        rabbit: How grand, Highness. And who played?
+        dragon: Also him.`),
+  talk(`horse: Guess how many beans are in the jar!
+        snake: Four hundred and twelve.
+        horse: You counted them?
+        snake: I asked the jar.`),
+  talk(`tiger: I shall now demonstrate the Silent Advance!
+        goat: I heard a vase.
+        tiger: The vase is part of it!`),
+  talk(`ox: Who’s been sharpening the chopsticks?
+        tiger: A soldier is always prepared.
+        pig: So THAT’S what happened to the tablecloth.`),
+  talk(`rat: One of these coins is false.
+        monkey: Which one?
+        rat: The one with your face on it.
+        monkey: It’s a good likeness, though.`),
+  talk(`rabbit: I heard two people came to blows over a White Dragon.
+        dragon: I am told it was a very plain argument.`),
+  talk(`pig: My grandmother could tell a tile by the smell.
+        horse: What does the One of Dots smell like?
+        pig: Pancakes. She lost a lot.`),
+  talk(`snake: Your tea leaves show a tall stranger, Captain.
+        dog: Did they sign in?`),
+  talk(`goat: I counted the stairs going up, and there were twelve.
+        horse: And coming down?
+        goat: I have not come down yet.`),
+  talk(`rooster: The echo in the cellar is magnificent.
+        ox: That’s the plumber.
+        rooster: He has a gift!`),
+  talk(`dragon: What is this stain on my ledger of grievances?
+        rat: Soy sauce, Highness.
+        dragon: Add it to the ledger.`),
+  talk(`rabbit: Do I look mysterious from here, Madam?
+        snake: You look like someone standing in a cupboard.
+        rabbit: But a mysterious one.`),
+  talk(`monkey: What’s the opposite of a kong?
+        tiger: Retreat!
+        ox: Three tiles and a grudge.`),
+  talk(`pig: Somebody left a lute in the rice.
+        goat: I hoped it would grow.`),
 ];
 
-/** Fresh exchanges to a shop: a couple of minutes of them, and enough of the rest for all six. */
+/** Fresh exchanges to a shop: a couple of minutes of them, and enough of the rest for all eight. */
 export const FRESH = 6;
 
 export type Rebuilt = Partial<Record<Sign, Exclude<Form, "demon">>>;

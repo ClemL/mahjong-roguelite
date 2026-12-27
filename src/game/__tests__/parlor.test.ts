@@ -37,10 +37,10 @@ describe("what is said around the parlor", () => {
 });
 
 describe("the talk at a shop", () => {
-  it("opens on exchanges no earlier shop of the run has had, all six times", () => {
+  it("opens on exchanges no earlier shop of the run has had, all eight times", () => {
     for (let seed = 1; seed <= 150; seed += 1) {
       const heard = new Set<number>();
-      for (let round = 1; round <= 6; round += 1) {
+      for (let round = 1; round <= 8; round += 1) {
         const talk = drawTalk(after(seed, round));
         expect(new Set(talk).size).toBe(talk.length);
         const fresh = talk.slice(0, FRESH);
@@ -64,7 +64,7 @@ describe("the talk at a shop", () => {
   it("speaks of somebody's machinery only once they have it, and shows them as they have become", () => {
     let machines = 0;
     for (let seed = 1; seed <= 150; seed += 1)
-      for (const round of [1, 2, 4, 6, 9]) {
+      for (const round of [1, 2, 4, 6, 8, 11]) {
         const run = after(seed, round);
         const forms = rebuiltBy(run);
         const seen = new Map<Sign, string>();

@@ -1,20 +1,27 @@
 "use client";
 
-import { DEFAULT_RULES, type RuleConfig, flowersInPlay, ruleNotes, sevenPairsInPlay } from "@/game/rules";
+import { DEFAULT_RULES, type RuleConfig, type RuleNote, flowersInPlay, ruleNotes, sevenPairsInPlay } from "@/game/rules";
+
+/** Titled notes, one under another. */
+export function NoteList({ notes }: { notes: readonly RuleNote[] }) {
+  return (
+    <dl className="notes">
+      {notes.map((note) => (
+        <div key={note.title}>
+          <dt>{note.title}</dt>
+          <dd>{note.body}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function RulesPanel({ config }: { config: RuleConfig }) {
   return (
     <section className="panel rules">
       <details>
         <summary>House rules</summary>
-        <dl style={{ marginTop: 10 }}>
-          {ruleNotes(config).map((note) => (
-            <div key={note.title}>
-              <dt>{note.title}</dt>
-              <dd>{note.body}</dd>
-            </div>
-          ))}
-        </dl>
+        <NoteList notes={ruleNotes(config)} />
       </details>
     </section>
   );
@@ -59,42 +66,51 @@ const FAAN_ROWS: [string, string, number][] = [
   ["八仙過海", "All Eight Bonus Tiles", DEFAULT_RULES.faan.allEightBonus],
 ];
 
+/** What every pattern is worth, and what that pays. */
+export function FaanTable({ config }: { config: RuleConfig }) {
+  return (
+    <>
+      <p className="seat__meta" style={{ margin: "10px 0" }}>
+        {config.minFaan <= 0
+          ? "No faan minimum — a chicken hand (雞糊) wins for 1 point."
+          : `Minimum ${config.minFaan} faan to win.`}{" "}
+        Capped at {config.limitFaan} faan ({config.payoutTable[config.limitFaan]} points).
+      </p>
+      <table className="faan-table">
+        <thead>
+          <tr>
+            <th>Pattern</th>
+            <th>Faan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {FAAN_ROWS.filter(
+            ([, name]) =>
+              (flowersInPlay(config) || !BONUS_ROWS.has(name)) &&
+              (sevenPairsInPlay(config) || name !== "Seven Pairs"),
+          ).map(([chinese, name, faan]) => (
+            <tr key={name}>
+              <td>
+                {chinese} · {name}
+              </td>
+              <td>{faan}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="seat__meta" style={{ marginTop: 10 }}>
+        Payout: {DEFAULT_RULES.payoutTable.map((v, i) => `${i}→${v}`).join(", ")}.
+      </p>
+    </>
+  );
+}
+
 export function FaanPanel({ config }: { config: RuleConfig }) {
   return (
     <section className="panel">
       <details>
         <summary>Faan table</summary>
-        <p className="seat__meta" style={{ margin: "10px 0" }}>
-          {config.minFaan <= 0
-            ? "No faan minimum — a chicken hand (雞糊) wins for 1 point."
-            : `Minimum ${config.minFaan} faan to win.`}{" "}
-          Capped at {config.limitFaan} faan ({config.payoutTable[config.limitFaan]} points).
-        </p>
-        <table className="faan-table">
-          <thead>
-            <tr>
-              <th>Pattern</th>
-              <th>Faan</th>
-            </tr>
-          </thead>
-          <tbody>
-            {FAAN_ROWS.filter(
-              ([, name]) =>
-                (flowersInPlay(config) || !BONUS_ROWS.has(name)) &&
-                (sevenPairsInPlay(config) || name !== "Seven Pairs"),
-            ).map(([chinese, name, faan]) => (
-              <tr key={name}>
-                <td>
-                  {chinese} · {name}
-                </td>
-                <td>{faan}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="seat__meta" style={{ marginTop: 10 }}>
-          Payout: {DEFAULT_RULES.payoutTable.map((v, i) => `${i}→${v}`).join(", ")}.
-        </p>
+        <FaanTable config={config} />
       </details>
     </section>
   );

@@ -19,6 +19,7 @@ import type { Progress } from "@/server/progress";
 import type { DeviceView } from "@/server/runs";
 import { AchievementBoard, PerkList } from "./Achievements";
 import { AchievementToasts } from "./AchievementToasts";
+import { CodexButton } from "./Codex";
 import { ObjectiveList, ProgressTotals } from "./Objectives";
 import { Parlor } from "./Parlor";
 import { PhoneSettings } from "./PhoneSettings";
@@ -146,6 +147,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
       <section className="phone-join__form">
         <div className="phone-join__bar">
           <h1 className="phone-join__title">{run ? "Before round 1" : `Seated as ${name}`}</h1>
+          <CodexButton config={view.config} run={view.run} />
           <SettingsMenu>
             <PhoneSettings
               sound={sound}

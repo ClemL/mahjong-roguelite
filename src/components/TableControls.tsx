@@ -17,6 +17,7 @@ import type { TabletDisplay } from "@/hooks/useLocalSetting";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { isLastHand } from "./TableResult";
+import { CodexButton } from "./Codex";
 import { SettingsMenu } from "./SettingsMenu";
 import { TableSettings } from "./TableSettings";
 import { nextStep, roundLabel } from "./runText";
@@ -135,6 +136,7 @@ export function TableMenu({
           Full screen
         </button>
       ) : null}
+      <CodexButton config={view.config} run={view.run} />
       <SettingsMenu
         sheet={{
           title: "Table settings",

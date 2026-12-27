@@ -7,6 +7,7 @@ import { type PhoneLayout, usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { SUIT_PALETTES, THEMES, TILE_BACKS, TILE_BODIES, TILE_STYLES } from "@/game/appearance";
 import type { TileCode } from "@/game/tiles";
 import { Choice } from "./Choice";
+import { CodexButton } from "./Codex";
 import { TileReference } from "./TileReference";
 import { TileBack, TileFace } from "./TileView";
 import { FilmDialog } from "./FilmPlayer";
@@ -91,7 +92,7 @@ export function StartPage() {
           <span>麻雀</span>Mahjong Roguelite
         </h1>
         <p className="bench__lead">
-          Hong Kong old-style mahjong, played alone as a run: clear six rounds, each asking more
+          Hong Kong old-style mahjong, played alone as a run: clear eight rounds, each asking more
           than the last, while the other players’ story plays out around you. A tablet in the middle is the table and your phone holds your hand. The computer plays
           the other three seats.
         </p>
@@ -130,6 +131,7 @@ export function StartPage() {
             </svg>
             How to play
           </button>
+          <CodexButton className="bench__film" />
         </div>
 
         <BuildFooter />
