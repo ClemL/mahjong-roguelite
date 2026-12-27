@@ -9,7 +9,7 @@ test("the codex opens on both screens, every page of it scrolls to its end, and 
   await kris.page.getByRole("button", { name: /Settings/ }).first().tap();
   for (const { page } of [table, kris]) {
     const phone = page === kris.page;
-    await page.getByRole("button", { name: "Codex" }).click();
+    await page.getByRole("button", { name: "Codex", exact: true }).click();
     const codex = page.getByRole("dialog", { name: "Codex" });
     for (const name of TABS) {
       await codex.getByRole("tab", { name }).click();
@@ -45,7 +45,9 @@ test("the codex opens on both screens, every page of it scrolls to its end, and 
   // The start page knows the phone's player, and nobody on a tablet that is only ever the table.
   for (const { page } of [table, kris]) {
     await page.goto("/");
-    await page.getByRole("button", { name: "Codex" }).click();
+    // The footer's newest change is a button too, and may name the codex.
+    await expect(page.locator(".build-info__latest")).toBeVisible();
+    await page.getByRole("button", { name: "Codex", exact: true }).click();
     await page.getByRole("tab", { name: "Characters" }).click();
     await expect(page.getByText("Not met yet")).toHaveCount(page === kris.page ? 9 : 12);
   }
