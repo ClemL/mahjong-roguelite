@@ -54,6 +54,13 @@ The extra faan counts like any other: towards the minimum of 1, the limit of 10,
 the payout and the objectives. The computer players never have any. They are in
 [`src/game/upgrades.ts`](src/game/upgrades.ts).
 
+While it is open, all twelve opponents chat around the parlor beside it, a line
+every few seconds: general banter in small exchanges, drawn from the run's seed,
+six of them new at each shop. Anyone the run has upgraded looks it, and a few
+exchanges are about that. You are not in the conversation, and nobody tells you
+what to buy. Both screens are at the same line, and **Table talk** turns it off.
+The exchanges are in [`src/game/parlor.ts`](src/game/parlor.ts).
+
 ### The opponents
 
 Three opponents a round, one for each sign of the zodiac. Who sits down is up to

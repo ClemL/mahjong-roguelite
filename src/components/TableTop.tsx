@@ -13,6 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { handRemark, roundRemark } from "@/game/banter";
+import { useParlorClock } from "@/hooks/useParlorClock";
 import type { PublicPlayer, RoomView } from "@/game/room";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { Meld } from "@/game/melds";
@@ -794,6 +795,7 @@ export function Felt({
   const opening = useOpening(view);
   const talking = display.tableTalk === "on";
   const remark = useRemarks(view, { on: talking, settled: false });
+  const shopOpenedAt = useParlorClock(view.run);
   const won = over && view.result?.type === "win" ? view.result : null;
   const winKey = won ? `win-${view.handNumber}` : null;
   // Whichever ceremony was skipped, by its key: a deal or a win, never a later one.
@@ -936,6 +938,7 @@ export function Felt({
                   onBuy={onBuy}
                   busy={busy}
                   remark={talking ? roundRemark(view) : null}
+                  openedAt={talking ? shopOpenedAt : null}
                 />
               ) : (
                 <TableResult

@@ -8,6 +8,7 @@ import { PHONE_LANDSCAPE, PHONE_PORTRAIT, expectNoSidewaysScroll, finish, gather
  */
 async function clearRound(page: Page): Promise<{ bought: string[] }> {
   const bought: string[] = [];
+  const opened = Date.now();
   let real: Record<string, unknown> & { run: Record<string, unknown>; version: number } | null = null;
   const view = () => ({
     ...real!,
@@ -20,6 +21,8 @@ async function clearRound(page: Page): Promise<{ bought: string[] }> {
       purse: 138 - 40 * bought.length,
       offers: ["redDragon", "kong", "dots"],
       upgrades: [...bought],
+      // Two exchanges, one of them about somebody rebuilt, four lines into the talk already.
+      parlor: { talk: [0, 41, 1], rebuilt: { tiger: "furnace" }, openFor: 12_000 + Date.now() - opened },
     },
   });
   await page.route("**/api/runs/state*", async (route) => {
@@ -58,6 +61,12 @@ for (const [held, phone] of [["sideways", PHONE_LANDSCAPE], ["upright", PHONE_PO
       await shop.getByRole("button", { name: "Buy Fourth Wheel for 40 chips" }).click();
       await expect(shop.getByRole("status")).toHaveText("58 chips to spend");
       await expect(shop.getByRole("button", { name: /Buy Loose Change for 80 chips, 22 more/ })).toBeDisabled();
+      // The parlor talks beside it, on the screen without scrolling, and goes on by itself.
+      const parlor = page.getByRole("log", { name: /Around the parlor/ });
+      await expect(parlor).toBeInViewport({ ratio: 0.95 });
+      await expect(parlor.getByText("She has been promoted to lieutenant.")).toBeInViewport({ timeout: 20_000 });
+      expect(await parlor.locator('.portrait--pixel[data-sign="tiger"]').first().evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("/pixel/furnace/tiger.png");
+      await expectNoSidewaysScroll(page);
       if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-${held}-${page === kris.page ? "phone" : "tablet"}.png` });
     }
     await finish(table, kris);

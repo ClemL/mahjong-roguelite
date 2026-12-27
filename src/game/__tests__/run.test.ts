@@ -159,7 +159,7 @@ describe("a run", () => {
 
   it("keeps the seed and the profile from its screens", () => {
     const run = newRun(987654321, "profile-secret", 0);
-    const wire = JSON.stringify(runView(run, 0, createRound(run, 0), emptyStats()));
+    const wire = JSON.stringify(runView(run, 0, createRound(run, 0), emptyStats(), 0));
     expect(wire).not.toContain("987654321");
     expect(wire).not.toContain("profile-secret");
   });
