@@ -77,7 +77,7 @@ const ASKED = [
 
 /** Show the tablet its table as it is dealt in a later round; playing up to one takes many minutes. */
 async function inRound(page: Page, chapter: { story: string; round: number; first: boolean; second: boolean }, seated: Seated[]): Promise<void> {
-  let real: { version: number; run: object; players: { occupant: object }[] } | null = null;
+  let real: { version: number; run: object; players: { occupant: object }[]; actions?: object | null } | null = null;
   await page.route("**/api/runs/state*", async (route) => {
     if (!real) {
       const url = new URL(route.request().url());
@@ -85,7 +85,9 @@ async function inRound(page: Page, chapter: { story: string; round: number; firs
       real = await (await route.fetch({ url: url.href })).json();
     }
     const players = real!.players.map((p, i) => (i ? { ...p, occupant: { ...p.occupant, form: undefined, ...seated[i - 1] } } : p));
-    await route.fulfill({ json: { ...real!, version: real!.version + 1000, run: { ...real!.run, round: chapter.round, chapter, objectives: ASKED }, players } });
+    // The deal is random, and one that can kong or win at once shows that on the phone in place of the objectives.
+    const actions = real!.actions && { ...real!.actions, canWin: false, kongs: [] };
+    await route.fulfill({ json: { ...real!, version: real!.version + 1000, run: { ...real!.run, round: chapter.round, chapter, objectives: ASKED }, players, actions } });
   });
 }
 
