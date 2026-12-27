@@ -94,7 +94,7 @@ src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
-  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, styles.js the four printings, pixel.js the sprites
+  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, arms.js the arms and each animal's own hands, evil.js six darker rebuilds not in the game yet (`--sheet` only), styles.js the four printings, pixel.js the sprites
 src/film/          The explainer film — hand-drawn canvas animation, no React
   rough.ts         Wobbled lines, shapes, ink text; the boil
   paper.ts         Sheet, grain, torn scraps, tape

@@ -19,7 +19,7 @@ const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const page = await browser.newPage();
 page.on('pageerror', (e) => { console.error(e); process.exitCode = 1; });
-const source = ['ink', 'wardrobe', 'styles', 'zodiac', 'poses', 'print', 'pixel'].map((f) => readFileSync(join(here, `${f}.js`), 'utf8')).join('\n');
+const source = ['ink', 'wardrobe', 'arms', 'styles', 'zodiac', 'poses', 'evil', 'print', 'pixel'].map((f) => readFileSync(join(here, `${f}.js`), 'utf8')).join('\n');
 await page.addScriptTag({ content: source });
 
 const signs = arg('signs')?.split(',') ?? (await page.evaluate('Object.keys(ZODIAC)'));

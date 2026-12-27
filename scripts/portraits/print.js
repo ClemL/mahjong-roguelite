@@ -2,19 +2,24 @@
 function begin(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; g = c.getContext("2d"); return c; }
 
 function figure(sign, style, mini) {
-  K = ZODIAC[sign];
-  S = { ...STYLES[style], mini };
+  const E = EVIL[style];
+  K = E ? { ...ZODIAC[sign], ...E.lights } : ZODIAC[sign];
+  S = E ? { ...STYLES.underworld, ...E.print, evil: E, sign, mini } : { ...STYLES[style], mini };
+  // Light and shade are worked out from the darkened colour, or the old one shows along every edge.
+  if (E) for (const k of ["shade", "core", "light", "glint"]) { const was = S[k]; S[k] = (c) => was(S.paint(c)); }
   if (mini) S.line *= 1.7;
   seed = [...sign].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) | 0;
   const c = begin(1500, 1500);
   g.translate(250, 250);
   const P = POSES[sign];
-  P.back?.(); P.body();
+  E?.back?.(...SPOTS[sign].back); P.back?.(); P.body();
   // What the head throws on the chest, away from the light.
   drop(oval(P.head[0] - 40, P.head[1] + 210 * P.head[2], 190 * P.head[2], 150 * P.head[2]), 0.5);
+  if (E?.chest && SPOTS[sign].chest) E.chest(...SPOTS[sign].chest);
   headOf(P.head, P.turn, P.flip);
   sink();
   P.front?.();
+  E?.front?.(...SPOTS[sign].back);
   S.finish?.();
   return stand(c);
 }
@@ -34,7 +39,7 @@ function stand(c) {
 /** The head has more in it than anything else its size, so its lines are kept from thinning with it. */
 function headOf([x, y, s, r], turn, flip) {
   const w = S.line; S.line = w / Math.pow(s, 0.45);
-  at(x, y, s, r, () => { W = turn ? turning(turn) : null; K.head(); W = null; }, flip);
+  at(x, y, s, r, () => { W = turn ? turning(turn) : null; if (S.evil) { S.seen = []; layer(K.head, () => S.evil.face?.(...S.seen.at(-1), SPOTS[S.sign].side ?? 1, S.seen)); S.evil.crown?.(); } else K.head(); W = null; }, flip);
   S.line = w;
 }
 /** The foot of the figure goes into the dark, which leaves the face to look at. */
@@ -46,6 +51,12 @@ function sink() {
 /** The figure again in solid ink, fattened, so it stands off whatever is behind it. */
 function halo(c, width, color) {
   const out = begin(1000, 1200);
+  if (S.evil) {
+    // Spilled light is not part of the shape: only what is nearly solid gets an edge.
+    const q = document.createElement("canvas"); q.width = 1000; q.height = 1200; const k = q.getContext("2d"), d = c.getContext("2d").getImageData(0, 0, 1000, 1200);
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 235 ? 255 : 0;
+    k.putImageData(d, 0, 0); c = q;
+  }
   for (let i = 0; i < 24; i++) g.drawImage(c, width * Math.cos((i / 24) * 6.283), width * Math.sin((i / 24) * 6.283));
   g.globalCompositeOperation = "source-in"; g.fillStyle = color; g.fillRect(0, 0, 1000, 1200);
   return out;

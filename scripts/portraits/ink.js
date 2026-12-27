@@ -143,7 +143,10 @@ function part(pts, color, o = {}) {
   const l = o.raw ? (W ? pts.map(W) : pts) : curve(pts, true);
   const p = pathOf(l), n = normals(l, true), [lx, ly] = light();
   const d = o.depth ?? 26;
-  const cast = (k, clip) => { const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000); h.addPath(pathOf(l.map(([x, y]) => [x + lx * k, y + ly * k]))); clip(h); };
+  const all = new Path2D(); all.rect(-3000, -3000, 6000, 6000);
+  // A folded outline crosses itself, and even-odd would light the overlap: rub the moved shape out of a full sheet instead.
+  const beyond = (dx, dy, clip) => layer(() => clip(all), () => { g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fill(pathOf(l.map(([x, y]) => [x + dx, y + dy]))); g.globalCompositeOperation = "source-over"; });
+  const cast = (k, clip) => { if (o.fold) return beyond(lx * k, ly * k, clip); const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000); h.addPath(pathOf(l.map(([x, y]) => [x + lx * k, y + ly * k]))); clip(h); };
   g.save();
   g.translate(S.slip, S.slip * 0.7);
   g.fillStyle = S.paint(color); g.fill(p);
@@ -173,9 +176,12 @@ function part(pts, color, o = {}) {
   if (o.on) o.on();
   if (S.rim && !o.flat && !o.norim) {
     // From behind and below, on the side the light does not reach.
-    const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000);
-    h.addPath(pathOf(l.map(([x, y]) => [x + S.rimWidth, y + S.rimWidth * 0.25])));
-    g.fillStyle = S.rim(); g.fill(h, "evenodd");
+    if (o.fold) beyond(S.rimWidth, S.rimWidth * 0.25, (h) => { g.fillStyle = S.rim(); g.fill(h); });
+    else {
+      const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000);
+      h.addPath(pathOf(l.map(([x, y]) => [x + S.rimWidth, y + S.rimWidth * 0.25])));
+      g.fillStyle = S.rim(); g.fill(h, "evenodd");
+    }
   }
   g.restore();
   if (o.line === 0) return;
@@ -239,6 +245,7 @@ const wisps = (list, o = {}) => list.forEach(([x, y, w, len, r, bend, c]) => par
 const eyeAt = (x, y) => { const [a, b] = on(x, y), m = g.getTransform(); return [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]; };
 /** An eye under a heavy lid. `tilt` lowers the inner corner; `side` is -1 for the one on the left. */
 function eye(x, y, w, h, side, o = {}) {
+  if (S.evil?.eye && !S.eyes) { S.seen?.push([x, y, w, h, side]); if (S.evil.eye(x, y, w, h, side, o)) return; }
   if (S.eyes) return void S.eyes.push([...eyeAt(x, y), side, o.iris ?? K.acc]);
   const r = (o.tilt ?? 0.25) * -side;
   // The far eye is narrower.
