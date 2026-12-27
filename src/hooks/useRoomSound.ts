@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomView } from "@/game/room";
 import { type SoundName, playSound, primeAudio } from "@/game/sound";
 import { signatureMoment } from "@/components/moments";
+import { pane } from "./oneScreen";
 
 const STORAGE_KEY = "hk-mahjong.muted";
 
@@ -33,6 +34,12 @@ export function useRoomSound(view: RoomView | null): SoundToggle {
     } catch {
       // Storage unavailable; the default (audible) stands.
     }
+    // On one screen the switch is in two places, and either is for both.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && pane()) setMutedState(e.newValue === "1");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const setMuted = useCallback((value: boolean) => {
@@ -49,6 +56,9 @@ export function useRoomSound(view: RoomView | null): SoundToggle {
     const before = previous.current;
     previous.current = view;
     if (!view || !before || mutedRef.current) return;
+    // Both halves of one screen hear the same cue. The hand plays it: it is the half that gets touched,
+    // and a browser lets nothing sound in a page that has not been.
+    if (pane() === "table") return;
     // A fresh deal is not an event anyone needs announced.
     if (view.handNumber !== before.handNumber) return;
 

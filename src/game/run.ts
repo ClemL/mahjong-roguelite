@@ -19,6 +19,7 @@ import {
   ACHIEVEMENTS,
   type AchievementId,
   BIG_FISH_FAAN,
+  type Found,
   HALFWAY_ROUNDS,
   type Past,
   WHALE_FAAN,
@@ -27,12 +28,13 @@ import {
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
+import { SIGNS } from "./opponents";
 import { type ParlorView, drawTalk, openingTalk, rebuiltBy } from "./parlor";
 import { NO_PERKS, type Perks } from "./perks";
-import { type Chapter, STORY_ROUNDS, chapterOf } from "./story";
+import { type Chapter, STORY_ROUNDS, chapterOf, tableOf } from "./story";
 import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
 import { type Seat, WINDS } from "./tiles";
-import { type UpgradeId, drawOffers, priceOf } from "./upgrades";
+import { UPGRADE_IDS, type UpgradeId, drawOffers, priceOf } from "./upgrades";
 
 /** Clearing this many rounds, a whole story, wins the run. It can be carried on past that for as long as it lasts. */
 export const ROUNDS_TO_WIN = STORY_ROUNDS;
@@ -120,6 +122,8 @@ export interface RunView {
   past: Past | null;
   /** It should have been known: the record could not be read when the run started. */
   pastUnread: boolean;
+  /** Everybody they have met and everything they have bought, in this run or before it. */
+  found: Found;
 }
 
 function mix(seed: number, n: number): number {
@@ -286,6 +290,23 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     perks: run.perks ?? NO_PERKS,
     past: run.past ?? null,
     pastUnread: run.past === null,
+    found: allFound([run.past?.found, foundIn(run)]),
+  };
+}
+
+/** Who has sat down in this run so far, and what it has bought. */
+function foundIn(run: Run): Found {
+  // The opening shop comes before anybody sits down, even if the run is given up there.
+  const seated = run.status === "opening" || (run.status === "abandoned" && run.rounds.length === 0) ? 0 : run.round;
+  const tables = Array.from({ length: seated }, (_, i) => tableOf({ ...run, round: i + 1 }));
+  return allFound([{ met: tables.flatMap((table) => table.map((r) => r.sign)), bought: run.upgrades }]);
+}
+
+/** Each of them once, in the order the codex lists them, so the same finds always read the same. */
+function allFound(finds: readonly (Found | undefined)[]): Found {
+  return {
+    met: SIGNS.filter((sign) => finds.some((f) => f?.met.includes(sign))),
+    bought: UPGRADE_IDS.filter((id) => finds.some((f) => f?.bought.includes(id))),
   };
 }
 
@@ -303,6 +324,8 @@ export interface RunSummary {
   bestFaan: number;
   /** What it earned. Missing from runs saved before achievements were kept. */
   achievements?: AchievementId[];
+  /** Who was met and what was bought in it. Missing from runs saved before the codex asked. */
+  found?: Found;
 }
 
 export function summarize(run: Run, achievements: AchievementId[] = []): RunSummary {
@@ -318,6 +341,7 @@ export function summarize(run: Run, achievements: AchievementId[] = []): RunSumm
     handsWon: sum((r) => r.wins),
     bestFaan: Math.max(0, ...run.rounds.map((r) => r.bestFaan)),
     achievements,
+    found: foundIn(run),
   };
 }
 
@@ -369,5 +393,6 @@ export function pastOf(runs: readonly RunSummary[]): Past {
   return {
     ...counts,
     earned: ACHIEVEMENTS.filter(({ id, goal }) => earned.has(id) || (goal && counts[goal.count] >= goal.of)).map((a) => a.id),
+    found: allFound(runs.map((run) => run.found)),
   };
 }

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StartPage } from "../StartPage";
 import { SEAT_HANDLE, TABLE_HANDLE } from "@/hooks/device";
+import { SOLO_TABLE } from "@/hooks/oneScreen";
 
 // The film pulls in a canvas renderer jsdom cannot run; only the button matters here.
 vi.mock("../FilmPlayer", () => ({ FilmDialog: () => null }));
@@ -17,11 +18,23 @@ afterEach(() => {
 const href = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
 
 describe("StartPage", () => {
-  it("offers one way in, the table, since the phone comes in by scanning its code", () => {
+  it("offers a phone one way in, the table, since it comes in by scanning its code", () => {
+    vi.stubGlobal("innerHeight", 390);
     render(<StartPage />);
     expect(href(/^Be the table on this screen$/)).toBe("/table");
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/table"]);
     expect(screen.getByText(/scan the code it shows with your phone/)).toBeTruthy();
+  });
+
+  it("offers a screen with room for both halves to be the table and the hand, and goes back to that run", () => {
+    const first = render(<StartPage />);
+    expect(href(/^Play on this screen alone$/)).toBe("/solo");
+    first.unmount();
+    window.localStorage.setItem(SOLO_TABLE, "sealed");
+    render(<StartPage />);
+    expect(href(/^Go back to your run on this screen$/)).toBe("/solo");
+    // That run is neither the table nor the hand this device may also be.
+    expect(screen.queryByRole("link", { name: /^Go back to your (table|hand)$/ })).toBeNull();
   });
 
   it("takes a device back to the table or the hand it was holding", () => {

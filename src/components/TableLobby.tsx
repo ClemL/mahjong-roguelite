@@ -5,6 +5,7 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useTabletDisplay } from "@/hooks/useLocalSetting";
+import { pane } from "@/hooks/oneScreen";
 import { useParlorClock } from "@/hooks/useParlorClock";
 import { useSendLook } from "@/hooks/useTableLook";
 import type { DeviceView } from "@/server/runs";
@@ -73,6 +74,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
   const name = view.players[0].occupant.name;
   const run = view.run?.status === "opening" ? view.run : null;
   const openedAt = useParlorClock(run);
+  const alone = pane() !== null;
   return (
     <div className={run ? "gather gather--shop" : "gather"}>
       <SkipLink />
@@ -101,7 +103,9 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           )}
           <p className="gather__note" role="status">
             {view.seated
-              ? "Your hand is on your phone. This tablet goes in the middle."
+              ? alone
+                ? "Your hand is below."
+                : "Your hand is on your phone. This tablet goes in the middle."
               : "Your phone holds your hand. One phone, one player: the other three seats are the computer’s."}
           </p>
         </section>
@@ -109,7 +113,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
 
       <div className="gather__side">
         <header className="gather__head">
-          <a href="/" className="btn btn--ghost btn--sm gather__home">
+          <a href="/" target="_top" className="btn btn--ghost btn--sm gather__home">
             ‹ Start page
           </a>
           <span className="topbar__spacer" />
@@ -123,11 +127,15 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           <>
             <h1 className="gather__title">Before round 1</h1>
             <p className="gather__given">{givenLine(run)}</p>
-            <Shop
-              run={run}
-              busy={api.busy || !view.seated}
-              onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
-            />
+            {alone ? (
+              <p className="gather__given">The shop is in your hand, below.</p>
+            ) : (
+              <Shop
+                run={run}
+                busy={api.busy || !view.seated}
+                onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
+              />
+            )}
           </>
         ) : (
           <>
@@ -143,7 +151,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           <span className="gather__count" id="start-note">
             {view.seated ? null : "Opens once your phone has scanned the code"}
           </span>
-          {view.seated ? (
+          {view.seated && !alone ? (
             <button
               type="button"
               className="btn btn--ghost"

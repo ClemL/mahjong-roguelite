@@ -42,7 +42,7 @@ These apply to every request in this repo.
 ## What this project is
 
 A solo roguelite on Hong Kong old-style mahjong: a tablet acts as the table, one phone holds the
-player's hand, held sideways, and the computer plays the other three seats. A run is a series of
+player's hand, held sideways, and the computer plays the other three seats. A foldable opened out can be both. A run is a series of
 rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
 Round 1 asks for three objectives; every later round raises two of them, or adds one and raises another.
 Missing one ends the run, and clearing eight, the length of a story, wins it. Between
@@ -57,12 +57,16 @@ process, for local work offline.
 * **One player, one phone.** `PLAYER_SEAT` is 0, and a second phone is refused until the tablet frees
   the seat. The multiplayer features of ClemL/mahjong were removed on purpose; do not bring back
   seats for other people, turn clocks, presence or fixed tables.
-* **Landscape only, and never one device alone.** A game needs the tablet as the table and at least
-  the phone. The phone is always the landscape controller (`PhoneView`). There is no game on one device
-  and no upright layout anywhere — not the start page or the lobby either — so do not add one back. Held upright, every page is turned on its side by the `.screen`
+* **Landscape only.** The phone is always the landscape controller (`PhoneView`). There is no upright
+  layout anywhere — not the start page or the lobby either — so do not add one back. Held upright, every page is turned on its side by the `.screen`
   frame in the root layout (`layout.css`). Inside a page, size things in `cqw`/`cqh` rather than
   `vw`/`vh`, write a width media query for both orientations, and turn screen rectangles back with
   `screenFrame.ts`, or a turned page measures the glass the wrong way round.
+* **One screen is the two pages, not a third layout.** `/solo` stacks `/table` over `/play`, each in a frame, for a
+  foldable opened out (a OnePlus Open is about 864×930) or a tablet. Do not write a combined view: change the
+  page, and ask `pane()` (`src/hooks/oneScreen.ts`) only where being next to the other half matters. It is not
+  turned on its side, needs `ROOMY_SHORT_SIDE`, and keeps its handles under keys of their own. The felt's half is
+  short: under about 350px the ponds collapse, so check it at 930×760 as well as upright, at each `Split`.
 * **A widescreen tablet squares the felt.** Wider than `WIDE_RATIO` (`tableLayout.ts`), the felt is
   square and the width left over is a side panel (`TableSide`): the objectives, the round, the scores,
   the rules in force and quick settings. Each pane can be
@@ -98,6 +102,7 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
 src/server/        start-redis provisioning, store, sealing, progress, run service — server only
 src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
+src/app/solo       Both of those on one screen, a frame each
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
   portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, arms.js the arms and each animal's own hands, evil.js the two upgrades and the demon, styles.js the four printings, pixel.js the sprites
@@ -161,7 +166,8 @@ public/updates.txt Changelog, oldest first
   `opening`, nothing is dealt, and the view says `started: false`, so both screens are on their waiting pages. Ask
   `shopIsOpen` or `isUnderWay`, not for a status by name.
 * **The codex reads its numbers from the code.** A new rule, objective, upgrade or mechanic shows up in it, or gets a line in
-  `codex.ts`. It never says who is upgraded in a story or who the boss is.
+  `codex.ts`. It never says who is upgraded in a story or who the boss is. Upgrades and characters stay hidden until bought or met:
+  each run's summary lists them (`found`), and `RunView.found` adds them up.
 * **An achievement unlocks something small and never touches the table.** Starting chips go in the purse, since every
   round is scored from `STARTING_CHIPS` and the objectives read it. A new kind of unlock is a field of `Perks`; measure
   the pass rates with every achievement as well as with none.

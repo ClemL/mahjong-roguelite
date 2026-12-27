@@ -57,6 +57,11 @@ describe("table layout", () => {
     expect(layoutTable({ width: 1264, height: 700, capacity: 24, ...quiet }).tile).toBeGreaterThanOrEqual(48);
   });
 
+  it("gives a short felt larger discards when the console drops its caption", () => {
+    const felt = { width: 912, height: 430, capacity: 24, revealed: [3, 3, 3, 3], groups: [1, 1, 1, 1], scale: 0.8 };
+    expect(layoutTable({ ...felt, caption: false }).tile).toBeGreaterThan(layoutTable(felt).tile);
+  });
+
   it("shrinks the discards rather than overflow a crowded pond", () => {
     const normal = layoutTable({ width: 1164, height: 720, capacity: 24, ...quiet });
     const crowded = layoutTable({ width: 1164, height: 720, capacity: 33, ...quiet });

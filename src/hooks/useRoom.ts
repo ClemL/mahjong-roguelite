@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomView } from "@/game/room";
+import { VERSIONS_CHANNEL, pane } from "./oneScreen";
 import type { DeviceView, PhoneAction, TableCommand } from "@/server/runs";
 
 /** While a hand is being played: every move shows up within about a second. */
@@ -63,6 +64,8 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
   const quietSinceRef = useRef(Date.now());
   const idleRef = useRef(false);
   const handleRef = useRef(handle);
+  // The other half of one screen, told of every change this half hears of first.
+  const beside = useRef<BroadcastChannel | null>(null);
   const left = useRef(onLeft);
   left.current = onLeft;
 
@@ -81,6 +84,20 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
     viewRef.current = next;
     quietSinceRef.current = Date.now();
     setView(next);
+    beside.current?.postMessage(next.version);
+  }, []);
+
+  useEffect(() => {
+    if (!pane() || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(VERSIONS_CHANNEL);
+    channel.onmessage = ({ data }) => {
+      if (viewRef.current && typeof data === "number" && data > viewRef.current.version) setNonce((n) => n + 1);
+    };
+    beside.current = channel;
+    return () => {
+      beside.current = null;
+      channel.close();
+    };
   }, []);
 
   useEffect(() => {

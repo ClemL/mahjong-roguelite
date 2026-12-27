@@ -8,6 +8,7 @@
 import type { GameState } from "./engine";
 import type { GameStats } from "./gameStats";
 import { winsOf } from "./objectives";
+import type { Sign } from "./opponents";
 import { type Perks, sumPerks } from "./perks";
 import type { Seat } from "./tiles";
 import { UPGRADES, type UpgradeId } from "./upgrades";
@@ -43,12 +44,22 @@ export interface Achievement {
   goal?: { of: number; count: "roundsCleared" | "handsWon" };
 }
 
+/** What a player has come across, which is what the codex will tell them of. */
+export interface Found {
+  /** Everybody who has sat down at a table with them. */
+  met: Sign[];
+  /** Every upgrade they have bought. */
+  bought: UpgradeId[];
+}
+
 /** What a player brings to a run from all the runs before it. */
 export interface Past {
   /** Everything they have ever earned, in the order it is listed. */
   earned: AchievementId[];
   roundsCleared: number;
   handsWon: number;
+  /** Missing from a run begun before it was kept. */
+  found?: Found;
 }
 
 export const NO_PAST: Past = { earned: [], roundsCleared: 0, handsWon: 0 };

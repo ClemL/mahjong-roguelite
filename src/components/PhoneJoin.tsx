@@ -8,6 +8,7 @@ import { PLAYER_NAME, SEAT_HANDLE, profileId, recall, remember } from "@/hooks/d
 import { useAppearance } from "@/hooks/useAppearance";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { usePhoneDisplay } from "@/hooks/useLocalSetting";
+import { pane } from "@/hooks/oneScreen";
 import { useParlorClock } from "@/hooks/useParlorClock";
 import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useProgress } from "@/hooks/useProgress";
@@ -110,7 +111,7 @@ export function PhoneJoin({
         ) : (
           <p className="notice__text">
             Open this site on a tablet, press “Be the table”, and point this phone’s camera at the code it
-            shows. Your hand comes up here. <a href="/">Start page</a>
+            shows. Your hand comes up here. <a href="/" target="_top">Start page</a>
           </p>
         )}
         {error ? <p className="lobby__error">{error}</p> : null}
@@ -147,7 +148,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
       <section className="phone-join__form">
         <div className="phone-join__bar">
           <h1 className="phone-join__title">{run ? "Before round 1" : `Seated as ${name}`}</h1>
-          <CodexButton config={view.config} run={view.run} />
+          <CodexButton config={view.config} run={view.run} found={progress?.past.found} />
           <SettingsMenu>
             <PhoneSettings
               sound={sound}
@@ -162,7 +163,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
               onRename={(next) => api.act({ type: "rename", name: next })}
               busy={api.busy}
               error={api.error}
-              onLeave={() => void api.leave()}
+              onLeave={pane() ? undefined : () => void api.leave()}
             />
           </SettingsMenu>
         </div>
@@ -171,7 +172,9 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
         ) : (
           <>
             <p className="notice__text">
-              You are East. Set the tablet in the middle, hold this phone sideways, and start when you are ready.
+              {pane()
+                ? "You are East. Start when you are ready."
+                : "You are East. Set the tablet in the middle, hold this phone sideways, and start when you are ready."}
             </p>
             <button
               type="button"
