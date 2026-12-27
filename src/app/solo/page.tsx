@@ -3,7 +3,8 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { savedLook } from "@/hooks/savedLook";
 import { PLAYER_NAME, profileId, recall, remember } from "@/hooks/device";
-import { PANE_NAMES, SOLO_SEAT, SOLO_TABLE, isEnded } from "@/hooks/oneScreen";
+import { PANE_NAMES, SOLO_SEAT, SOLO_TABLE, SPLIT_KEY, SPLITS, type Split, isEnded } from "@/hooks/oneScreen";
+import { useLocalSetting } from "@/hooks/useLocalSetting";
 import { useRoomyScreen } from "@/hooks/useRoomyScreen";
 import { DEFAULT_PLAYER_NAME, NAME_LENGTH } from "@/game/room";
 import type { DeviceView } from "@/server/runs";
@@ -42,6 +43,15 @@ export default function SoloPage() {
   const roomy = useRoomyScreen();
   const halves = useRef<HTMLDivElement>(null);
   const id = useId();
+  // Chosen in the settings of either half, which reaches this page as a change to what is stored.
+  const [split, setSplit] = useLocalSetting<Split>(SPLIT_KEY, "even", SPLITS);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SPLIT_KEY && SPLITS.includes(e.newValue as Split)) setSplit(e.newValue as Split);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [setSplit]);
 
   const forget = useCallback((reason: string | null) => {
     remember(SOLO_TABLE, null);
@@ -114,7 +124,7 @@ export default function SoloPage() {
     );
   }
   return (
-    <main className="solo" ref={halves}>
+    <main className="solo" data-split={split} ref={halves}>
       {/* Still there while folded, so opening the phone again finds everything where it was. */}
       <iframe className="solo__table" name={PANE_NAMES.table} src="/table" title="The table" allow="fullscreen; autoplay; screen-wake-lock" />
       <iframe className="solo__hand" name={PANE_NAMES.hand} src="/play" title="Your hand" allow="fullscreen; autoplay; screen-wake-lock" />

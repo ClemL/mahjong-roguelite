@@ -66,7 +66,7 @@ process, for local work offline.
   foldable opened out (a OnePlus Open is about 864×930) or a tablet. Do not write a combined view: change the
   page, and ask `pane()` (`src/hooks/oneScreen.ts`) only where being next to the other half matters. It is not
   turned on its side, needs `ROOMY_SHORT_SIDE`, and keeps its handles under keys of their own. The felt's half is
-  short: under about 390px the ponds collapse, so check it at 930×760 as well as upright.
+  short: under about 350px the ponds collapse, so check it at 930×760 as well as upright, at each `Split`.
 * **A widescreen tablet squares the felt.** Wider than `WIDE_RATIO` (`tableLayout.ts`), the felt is
   square and the width left over is a side panel (`TableSide`): the objectives, the round, the scores,
   the rules in force and quick settings. Each pane can be

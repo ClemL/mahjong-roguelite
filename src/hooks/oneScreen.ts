@@ -48,3 +48,8 @@ export function isEnded(data: unknown): data is EndedMessage {
 
 /** Where one half says which version of the table it has, for the other to catch up at once rather than at its next poll. */
 export const VERSIONS_CHANNEL = "hk-mahjong.solo-version";
+
+/** Which half has the larger share of the screen. */
+export type Split = "table" | "even" | "hand";
+export const SPLITS: readonly Split[] = ["table", "even", "hand"];
+export const SPLIT_KEY = "hk-mahjong.solo-split";

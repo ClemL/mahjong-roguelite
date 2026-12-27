@@ -407,6 +407,10 @@ and your hand the bottom half, whichever way up the phone is held.
   header still turns it down.
 - The shop, the parlor chat and the button to the next round are in the lower
   half only; the upper one keeps the round's objectives, chips and chart.
+- **Share of the screen**, in either half's settings, gives the table or the hand
+  the larger part. At 930×760, a OnePlus Open on its side with the browser's bars,
+  a discard is 32 px wide balanced, 36 with the bigger table and 26 with the
+  bigger hand.
 - Folded, the phone asks to be opened out, and the run waits where it was.
 - **Full screen**, in the table's corner menu, gives the discards more room than
   the browser's bars leave them.

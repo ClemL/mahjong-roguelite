@@ -12,9 +12,18 @@
   inset: 0;
   display: grid;
   /* The hand gets what a phone held sideways has, and the table everything else. */
-  grid-template-rows: minmax(0, 1fr) clamp(322px, 40%, 380px);
+  grid-template-rows: minmax(0, 1fr) var(--hand, clamp(322px, 40%, 380px));
   gap: 2px;
   background: var(--line-strong);
+}
+
+.solo[data-split="table"] {
+  --hand: clamp(300px, 34%, 330px);
+}
+
+/* Never so much that the felt above falls below what its discards need. */
+.solo[data-split="hand"] {
+  --hand: max(322px, min(48%, 100% - 372px));
 }
 
 .solo > iframe {
@@ -58,6 +67,20 @@
   padding: 24px;
   text-align: center;
   background: #0d3b2e;
+}
+
+/* What the page leaves round the felt comes off the discards. */
+.app--felt:has(> .tabletop--half) {
+  padding: 3px 6px;
+}
+
+.tabletop--half .console__caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* The table's half is short and wide, where a round's heading would squeeze the last word on it to a column. */

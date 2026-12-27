@@ -109,3 +109,61 @@ test("the shop is in the hand's half only, and a table that has ended goes back 
   await expect(page.getByRole("button", { name: "Set up the table" })).toBeEnabled();
   await solo.context.close();
 });
+
+test("the screen is shared out as chosen, with every claim whole in the smallest hand", async ({ browser }) => {
+  const solo = await open(browser, { width: 930, height: 760 }, { touch: true });
+  const { page } = solo;
+  await page.goto("/solo");
+  await page.getByRole("button", { name: "Set up the table" }).tap();
+  const table = page.frameLocator('iframe[title="The table"]');
+  const hand = page.frameLocator('iframe[title="Your hand"]');
+  await hand.getByRole("button", { name: "Start the run" }).tap();
+  await expect(table.locator(".tabletop")).toBeVisible();
+  // A discard with as many claims on it as there can be, and flowers and a set already out.
+  await page.route("**/api/runs/state*", async (route) => {
+    const url = new URL(route.request().url());
+    url.search = "";
+    const real = await (await route.fetch({ url: url.href })).json();
+    const tile = (code: string, n: number) => ({ id: `t${code}${n}`, code });
+    const thrown = tile("p5", 9);
+    const pond = [...Array(12)].map((_, i) => tile(`m${(i % 9) + 1}`, 20 + i));
+    const players = real.players.map((p: { flowers: unknown[] }, i: number) => ({ ...p, flowers: i ? p.flowers : [tile("f1", 1), tile("f2", 2)], discards: i === 3 ? [...pond, thrown] : pond }));
+    const option = (type: string, codes: string[]) => ({ id: codes.join(), type, tileIds: [], codes });
+    const options = [option("chow", ["p3", "p4", "p5"]), option("chow", ["p4", "p5", "p6"]), option("chow", ["p5", "p6", "p7"]), option("pung", ["p5", "p5", "p5"]), option("kong", ["p5", "p5", "p5", "p5"])];
+    const last = { tile: thrown, from: 3 };
+    await route.fulfill({
+      json: { ...real, version: real.version + 1000, phase: "claiming", players, lastDiscard: last, lastPlayed: last, awaitingClaimSeats: [0], claim: real.players[0].hand.some((t: { code: string }) => t.code !== "back") ? { options, declared: [] } : null },
+    });
+  });
+  const claims = hand.locator(".claims button");
+  await expect(claims).toHaveCount(6);
+
+  const discard = () => table.locator('.discards[data-seat="1"] .tile').first().evaluate((el) => (el as HTMLElement).offsetWidth);
+  const widths: Record<string, number> = {};
+  for (const [share, from] of [["Bigger table", hand], ["Bigger hand", table], ["Balanced", hand]] as const) {
+    // Either half's settings change it.
+    if (from === table) {
+      await table.getByRole("button", { name: /^Table menu/ }).tap();
+      await table.getByRole("button", { name: "Settings" }).tap();
+      await table.getByRole("tab", { name: /^This tablet|^This screen/ }).tap();
+    } else await hand.getByRole("button", { name: "Settings" }).tap();
+    await from.getByRole("group", { name: "Share of the screen" }).getByRole("button", { name: share }).tap();
+    await page.keyboard.press("Escape");
+    await expect(from.getByRole("group", { name: "Share of the screen" })).toHaveCount(0);
+    await page.waitForTimeout(500);
+    widths[share] = await discard();
+    if (shot) await page.screenshot({ path: `${shot}-share-${share.replace(" ", "-")}.png` });
+    // Whole, and not cut off by the box they are in either.
+    const cut = await claims.evaluateAll((els) => {
+      const box = els[0].closest(".phone__controls")!.getBoundingClientRect();
+      return els.map((el) => el.getBoundingClientRect()).filter((r) => r.top < box.top - 1 || r.bottom > box.bottom + 1).length;
+    });
+    expect(cut, `claims cut off with ${share}`).toBe(0);
+  }
+  if (shot) console.log(JSON.stringify(widths));
+  expect(widths["Balanced"]).toBeGreaterThanOrEqual(30);
+  expect(widths["Bigger table"]).toBeGreaterThan(widths["Balanced"]);
+  expect(widths["Bigger hand"]).toBeLessThan(widths["Balanced"]);
+  await page.unrouteAll({ behavior: "wait" });
+  await solo.context.close();
+});

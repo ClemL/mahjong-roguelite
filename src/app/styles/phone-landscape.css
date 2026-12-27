@@ -309,6 +309,38 @@ body:has(.app--handset) {
   min-width: 80px;
 }
 
+/* Four or five claims on one discard would take a second row, which a short controller cuts off. Their tiles
+   give way instead, since the discard itself is shown large beside them. */
+@container (max-height: 380px) {
+  .claims {
+    align-items: center;
+  }
+
+  .claim {
+    --tile-sm: 26px;
+    gap: 3px;
+    padding: 3px 8px 5px;
+  }
+
+  .claims:has(> :nth-child(5)) {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .claims:has(> :nth-child(5)) > .claim {
+    --tile-sm: 21px;
+    padding-inline: 5px;
+  }
+
+  .claims:has(> :nth-child(6)) > .claim {
+    --tile-sm: 18px;
+  }
+
+  .claims:has(> :nth-child(5)) > .claims__pass {
+    min-width: 56px;
+  }
+}
+
 /* The hand tiles the pressed or hovered claim would take. Lifted as well as
    ringed, so it does not rest on the ring's color. */
 .tile--uses {

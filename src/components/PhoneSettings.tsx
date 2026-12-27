@@ -11,6 +11,7 @@ import { canVibrate } from "@/hooks/useHaptics";
 import type { FullscreenApi } from "@/hooks/useFullscreen";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { type SegmentOption, Segmented, SwitchRow } from "./SettingControls";
+import { SplitSetting } from "./SplitSetting";
 import { TEXT_SIZE_OPTIONS, useTextSize } from "@/hooks/textSize";
 import { AppearancePanel } from "./AppearancePanel";
 import { FaanPanel, RulesPanel } from "./SidePanels";
@@ -257,6 +258,7 @@ export function PhoneSettings({
 
       {sort || layout || display ? (
         <Group title="Your hand">
+          <SplitSetting />
           {sort ? <Segmented label="Sort tiles" options={SORT} value={sort.mode} onChange={sort.setMode} /> : null}
           {layout ? (
             <Segmented label="Layout" options={LAYOUT} value={layout.layout} onChange={layout.setLayout} />
