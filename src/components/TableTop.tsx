@@ -199,7 +199,7 @@ function Rack({
       <span className="rack__wind" aria-hidden>
         {tileGlyph(seatWind(seat, view.dealer))}
       </span>
-      {player.occupant.sign ? <Portrait sign={player.occupant.sign} size="mini" /> : null}
+      {player.occupant.sign ? <Portrait sign={player.occupant.sign} size="pixel" /> : null}
       <span className="rack__who">
         <span className="rack__name">
           <span className="rack__name-text">{occupantName(player)}</span>

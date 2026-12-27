@@ -3,16 +3,19 @@ import { PORTRAIT_STYLES } from "@/game/appearance";
 import type { Sign } from "@/game/opponents";
 
 /**
- * An opponent's picture: the bust for a dialog, or the mini for a name plate or
- * a toast. Every style's address is given, and the document's `data-portraits`
- * picks one in CSS, so changing styles needs no render and fetches one file.
+ * An opponent's picture. The bust is for the dialog: every style's address is
+ * given, and the document's `data-portraits` picks one in CSS, so changing
+ * styles needs no render and fetches one file. The pixel sprite is for a chat
+ * bubble or a name plate, and is the same in every style: two frames, eyes open
+ * and shut.
  *
- * Decorative by default: wherever it is used, the name is beside it.
+ * Decorative: wherever it is used, the name is beside it.
  */
-export function Portrait({ sign, size, className }: { sign: Sign; size: "bust" | "mini"; className?: string }) {
-  const file = size === "mini" ? `${sign}-mini` : sign;
-  const style = Object.fromEntries(
-    PORTRAIT_STYLES.map(({ value }) => [`--portrait-${value}`, `url("/opponents/${value}/${file}.webp")`]),
+export function Portrait({ sign, size, className }: { sign: Sign; size: "bust" | "pixel"; className?: string }) {
+  const style = (
+    size === "pixel"
+      ? { "--sprite": `url("/opponents/pixel/${sign}.png")` }
+      : Object.fromEntries(PORTRAIT_STYLES.map(({ value }) => [`--portrait-${value}`, `url("/opponents/${value}/${sign}.webp")`]))
   ) as CSSProperties;
   return (
     <span

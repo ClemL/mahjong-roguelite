@@ -178,7 +178,7 @@ function ObjectivesCard({ view, controls }: { view: RoomView; controls: PaneCont
 
 /** The opponent in a seat, small; the player has no picture. */
 function SeatFace({ player }: { player: PublicPlayer }) {
-  return player.occupant.sign ? <Portrait sign={player.occupant.sign} size="mini" /> : null;
+  return player.occupant.sign ? <Portrait sign={player.occupant.sign} size="pixel" /> : null;
 }
 
 /** Everyone's chips, their place, and what the last hand did to them. */

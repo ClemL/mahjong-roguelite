@@ -1,7 +1,3 @@
-/** Drawn a little small and standing on the bottom edge, so fans, banners and manes have room at the sides. */
-const FIT = { k: 0.84, x: 80, y: 192 };
-const fit = () => g.setTransform(FIT.k, 0, 0, FIT.k, FIT.x, FIT.y);
-
 /** One character, in one style, onto a fresh canvas. */
 function begin(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; g = c.getContext("2d"); return c; }
 
@@ -10,23 +6,42 @@ function figure(sign, style, mini) {
   S = { ...STYLES[style], mini };
   if (mini) S.line *= 1.7;
   seed = [...sign].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) | 0;
-  const c = begin(1000, 1200);
-  fit();
-  K.back?.();
-  K.body();
-  // The jaw's shadow, falling away from the light.
-  if (K.jaw !== 0) drop(K.jaw ?? [[330, 600], [350, 760], [440, 850], [520, 870], [610, 800], [670, 660], [500, 560]], 0.55);
-  at(...K.at, K.head);
+  const c = begin(1500, 1500);
+  g.translate(250, 250);
+  const P = POSES[sign];
+  P.back?.(); P.body();
+  // What the head throws on the chest, away from the light.
+  drop(oval(P.head[0] - 40, P.head[1] + 210 * P.head[2], 190 * P.head[2], 150 * P.head[2]), 0.5);
+  headOf(P.head, P.turn, P.flip);
   sink();
-  K.front?.();
+  P.front?.();
   S.finish?.();
-  return c;
+  return stand(c);
+}
+/** Nothing they hold is cut off at the sides: the figure is brought in until it fits, and stands on the bottom edge. */
+function stand(c) {
+  const px = c.getContext("2d").getImageData(0, 0, 1500, 1450).data;
+  let [x0, y0, x1] = [1500, 1500, 0];
+  for (let y = 0; y < 1450; y += 2) for (let x = 0; x < 1500; x += 2) if (px[(y * 1500 + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+  const k = Math.min(1.05, 972 / (x1 - x0), 1176 / (1450 - y0));
+  const out = begin(1000, 1200);
+  g.imageSmoothingQuality = "high";
+  g.setTransform(k, 0, 0, k, 500 - (k * (x0 + x1)) / 2, 1200 - k * 1450);
+  g.drawImage(c, 0, 0);
+  g.resetTransform();
+  return out;
+}
+/** The head has more in it than anything else its size, so its lines are kept from thinning with it. */
+function headOf([x, y, s, r], turn, flip) {
+  const w = S.line; S.line = w / Math.pow(s, 0.45);
+  at(x, y, s, r, () => { W = turn ? turning(turn) : null; K.head(); W = null; }, flip);
+  S.line = w;
 }
 /** The foot of the figure goes into the dark, which leaves the face to look at. */
 function sink() {
-  const f = g.createLinearGradient(0, 860, 0, 1200);
+  const f = g.createLinearGradient(0, 940, 0, 1200);
   f.addColorStop(0, alpha(S.poolHex, 0)); f.addColorStop(1, alpha(S.poolHex, S.sink));
-  g.save(); g.globalCompositeOperation = "source-atop"; g.fillStyle = f; g.fillRect(-200, 860, 1400, 340); g.restore();
+  g.save(); g.globalCompositeOperation = "source-atop"; g.fillStyle = f; g.fillRect(-250, 940, 1500, 260); g.restore();
 }
 /** The figure again in solid ink, fattened, so it stands off whatever is behind it. */
 function halo(c, width, color) {
@@ -38,37 +53,22 @@ function halo(c, width, color) {
 function bust(sign, style) {
   const f = figure(sign, style, false), edge = halo(f, style === "inkwash" ? 3 : 7, style === "lacquer" ? "#0a0507" : S.poolHex);
   const c = begin(1000, 1200);
-  fit(); S.backdrop(); S.finish?.(); g.resetTransform();
+  S.backdrop?.(); S.finish?.();
   g.drawImage(edge, 0, 0); g.drawImage(f, 0, 0);
   return c;
 }
-/** The head alone in a medallion, drawn with a heavier line so it holds at 40 pixels. */
-function mini(sign, style, size = 192) {
-  const f = figure(sign, style, true), edge = halo(f, 10, style === "lacquer" ? "#0a0507" : S.poolHex);
-  const back = begin(1000, 1200); S.backdrop();
-  const [x, y, r] = (K.mini ?? [K.at[0], K.at[1] - 10, 330]).map((v, i) => v * FIT.k + [FIT.x, FIT.y, 0][i]);
-  const c = begin(size, size), k = size / 2 / (r * 1.06);
-  g.beginPath(); g.arc(size / 2, size / 2, size / 2 - 5, 0, 7); g.save(); g.clip();
-  g.imageSmoothingQuality = "high";
-  g.drawImage(back, size / 2 - 500 * (size / 760), size / 2 - 470 * (size / 760), 1000 * (size / 760), 1200 * (size / 760));
-  g.setTransform(k, 0, 0, k, size / 2 - x * k, size / 2 - y * k); g.drawImage(edge, 0, 0); g.drawImage(f, 0, 0);
-  g.restore();
-  g.lineWidth = 9; g.strokeStyle = S.poolHex; g.beginPath(); g.arc(size / 2, size / 2, size / 2 - 5, 0, 7); g.stroke();
-  g.lineWidth = 4; g.strokeStyle = style === "lacquer" ? S.ink : style === "inkwash" ? "#b3261e" : K.acc; g.stroke();
-  return c;
-}
-function files(sign, style) {
+function file(sign, style) {
   const b = bust(sign, style), c = begin(750, 900);
   g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, 750, 900);
-  return { bust: c.toDataURL("image/webp", 0.86), mini: mini(sign, style).toDataURL("image/webp", 0.9) };
+  return c.toDataURL("image/webp", 0.86);
 }
 /** Everything side by side, to look at. */
 function sheet(signs, styles, cols, w) {
   const cells = signs.flatMap((s) => styles.map((t) => [s, t])), h = w * 1.2;
-  const pics = cells.map(([s, t]) => [bust(s, t), mini(s, t, 192)]);
+  const pics = cells.map(([s, t]) => bust(s, t));
   const c = begin(cols * w, Math.ceil(cells.length / cols) * h);
   g.imageSmoothingQuality = "high";
   g.fillStyle = "#1c2b29"; g.fillRect(0, 0, c.width, c.height);
-  pics.forEach(([b, m], i) => { const x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(b, x, y, w, h); g.drawImage(m, x + 6, y + 6, w * 0.17, w * 0.17); });
+  pics.forEach((b, i) => { const x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(b, x, y, w, h); });
   return c.toDataURL("image/png");
 }

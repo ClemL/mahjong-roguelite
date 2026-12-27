@@ -94,7 +94,7 @@ src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
-  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve, styles.js the four printings
+  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, styles.js the four printings, pixel.js the sprites
 src/film/          The explainer film — hand-drawn canvas animation, no React
   rough.ts         Wobbled lines, shapes, ink text; the boil
   paper.ts         Sheet, grain, torn scraps, tape
@@ -153,7 +153,8 @@ public/updates.txt Changelog, oldest first
   nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the
   tablet and the phone agree.
 * **Portraits are generated.** Change `scripts/portraits`, run `render.mjs`, look at the result (`--sheet out.png`
-  puts them side by side) and commit `public/opponents`; never edit a picture. `<Portrait>` names every
+  puts them side by side, `--pixels out.png` the sprites) and commit `public/opponents`; never edit a picture. No two
+  characters share a pose, a camera angle or a palette. `<Portrait>` names every
   style's file and `data-portraits` on `<html>` picks one in CSS.
 * **The player is never on a clock.** Nothing times, counts or rewards how fast they play. The five
   seconds of take back hold the table, not the player.

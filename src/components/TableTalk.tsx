@@ -10,7 +10,7 @@ import { Portrait } from "./Portrait";
 export function ChatBubble({ remark, style, className }: { remark: Remark; style?: CSSProperties; className?: string }) {
   return (
     <div key={remark.key} className={`chat${className ? ` ${className}` : ""}`} style={style}>
-      <Portrait sign={remark.sign} size="mini" />
+      <Portrait sign={remark.sign} size="pixel" />
       <span className="chat__text">
         <span className="chat__name">{OPPONENTS[remark.sign].name}</span>
         <span className="chat__line">{remark.text}</span>
@@ -20,11 +20,11 @@ export function ChatBubble({ remark, style, className }: { remark: Remark; style
 }
 
 /** What was said about a hand or a round, printed with its result. */
-export function Quote({ remark, bust = false }: { remark: Remark | null; bust?: boolean }) {
+export function Quote({ remark }: { remark: Remark | null }) {
   if (!remark) return null;
   return (
-    <figure className={bust ? "quote quote--bust" : "quote"}>
-      <Portrait sign={remark.sign} size={bust ? "bust" : "mini"} />
+    <figure className="quote">
+      <Portrait sign={remark.sign} size="pixel" />
       <div>
         <figcaption className="chat__name">{OPPONENTS[remark.sign].name}</figcaption>
         <blockquote className="chat__line">{remark.text}</blockquote>

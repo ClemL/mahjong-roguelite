@@ -76,9 +76,10 @@ down and what they say are in [`src/game/opponents.ts`](src/game/opponents.ts),
 and when in [`src/game/banter.ts`](src/game/banter.ts).
 
 The pictures come in four styles, under Settings › Look › Opponents: Underworld
-(the default), Lacquer, Woodblock and Ink wash. They are drawn by code in
-`scripts/portraits`, one drawing per character printed four ways, and committed
-to `public/opponents`.
+(the default), Lacquer, Woodblock and Ink wash. Racks, scores and chat bubbles
+use a pixel sprite instead, forty pixels square with a second frame to blink. All
+of them are drawn by code in `scripts/portraits`, one drawing per character
+printed five ways, and committed to `public/opponents`.
 
 | <img src="public/opponents/underworld/tiger.webp" width="180" alt="Marshal Hu in the Underworld style"><br>**Underworld** | <img src="public/opponents/lacquer/tiger.webp" width="180" alt="Marshal Hu in the Lacquer style"><br>**Lacquer** | <img src="public/opponents/woodblock/tiger.webp" width="180" alt="Marshal Hu in the Woodblock style"><br>**Woodblock** | <img src="public/opponents/inkwash/tiger.webp" width="180" alt="Marshal Hu in the Ink wash style"><br>**Ink wash** |
 | :---: | :---: | :---: | :---: |

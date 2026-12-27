@@ -1,10 +1,10 @@
-/** What they wear and hold. Canvas space: the neck at (500, 660), shoulders at 800, cut off at 1200. */
+/** What the figures are built from: limbs, hands, cloth and the things they hold. */
 
 /** A repeating motif, printed on cloth. The caller has clipped to the cloth. */
 function cloth(kind, color, step = 84) {
   if (S.mini) return;
   g.strokeStyle = g.fillStyle = S.paint(color); g.lineWidth = 4; g.lineCap = "round";
-  for (let row = 0, y = 640; y < 1240; y += step * 0.72, row++) for (let x = 40 + (row % 2) * step * 0.5; x < 1000; x += step) {
+  for (let row = 0, y = 200; y < 1240; y += step * 0.72, row++) for (let x = 40 + (row % 2) * step * 0.5; x < 1000; x += step) {
     g.beginPath();
     if (kind === "coin") { g.arc(x, y, step * 0.24, 0, 7); g.stroke(); g.strokeRect(x - step * 0.07, y - step * 0.07, step * 0.14, step * 0.14); }
     if (kind === "wave") for (const r of [0.48, 0.32, 0.16]) { g.beginPath(); g.arc(x, y, step * r, Math.PI, 0); g.stroke(); }
@@ -17,38 +17,8 @@ function cloth(kind, color, step = 84) {
 }
 const folds = (...ls) => ls.forEach((l) => line(l, 7, { tail: true }));
 
-/** A wrapped robe, its bands crossing at the chest. */
-function robe(c, band, o = {}) {
-  const w = o.wide ?? 0, t = o.drop ?? 0;
-  part([[360, 690 + t], [270 - w, 740 + t], [160 - w, 800 + t], [92 - w, 930], [40 - w, 1210, 1], [960 + w, 1210, 1], [908 + w, 930], [840 + w, 800 + t], [730 + w, 740 + t], [640, 690 + t]], c, { depth: 64, black: 0.55, line: 9, on: () => o.print && cloth(o.print, o.printColor) });
-  // Sleeves: the arm's line, and the cloth hanging from it.
-  folds([[214 - w, 850 + t], [250 - w, 980], [236, 1200]], [[788 + w, 850 + t], [752 + w, 980], [768, 1200]], [[180 - w, 900], [160 - w, 1010], [168, 1130]], [[330, 1010], [350, 1100], [340, 1190]], [[690, 990], [668, 1090], [686, 1190]]);
-  if (o.under) part([[400, 670], [500, 910], [600, 670]], o.under, { depth: 20 });
-  part([[618, 640, 1], [668, 690], [600, 850], [440, 1050], [330, 1210, 1], [236, 1210, 1], [372, 1000], [530, 820], [590, 700]], band, { depth: 18, line: 7 });
-  part([[382, 640, 1], [332, 690], [400, 850], [560, 1050], [668, 1210, 1], [766, 1210, 1], [630, 1000], [470, 820], [410, 700]], band, { depth: 18, line: 7 });
-  line([[366, 700], [436, 850], [600, 1056], [700, 1190]], 4, { color: o.piping ?? c });
-  line([[640, 706], [596, 806], [530, 890]], 4, { color: o.piping ?? c });
-}
-/** Lamellar plates over the shoulder, each row lapping the last. */
-function pauldron(side, c, trim, o = {}) {
-  const f = (pts) => (side < 0 ? pts : mirror(pts, 500));
-  const y = o.y ?? 0;
-  for (let i = 3; i >= 0; i--) {
-    const d = i * 58, x = i * 20;
-    part(f([[356, 716 + d + y], [250, 720 + d + y], [140 - x, 790 + d + y], [70 - x, 880 + d + y, 1], [84 - x, 940 + d + y, 1], [190 - x, 880 + d + y], [300, 832 + d + y], [372, 826 + d + y, 1]]), i % 2 ? mix(c, "#000000", 0.18) : c, { depth: 20, black: 0.6, line: 8 });
-    line(f([[84 - x, 922 + d + y], [190 - x, 862 + d + y], [300, 814 + d + y], [368, 808 + d + y]]), 6, { color: trim });
-    if (!S.mini) for (let k = 0; k < 5; k++) { const [[bx, by]] = f([[126 - x + k * 52, 868 + d + y - k * 17 + (k > 3 ? 8 : 0)]]); g.fillStyle = S.paint(trim); g.beginPath(); g.arc(bx, by, 6, 0, 7); g.fill(); }
-  }
-}
-/** A cuirass with a mirror plate. */
-function cuirass(c, trim, o = {}) {
-  part([[350, 700], [250, 780], [226, 960], [250, 1210, 1], [750, 1210, 1], [774, 960], [750, 780], [650, 700], [500, 760]], c, { depth: 50, black: 0.6, line: 9, on: () => cloth(o.print ?? "scale", o.printColor ?? trim, 70) });
-  part([[352, 690], [330, 740], [420, 830], [500, 850], [580, 830], [670, 740], [648, 690], [500, 780]], trim, { depth: 16 });
-  part(oval(500, 985, 98, 98), trim, { depth: 16 });
-  part(oval(500, 985, 72, 72), mix(c, "#ffffff", 0.16), { depth: 26 });
-}
 const cord = (pts, w, c) => { const l = curve(pts, false); pen(l, () => w + 7 * S.line, S.ink); pen(l, () => w, S.paint(c)); if (!S.mini) for (let i = 4; i < l.length - 3; i += 5) { g.strokeStyle = S.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(l[i][0] - w * 0.4, l[i][1] - w * 0.3); g.lineTo(l[i][0] + w * 0.4, l[i][1] + w * 0.3); g.stroke(); } };
-const bead = (x, y, r, c) => { part(oval(x, y, r, r), c, { depth: r * 0.5, line: 5, feather: 0 }); g.fillStyle = alpha("#ffffff", 0.7); g.beginPath(); g.arc(x + r * 0.35, y - r * 0.4, r * 0.18, 0, 7); g.fill(); };
+const bead = (x, y, r, c) => { part(oval(x, y, r, r), c, { depth: r * 0.5, line: 5, feather: 0 }); g.fillStyle = alpha("#ffffff", 0.7); g.beginPath(); g.arc(...on(x + r * 0.35, y - r * 0.4), r * 0.18, 0, 7); g.fill(); };
 const coin = (x, y, r, c = "#e8b640") => { part(oval(x, y, r, r), c, { depth: 8, line: 6, feather: 0 }); g.strokeStyle = S.ink; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r * 0.76, 0, 7); g.stroke(); g.fillStyle = S.pool; g.fillRect(x - r * 0.26, y - r * 0.26, r * 0.52, r * 0.52); };
 const tassel = (x, y, len, c) => { part([[x - 9, y], [x - 16, y + len * 0.4], [x - 20, y + len, 1], [x - 6, y + len * 0.94], [x + 4, y + len * 1.03, 1], [x + 20, y + len * 0.95, 1], [x + 15, y + len * 0.4], [x + 9, y]], c, { depth: 10, line: 5 }); bead(x, y - 4, 14, "#e8b640"); };
 
@@ -61,21 +31,6 @@ function tile(pip) {
   else if (pip === 3) { dot(-32, -42, 15, "#27569b"); dot(-6, -2, 15, "#c22a2a"); dot(20, 38, 15, "#2f8f63"); }
   else if (pip === "red") { g.strokeStyle = S.paint("#c22a2a"); g.lineWidth = 9; g.lineCap = "round"; g.strokeRect(-32, -26, 52, 34); g.beginPath(); g.moveTo(-6, -52); g.lineTo(-6, 48); g.stroke(); }
   else for (const y of [-36, 32]) for (const x of [-32, -6, 20]) { g.strokeStyle = S.paint(x === -6 ? "#c22a2a" : "#2f8f63"); g.lineWidth = 11; g.lineCap = "round"; g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x, y + 18); g.stroke(); }
-}
-/** A hand coming out of a cuff, holding something up between thumb and fingers. */
-function hand(x, y, s, r, skin, cuff, held, o = {}) {
-  at(x, y, s, r, () => {
-    part([[-86, 120], [-118, 330, 1], [112, 330, 1], [84, 120], [0, 100]], cuff, { depth: 30, line: 9 });
-    part([[-92, 96], [-98, 142], [0, 160], [96, 142], [90, 96], [0, 112]], o.trim ?? "#e8b640", { depth: 12 });
-    part([[-66, 20], [-74, 110], [70, 110], [78, 10], [40, -30], [-30, -30]], skin, { depth: 22 });
-    at(-4, -78, 1.05, 0.06, held);
-    for (let i = 0; i < 4; i++) {
-      const fx = -60 + i * 38, fy = 4 - (i === 1 || i === 2 ? 12 : 0);
-      part([[fx - 19, fy + 44], [fx - 20, fy], [fx - 12, fy - 26], [fx + 8, fy - 28], [fx + 18, fy - 4], [fx + 18, fy + 44], [fx, fy + 58]], skin, { depth: 12, line: 6, feather: 0 });
-      if (o.claws) part([[fx - 9, fy - 20], [fx - 5, fy - 52, 1], [fx + 9, fy - 20]], o.claws, { depth: 6, line: 5, feather: 0 });
-    }
-    part([[52, 74], [78, 30], [74, -20], [54, -44], [36, -30], [42, 10], [24, 56]], skin, { depth: 12, line: 6 });
-  });
 }
 /** A folding fan, open, from its pivot. */
 function fan(x, y, s, r, c, rib, print) {
@@ -90,3 +45,69 @@ function fan(x, y, s, r, c, rib, print) {
     } });
   });
 }
+
+/**
+ * A limb: a line through its joints, with a width at each, swelling between
+ * them. An arm, a leg, a finger, a sleeve, a tail or a whole snake.
+ */
+function limbOf(joints, widths, o = {}) {
+  const turned = W; W = null;
+  const l = curve(joints, false), n = normals(l, false), m = widths.length - 1;
+  W = turned;
+  const w = (i) => { const t = (i / (l.length - 1)) * m, k = Math.min(m - 1, Math.floor(t)), f = t - k, e = f * f * (3 - 2 * f); return (widths[k] + (widths[k + 1] - widths[k]) * e) / 2; };
+  const side = (d) => l.map(([x, y], i) => [x + n[i][0] * w(i) * d, y + n[i][1] * w(i) * d]);
+  const cap = (i, back) => { if ((o.open && !back) || w(i) < 3) return []; const a = Math.atan2(n[i][1], n[i][0]) + (back ? Math.PI : 0), r = w(i); return Array.from({ length: 7 }, (_, k) => { const t = a + ((k + 1) * Math.PI) / 8; return [l[i][0] + r * Math.cos(t), l[i][1] + r * Math.sin(t)]; }); };
+  const end = l.length - 1;
+  return [...side(1), ...cap(end, false), ...side(-1).reverse(), ...cap(0, true)];
+}
+const limb = (joints, widths, color, o = {}) => part(limbOf(joints, widths, o), color, { raw: true, depth: Math.max(...widths) * 0.3, ...o });
+/** A sleeve, open at the wrist, with the dark of its inside showing. */
+function sleeve(joints, widths, color, lining, o = {}) {
+  limb(joints, widths, color, { open: true, ...o });
+  const [a, b] = joints.slice(-2), w = widths[widths.length - 1] / 2, r = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  part(oval(b[0], b[1], w * 0.42, w * 1.04, r), lining, { depth: w * 0.3, line: 7, black: 0.9 });
+}
+/** Muscle and cloth, said with a line that dies away. */
+const cuts = (w, ...ls) => ls.forEach((l) => line(l, w, { tail: true }));
+
+/**
+ * A hand, its wrist at (0, 0), pointing up the page. `held` is drawn between
+ * the palm and the fingers.
+ */
+function hand(x, y, s, r, how, skin, o = {}) {
+  const digit = (j, w, claw = true) => {
+    limb(j, [w, w * 1.05, w * 0.82], skin, { line: 6, feather: 0, depth: 10 });
+    if (o.claws && claw) { const [a, b] = j.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2; part(lock(b[0], b[1], w * 0.62, w * 1.5, t, 0.22), o.claws, { depth: 6, line: 5, feather: 0 }); }
+  };
+  at(x, y, s, r, () => {
+    const palm = (k = 1) => part([[-40, 14], [-58, -44], [-60 * k, -112], [-20, -130], [34, -128], [62 * k, -104], [56, -40], [38, 14]], skin, { depth: 24, line: 8 });
+    if (how === "open") {
+      digit([[-42, -100], [-86, -146], [-116, -186]], 45); digit([[-18, -116], [-34, -178], [-46, -228]], 48); digit([[18, -116], [28, -178], [32, -226]], 48); digit([[46, -100], [80, -146], [104, -184]], 43);
+      palm(); digit([[36, -34], [94, -58], [138, -96]], 48); if (o.pads) { part([[-30, -60], [-2, -88], [30, -62], [26, -26], [0, -16], [-26, -26]], o.pads, { depth: 12, line: 6 }); for (const [a, b] of [[-88, -150], [-36, -186], [28, -184], [84, -152]]) part(oval(a, b, 15, 21, a * 0.005), o.pads, { depth: 6, line: 5, feather: 0 }); } else cuts(6, [[-34, -96], [4, -84], [40, -96]], [[36, -78], [10, -44], [6, 0]]);
+      o.held?.();
+    } else if (how === "point") {
+      digit([[-40, -96], [-56, -170], [-62, -250]], 46); palm();
+      for (const [a, b] of [[-8, -124], [26, -120], [54, -104]]) digit([[a, b], [a + 6, b - 34], [a - 2, b + 22]], 36, false);
+      digit([[-50, -20], [-20, -58], [34, -74]], 36, false);
+    } else if (how === "pinch") {
+      digit([[14, -108], [36, -168], [62, -214]], 42); digit([[42, -96], [88, -140], [128, -172]], 39); digit([[-10, -112], [-6, -180], [-18, -236]], 43);
+      palm(0.9); o.held?.();
+      digit([[-38, -98], [-84, -140], [-88, -196]], 43); digit([[-40, -24], [-100, -64], [-112, -132]], 45);
+    } else if (how === "fist") {
+      palm(1.1); o.held?.();
+      for (const [a, b, w] of [[-46, -96, 40], [-14, -106, 42], [20, -104, 42], [50, -92, 38]]) limb([[a, b - 26], [a - 1, b + 10], [a + 2, b + 40]], [w, w * 1.05, w * 0.9], skin, { line: 7, feather: 0, depth: 14 });
+      digit([[62, -20], [40, -44], [-14, -40]], 42, false);
+    } else {
+      // A grip, seen from the front: whatever is held stands up out of it.
+      palm(); o.held?.();
+      for (const [a, b] of [[-44, -72], [-14, -84], [18, -84], [48, -72]]) digit([[a + 4, b + 34], [a - 2, b], [a, b - 36]], 36);
+      digit([[52, -10], [78, -64], [48, -116]], 38, false);
+    }
+    if (o.cuff) { part([[-58, -6], [-66, 40], [0, 58], [66, 40], [58, -6], [0, 8]], o.cuff, { depth: 14, line: 8 }); }
+  }, o.flip);
+}
+/** A straight thing through two points: a staff, a spear, a handle. */
+const pole = (x0, y0, x1, y1, w, c, o = {}) => limb([[x0, y0], [x1, y1]], [w, w], c, { depth: w * 0.4, line: 8, ...o });
+/** Smoke, steam and cloud: a coil that thins as it goes. */
+const smoke = (pts, w, c) => limb(pts, [w * 0.2, w, w * 0.7, w * 0.45, 2], c, { depth: w * 0.3, black: 0.15, feather: 0, line: 6 });
+const puff = (x, y, r, c, n = 7) => part(Array.from({ length: n * 2 }, (_, i) => { const a = (i / (n * 2)) * 6.283, k = i % 2 ? 1.12 : 0.86; return [x + r * k * Math.cos(a) * 1.35, y + r * k * Math.sin(a) * 0.72, i % 2 ? 0 : 1]; }), c, { depth: r * 0.34, black: 0.25, feather: 0.4 });
