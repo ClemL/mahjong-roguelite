@@ -7,7 +7,7 @@
  * the run and that entry's number, and both screens come to the same line.
  */
 import type { LogEntry } from "./engine";
-import { type Moment, OPPONENTS, type Sign } from "./opponents";
+import { type Form, type Moment, OPPONENTS, type Sign } from "./opponents";
 import type { RoomView } from "./room";
 import { type Seat, isHonor } from "./tiles";
 
@@ -16,6 +16,7 @@ export interface Remark {
   key: string;
   seat: Seat;
   sign: Sign;
+  form?: Form;
   moment: Moment;
   text: string;
 }
@@ -35,11 +36,11 @@ function chance(...of: (string | number)[]): number {
 const RIVALS: Seat[] = [1, 2, 3];
 
 function say(view: RoomView, seat: Seat, moment: Moment, about: string | number): Remark | null {
-  const sign = view.players[seat].occupant.sign;
+  const { sign, form } = view.players[seat].occupant;
   if (!sign || !view.run) return null;
   const key = `${view.run.id}:${view.run.round}:${moment}:${about}:${seat}`;
   const lines = OPPONENTS[sign].lines[moment];
-  return { key, seat, sign, moment, text: lines[Math.floor(chance(key, "line") * lines.length)] };
+  return { key, seat, sign, form, moment, text: lines[Math.floor(chance(key, "line") * lines.length)] };
 }
 
 /** One of them, for something none of them did. */

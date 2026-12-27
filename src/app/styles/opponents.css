@@ -203,7 +203,7 @@
   padding: 14px 20px 12px;
   border-radius: 4px 18px 4px 18px;
   background: rgba(16, 9, 20, 0.95);
-  border: 2px solid var(--gold);
+  border: 2px solid var(--form);
   box-shadow: 0 0 0 5px rgba(16, 9, 20, 0.95), 0 14px 40px rgba(0, 0, 0, 0.6);
   color: #fbf1dc;
   pointer-events: auto;
@@ -237,6 +237,34 @@
 .meet__title {
   font-size: calc(13px * var(--text-scale, 1));
   color: #cdbfb0;
+}
+
+/* What has been done to them, in words as well as in the frame. */
+.meet {
+  --form: var(--gold);
+}
+
+.meet[data-form="furnace"] {
+  --form: #ff8a3a;
+}
+
+.meet[data-form="neon"] {
+  --form: #ff6ee0;
+}
+
+.meet[data-form="demon"] {
+  --form: #ff6a4a;
+}
+
+.meet__form {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--form);
+  border-radius: 999px;
+  color: var(--form);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .meet__line {

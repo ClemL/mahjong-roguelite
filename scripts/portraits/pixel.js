@@ -19,19 +19,22 @@ const SPRITES = {
   horse: { turn: 0, flip: true, wear: ["#d9622a", "#fff1d6"] }, goat: { turn: 0.3, wear: ["#8fb8a4", "#fbf5e8"] }, monkey: { turn: -0.25, wear: ["#ffb81f", "#d8262c"] },
   rooster: { turn: 0, wear: ["#d4145a", "#ffab2e"] }, dog: { turn: 0.25, wear: ["#2f7fc4", "#eef4f8"] }, pig: { turn: -0.25, wear: ["#263a8c", "#d8322a"] },
 };
-function sprite(sign, blink) {
-  K = ZODIAC[sign]; seed = 5;
+/** `form` is one of the rebuilds, or nothing for the character as they were. */
+function sprite(sign, blink, form) {
+  const E = EVIL[form];
+  K = E ? { ...ZODIAC[sign], ...E.lights } : ZODIAC[sign]; seed = 5;
+  const print = (o) => (E ? rebuilt({ ...PIXEL, ...o }, E, sign, true) : { ...PIXEL, ...o });
   const { turn, flip, wear } = SPRITES[sign], N = GRID * CELL;
   // Once to see how big it is, once to size.
   const draw = (s, x, y) => {
-    S = { ...PIXEL, line: PIXEL.line / Math.sqrt(s), eyes: [] };
+    S = print({ line: PIXEL.line / Math.sqrt(s), eyes: [] });
     const c = begin(N, N);
     part([[0, N + 60, 1], [N * 0.08, N * 0.93], [N * 0.3, N * 0.84], [N * 0.7, N * 0.84], [N * 0.92, N * 0.93], [N, N + 60, 1]], wear[0], { depth: 34 });
     part([[N * 0.28, N * 0.84], [N * 0.4, N * 0.76], [N * 0.6, N * 0.76], [N * 0.72, N * 0.84], [N * 0.62, N + 60], [N * 0.38, N + 60]], wear[1], { depth: 26 });
-    at(x, y, s, 0, () => { W = turn ? turning({ yaw: turn, muzzle: [0, 100, 90, 80, 60], R: 210 }) : null; K.head(); W = null; }, flip);
+    at(x, y, s, 0, () => { W = turn ? turning({ yaw: turn, muzzle: [0, 100, 90, 80, 60], R: 210 }) : null; E ? headWith() : K.head(); W = null; }, flip);
     return c;
   };
-  const probe = () => { S = { ...PIXEL, eyes: [] }; const c = begin(1000, 1000); at(500, 520, 1, 0, () => { W = turn ? turning({ yaw: turn, muzzle: [0, 100, 90, 80, 60], R: 210 }) : null; K.head(); W = null; }, flip); const d = g.getImageData(0, 0, 1000, 1000).data; const b = [1e4, 1e4, 0, 0]; for (let j = 0; j < 1000; j += 2) for (let i = 0; i < 1000; i += 2) if (d[(j * 1000 + i) * 4 + 3] > 40) { b[0] = Math.min(b[0], i); b[1] = Math.min(b[1], j); b[2] = Math.max(b[2], i); b[3] = Math.max(b[3], j); } return b; };
+  const probe = () => { S = print({ eyes: [] }); const c = begin(1000, 1000); at(500, 520, 1, 0, () => { W = turn ? turning({ yaw: turn, muzzle: [0, 100, 90, 80, 60], R: 210 }) : null; E ? headWith() : K.head(); W = null; }, flip); const d = g.getImageData(0, 0, 1000, 1000).data; const b = [1e4, 1e4, 0, 0]; for (let j = 0; j < 1000; j += 2) for (let i = 0; i < 1000; i += 2) if (d[(j * 1000 + i) * 4 + 3] > 40) { b[0] = Math.min(b[0], i); b[1] = Math.min(b[1], j); b[2] = Math.max(b[2], i); b[3] = Math.max(b[3], j); } return b; };
   const [x0, y0, x1, y1] = probe(), pad = 1.5 * CELL;
   // A long mane or beard may leave the square; a face may not be made small for it.
   const s = Math.max(0.78, Math.min((N - 2 * pad) / (x1 - x0), (N * 0.93 - pad) / (y1 - y0), 1.4));
@@ -52,6 +55,7 @@ function sprite(sign, blink) {
   const edged = clean.map((c, i) => { const [a, b] = [i % GRID, Math.floor(i / GRID)]; return c ?? ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => get(a + p, b + q)) ? DARK : null); });
   const c = begin(GRID, GRID), dot = (i, j, v) => { g.fillStyle = v; g.fillRect(i, j, 1, 1); };
   edged.forEach((v, i) => v && dot(i % GRID, Math.floor(i / GRID), v));
+  if (E) { E.pixels(dot, eyes.map(([x, y, side]) => [Math.round(x / CELL), Math.round(y / CELL), side]), blink, SPOTS[sign]); return c; }
   for (const [ex, ey, , iris] of eyes) {
     const i = Math.round(ex / CELL) - 2, j = Math.round(ey / CELL) - 1;
     for (let a = 0; a < 4; a++) dot(i + a, j + (blink ? 1 : -1), DARK);
@@ -63,13 +67,13 @@ function sprite(sign, blink) {
   return c;
 }
 /** Eyes open, then shut, side by side. */
-function strip(sign) {
-  const frames = [sprite(sign, false), sprite(sign, true)], c = begin(GRID * 2, GRID);
+function strip(sign, form) {
+  const frames = [sprite(sign, false, form), sprite(sign, true, form)], c = begin(GRID * 2, GRID);
   frames.forEach((f, i) => g.drawImage(f, i * GRID, 0));
   return c.toDataURL("image/png");
 }
-function pixelSheet(signs, zoom) {
-  const pics = signs.map((s) => [sprite(s, false), sprite(s, true)]), w = GRID * zoom;
+function pixelSheet(signs, zoom, form) {
+  const pics = signs.map((s) => [sprite(s, false, form), sprite(s, true, form)]), w = GRID * zoom;
   const c = begin(w * 6, w * 2 + GRID * 3); g.fillStyle = "#1c2b29"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
   pics.forEach(([a, b], i) => { g.drawImage(a, (i % 6) * w, Math.floor(i / 6) * w, w, w); g.drawImage(i % 2 ? b : a, i * GRID * 2.4, w * 2 + 10, GRID * 2, GRID * 2); });
   return c.toDataURL("image/png");

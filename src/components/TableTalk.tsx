@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useState } from "react";
 import { type Remark, greetings, meeting } from "@/game/banter";
-import { OPPONENTS } from "@/game/opponents";
+import { FORM_LABELS, OPPONENTS } from "@/game/opponents";
 import type { RoomView } from "@/game/room";
 import { Portrait } from "./Portrait";
 
@@ -10,7 +10,7 @@ import { Portrait } from "./Portrait";
 export function ChatBubble({ remark, style, className }: { remark: Remark; style?: CSSProperties; className?: string }) {
   return (
     <div key={remark.key} className={`chat${className ? ` ${className}` : ""}`} style={style}>
-      <Portrait sign={remark.sign} size="pixel" />
+      <Portrait sign={remark.sign} form={remark.form} size="pixel" />
       <span className="chat__text">
         <span className="chat__name">{OPPONENTS[remark.sign].name}</span>
         <span className="chat__line">{remark.text}</span>
@@ -24,7 +24,7 @@ export function Quote({ remark }: { remark: Remark | null }) {
   if (!remark) return null;
   return (
     <figure className="quote">
-      <Portrait sign={remark.sign} size="pixel" />
+      <Portrait sign={remark.sign} form={remark.form} size="pixel" />
       <div>
         <figcaption className="chat__name">{OPPONENTS[remark.sign].name}</figcaption>
         <blockquote className="chat__line">{remark.text}</blockquote>
@@ -61,9 +61,9 @@ export function MeetOpponents({ view, on, hidden }: { view: RoomView; on: boolea
   const go = (to: number) => setAt({ round: view.gameId, step: to });
 
   return (
-    <section className="meet" role="dialog" aria-modal="false" aria-label="Meet your opponents">
-      <Portrait key={said.sign} sign={said.sign} size="bust" className={`meet__bust meet__bust--${step % 2 ? "right" : "left"}`} />
-      {next ? <Portrait sign={next.sign} size="bust" className="meet__next" /> : null}
+    <section className="meet" data-form={said.form} role="dialog" aria-modal="false" aria-label="Meet your opponents">
+      <Portrait key={said.sign} sign={said.sign} form={said.form} size="bust" className={`meet__bust meet__bust--${step % 2 ? "right" : "left"}`} />
+      {next ? <Portrait sign={next.sign} form={next.form} size="bust" className="meet__next" /> : null}
       <div className="meet__box">
         <header className="meet__plate">
           <span className="meet__chinese" aria-hidden>
@@ -73,6 +73,7 @@ export function MeetOpponents({ view, on, hidden }: { view: RoomView; on: boolea
             <strong className="meet__name">{who.name}</strong>
             <span className="meet__title">{who.title}</span>
           </span>
+          {said.form ? <span className="meet__form">{FORM_LABELS[said.form]}</span> : null}
         </header>
         <p className="meet__line" aria-live="polite">
           {said.text}

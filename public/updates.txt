@@ -141,3 +141,4 @@
 2026-12-27T01:21:00Z - Twelve opponents, one for each sign of the zodiac: a different three every round, with portraits, personalities and something to say about your claims and wins. Four drawing styles under Look, and Table talk in settings to quiet them
 2026-12-27T01:46:00Z - The twelve opponents redrawn: each in a pose, a viewpoint and colors of their own, and as pixel sprites on the racks, in the scores and in chat bubbles, where they blink and bob as they talk
 2026-12-27T02:06:00Z - The opponents’ arms redrawn so shoulders, elbows and wrists join up, and each animal given hands of its own: hooves, paws, talons, trotters, feathers
+2026-12-27T02:12:00Z - Opponents are rebuilt as a run goes on: Furnace machinery in round 2, Neon in round 3, and from round 4 a Demon boss who never took an upgrade

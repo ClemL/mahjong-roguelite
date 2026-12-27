@@ -57,3 +57,41 @@ for (const [name, tablet, look] of [["a widescreen tablet", TABLET, "underworld"
     await finish(table, kris);
   });
 }
+
+/** Show the tablet its table as it is dealt in a later round; playing up to one takes many minutes. */
+async function inRound(page: Page, forms: (string | undefined)[]): Promise<void> {
+  let real: { version: number; players: { occupant: object }[] } | null = null;
+  await page.route("**/api/runs/state*", async (route) => {
+    if (!real) {
+      const url = new URL(route.request().url());
+      url.search = "";
+      real = await (await route.fetch({ url: url.href })).json();
+    }
+    const players = real!.players.map((p, i) => (i ? { ...p, occupant: { ...p.occupant, form: forms[i - 1] } } : p));
+    await route.fulfill({ json: { ...real!, version: real!.version + 1000, players } });
+  });
+}
+
+for (const [round, forms] of [["round 2", ["furnace", "furnace", "furnace"]], ["the last round", ["neon", "neon", "demon"]]] as const) {
+  test(`the opponents of ${round} arrive rebuilt, on their racks as well as in the dialog`, async ({ browser }) => {
+    const { table, kris } = await gather(browser, {
+      tabletOptions: { stored: { "hk-mahjong.appearance": JSON.stringify({ portraits: "inkwash", rev: 2 }) } },
+    });
+    await startRun(table.page, kris.page);
+    const page = table.page;
+    await inRound(page, [...forms]);
+    const meet = page.getByRole("dialog", { name: "Meet your opponents" });
+    const labels = { furnace: "Upgrade 1 · Furnace", neon: "Upgrade 2 · Neon", demon: "Boss · Demon" };
+    for (const [i, form] of forms.entries()) {
+      await expect(meet.getByText(labels[form])).toBeVisible();
+      expect(await picture(page, ".meet__bust")).toContain(`/opponents/${form}/`);
+      if (process.env.SHOP_SHOTS) await page.waitForTimeout(500);
+      if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-form-${form}-${i}.png` });
+      await meet.getByRole("button", { name: i < 2 ? "Next" : "Play" }).click();
+    }
+    for (const form of new Set(forms)) expect(await picture(page, `.rack .portrait--pixel[data-form="${form}"]`)).toContain(`/opponents/pixel/${form}/`);
+    await expectNoSidewaysScroll(page);
+    if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-form-racks-${forms[2]}.png` });
+    await finish(table, kris);
+  });
+}

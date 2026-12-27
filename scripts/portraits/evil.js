@@ -1,26 +1,29 @@
 /**
- * The evil versions. Each is a rebuild of the same twelve figures: how the arm
- * and hand are made, what has happened to the face, what stands behind, and
- * darker pigments all round. Six are drawn to choose from and none is in the
- * game: `render.mjs --sheet out.png --styles demon` shows one.
+ * The twelve rebuilt for the later rounds: `furnace` is the first mechanical
+ * upgrade, `neon` the second, and `demon` the boss, who was never given either.
+ * Each changes how the arm and hand are made, what has happened to the face and
+ * what stands behind, with darker pigments all round.
  */
 
-/** Where, on each figure, a back rig stands and a chest opens; `side` is the half of the face turned to us. */
+/** Where, on each figure, a back rig stands and a chest opens; `side` is the half of the face
+ * that is replaced, and `near` which eye is on it when that is not the last drawn. */
 const SPOTS = {
-  rat: { back: [560, 470], chest: [610, 800] }, ox: { back: [500, 470], chest: [510, 600] }, tiger: { back: [600, 560], chest: [600, 790] },
-  rabbit: { back: [500, 640], chest: null }, dragon: { back: [600, 640], chest: [600, 900] }, snake: { back: [500, 640], chest: [500, 720] },
-  horse: { back: [580, 600], chest: [560, 850], side: -1 }, goat: { back: [480, 620], chest: [470, 800] }, monkey: { back: [500, 560], chest: [510, 790] },
-  rooster: { back: [560, 560], chest: [560, 850] }, dog: { back: [500, 640], chest: [500, 740] }, pig: { back: [540, 640], chest: [540, 860] },
+  rat: { back: [560, 470], chest: [610, 800] }, ox: { back: [500, 470], chest: [510, 600], side: -1, near: 0 }, tiger: { back: [600, 560], chest: [600, 790] },
+  rabbit: { back: [500, 640], chest: [508, 836], k: 0.62, side: -1, near: 0 }, dragon: { back: [600, 640], chest: [600, 900] }, snake: { back: [500, 640], chest: [500, 720], side: -1, near: 0 },
+  horse: { back: [580, 600], chest: [560, 850], side: -1 }, goat: { back: [480, 620], chest: [470, 800], side: -1, near: 0 }, monkey: { back: [500, 560], chest: [510, 790] },
+  rooster: { back: [560, 560], chest: [560, 850] }, dog: { back: [500, 640], chest: [500, 740], side: -1, near: 0 }, pig: { back: [540, 640], chest: [540, 860] },
 };
 
 /** Light that spills: the same line laid down wide and faint, then narrow and white. */
 function glow(pts, w, c, closed) {
+  if (S.mini) return line(closed ? [...pts, pts[0]] : pts, w * 2.2, { color: c });
   const p = pathOf(curve(pts, closed)); if (closed) p.closePath();
   g.save(); g.lineCap = g.lineJoin = "round";
   for (const [k, a] of [[5, 0.1], [3, 0.2], [1.7, 0.5], [1, 1]]) { g.strokeStyle = alpha(c, a); g.lineWidth = w * k; g.stroke(p); }
   g.strokeStyle = mix(c, "#ffffff", 0.75); g.lineWidth = w * 0.4; g.stroke(p); g.restore();
 }
 function spill(x, y, r, c, a = 0.7) {
+  if (S.mini) return;
   if (W) [x, y] = W([x, y]);
   const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, alpha(c, a)); f.addColorStop(0.35, alpha(c, a * 0.45)); f.addColorStop(1, alpha(c, 0));
   g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
@@ -68,7 +71,12 @@ const half = (x, y, m, k = 1) => [[x - 58 * m, y - 300, 1], [x - 30 * m, y - 120
 const HOOVES = ["hoof", "horseshoe", "trotter", "cloven"];
 const EVIL = {
   // CYBORG. Boilerplate, rivets and a fire inside.
-  iron: {
+  furnace: {
+    pixels(dot, eyes, blink, spot) {
+      const n = eyes.at(spot.near ?? -1);
+      for (const e of eyes) { const [i, j] = e; if (e !== n) { for (let a = -2; a < 2; a++) { dot(i + a, j - 1, DARK); dot(i + a, j + 1, DARK); dot(i + a, j, blink ? "#5a2410" : "#ffa21a"); } continue; }
+        for (let b = -3; b < 3; b++) for (let a = -3; a < 3; a++) { const d = Math.max(Math.abs(a + 0.5), Math.abs(b + 0.5)), corner = Math.abs(a + 0.5) === 2.5 && Math.abs(b + 0.5) === 2.5; if (!corner) dot(i + a, j + b, d > 2 ? DARK : d > 1 ? (blink ? "#8a3a10" : "#ff8a1a") : blink ? "#c25a14" : "#fff1b0"); } }
+    },
     hoof: "#8a5a3a",
     lights: { acc: "#ff7a1a", rim: "#ff5a14", shade: "#160a10" },
     print: { paint: (c) => mix(mix(c, "#1c1416", 0.52), "#5a2410", 0.14) },
@@ -101,6 +109,10 @@ const EVIL = {
 
   // CYBORG. A matt black chassis with the current showing.
   neon: {
+    pixels(dot, eyes, blink) {
+      const xs = eyes.map((e) => e[0]), y = Math.round(eyes.reduce((n, e) => n + e[1], 0) / eyes.length), from = Math.min(...xs) - 4, to = Math.max(...xs) + 4;
+      for (let i = from; i <= to; i++) { for (const b of [-2, 1]) dot(i, y + b, DARK); const end = i === from || i === to; for (const b of [-1, 0]) dot(i, y + b, end ? DARK : blink ? "#7a1a6a" : b ? "#ff8ae8" : "#ff2bd0"); }
+    },
     hoof: "#1b5f86",
     lights: { acc: "#19e6ff", rim: "#ff2bd0", shade: "#0a0a2c" },
     print: { paint: (c) => mix(mix(c, "#12122a", 0.62), "#3a1a6a", 0.12) },
@@ -114,7 +126,7 @@ const EVIL = {
     },
     eye: () => true, // behind the visor
     face(x, y, w, h, s, m, all) {
-      const raw = S.paint; S.paint = (c) => c; const far = all.length > 1 ? all[0] : [x - 90 * m, y];
+      const raw = S.paint; S.paint = (c) => c; const far = all.find((e) => e[0] !== x) ?? [x - 90 * m, y];
       onto(() => part(half(x + 34 * m, y, m), "#20203a", { depth: 24, line: 9, on: () => { glow([[x + 70 * m, y - 280], [x + 60 * m, y - 130], [x + 110 * m, y - 80], [x + 110 * m, y + 60], [x + 60 * m, y + 110], [x + 76 * m, y + 260]], 7, "#ff2bd0"); glow([[x + 110 * m, y - 10], [x + 170 * m, y - 10], [x + 200 * m, y - 60]], 5, "#19e6ff"); } }));
       // One band of light where the eyes were.
       const e = Math.min(far[0], x) - 54, k = Math.max(far[0], x) + 60;
@@ -129,43 +141,11 @@ const EVIL = {
     chest(x, y) { glow([[x, y - 66], [x + 58, y - 32], [x + 58, y + 34], [x, y + 68], [x - 58, y + 34], [x - 58, y - 32]].map((p) => [...p, 1]), 9, "#19e6ff", true); glow([[x - 58, y], [x - 150, y + 30], [x - 180, y + 120]], 6, "#ff2bd0"); glow([[x + 58, y], [x + 140, y + 30], [x + 160, y + 130]], 6, "#ff2bd0"); glow([[x, y - 24], [x + 20, y], [x, y + 24], [x - 20, y]].map((p) => [...p, 1]), 8, "#ff2bd0", true); spill(x, y, 150, "#19e6ff", 0.35); },
   },
 
-  // CYBORG. The skin is off one side, and it is chrome under there.
-  chrome: {
-    hoof: "#8f9baa",
-    lights: { acc: "#ff2a2a", rim: "#e02838", shade: "#0c1020" },
-    print: { paint: (c) => mix(mix(c, "#191c24", 0.5), "#808898", 0.05) },
-    hand: { color: "#aab4c0", back: "#8792a0", claw: "#e6edf2", tuft: null, stripes: false, scutes: null, scales: false, pads: "#2a2e38", knuckles: true, mitten: false },
-    arm(sign, A, B, C, o) {
-      const w = widths(o), u = frame(A, B), f = frame(B, C), raw = S.paint, M = "#aab4c0"; torn(A, B, w[0], o.sleeve?.color ?? o.skin ?? HANDS[sign].back ?? HANDS[sign].color); S.paint = (c) => c;
-      limb([u.q(0.3, w[1] * 0.28), u.q(0.7, w[1] * 0.5), f.q(0.25, w[1] * 0.4)], [14, 14, 14], "#a01c24", { depth: 4, line: 6 });
-      limb([u.q(0.3, 0), u.q(0.55, 0), B], [w[1] * 0.42, w[1] * 0.32, w[1] * 0.44], M, { depth: 16, line: 9 }); limb([u.q(0.36, -w[1] * 0.3), u.q(0.86, -w[1] * 0.26)], [w[1] * 0.24, w[1] * 0.2], "#5a6472", { depth: 8, line: 7 }); limb([u.q(0.6, -w[1] * 0.29), f.q(0.2, -w[1] * 0.24)], [w[1] * 0.1, w[1] * 0.1], "#e6edf2", { depth: 3, line: 6 });
-      for (const s of [-1, 1]) limb([f.q(0, s * w[1] * 0.16), f.q(0.5, s * w[1] * 0.27), f.q(0.98, s * w[2] * 0.2)], [w[1] * 0.3, w[1] * 0.21, w[2] * 0.3], M, { depth: 11, line: 8 });
-      limb([f.q(0.24, 0), f.q(0.8, 0)], [w[1] * 0.13, w[1] * 0.08], "#a01c24", { depth: 4, line: 6 });
-      part(oval(...B, w[1] * 0.42, w[1] * 0.42), "#8792a0", { depth: 14, line: 9 }); part(oval(...B, w[1] * 0.2, w[1] * 0.2), "#22262e", { depth: 5, line: 6 }); part(oval(...C, w[2] * 0.4, w[2] * 0.36), "#8792a0", { depth: 10, line: 8 });
-      finishArm(sign, B, C, o, w); S.paint = raw;
-    },
-    eye(x, y, w, h, side) { ember(x, y, w, h * 0.8, side, "#ff3a2a"); return true; },
-    face(x, y, w, h, s, m) {
-      const raw = S.paint; S.paint = (c) => c;
-      onto(() => part(tufts(half(x + 4 * m, y, m), 12, 30), "#7a1a22", { raw: true, flat: true, line: 8 }));
-      onto(() => part(half(x + 26 * m, y, m), "#a6b0bc", { depth: 34, line: 9, on: () => {
-        part([[x - 40 * m, y - 44], [x + 26 * m, y - 62], [x + 62 * m, y - 10], [x + 40 * m, y + 50], [x - 40 * m, y + 44]], "#14161c", { flat: true, line: 0 });
-        part([[x + 20 * m, y + 78], [x + 90 * m, y + 58], [x + 74 * m, y + 116], [x + 34 * m, y + 124]], "#14161c", { flat: true, line: 0 });
-        for (let i = 0; i < 7; i++) line([[x + (10 + i * 18) * m, y + 142 - i * 5], [x + (12 + i * 18) * m, y + 196 - i * 7]], 7);
-        line([[x, y + 168], [x + 140 * m, y + 128]], 8); line([[x + 70 * m, y - 240], [x + 96 * m, y - 130], [x + 150 * m, y - 100]], 7); } }));
-      part(oval(x + 4 * m, y - 4, 25, 25), "#ff2a1a", { flat: true, line: 7 }); part(oval(x + 4 * m, y - 4, 10, 10), "#fff0e0", { flat: true, line: 0 }); spill(x + 4 * m, y - 4, 130, "#ff2a1a", 0.8); S.paint = raw;
-    },
-    back(x, y) {
-      const raw = S.paint; S.paint = (c) => c;
-      // Four blades on jointed struts, spider-fashion.
-      for (const [m, ex, ey, tx, ty] of [[-1, 330, -190, 440, 60], [1, 330, -190, 440, 60], [-1, 230, -330, 400, -330], [1, 230, -330, 400, -330]]) { const E = [x + ex * m, y + ey], T = [x + tx * m, y + ty], k = angle(E, T) + Math.PI / 2; limb([[x + 60 * m, y + 100], E], [34, 26], "#77828f", { depth: 10, line: 9 }); limb([E, T], [26, 20], "#aab4c0", { depth: 8, line: 9 }); part(oval(...E, 26, 26), "#4a525e", { depth: 8, line: 8 }); at(...T, 1, k, () => part([[-20, 14, 1], [-30, -50], [6, -170, 1], [28, -46], [20, 14, 1]], "#dfe6ec", { depth: 14, line: 9, on: () => line([[2, -150], [0, 0]], 6) })); }
-      S.paint = raw;
-    },
-    chest(x, y) { const raw = S.paint; S.paint = (c) => c; part([[x - 96, y - 70, 1], [x - 20, y - 86], [x + 70, y - 64, 1], [x + 98, y + 10], [x + 50, y + 84, 1], [x - 40, y + 72], [x - 104, y + 20, 1]], "#1a1216", { flat: true, line: 11, on: () => { for (let i = 0; i < 4; i++) for (const m of [-1, 1]) limb([[x + 8 * m, y - 54 + i * 34], [x + 60 * m, y - 66 + i * 34], [x + 104 * m, y - 40 + i * 34]], [16, 18, 14], "#aab4c0", { depth: 6, line: 6 }); limb([[x, y - 90], [x, y + 90]], [22, 22], "#8792a0", { depth: 7, line: 6 }); } }); part(oval(x, y, 20, 20), "#ff2a1a", { flat: true, line: 6 }); spill(x, y, 120, "#ff2a1a", 0.7); S.paint = raw; },
-  },
-
   // EVIL. Horned, cracked and burning from inside.
   demon: {
+    pixels(dot, eyes, blink) {
+      for (const [i, j, m] of eyes) for (let a = -2; a < 3; a++) { const lift = Math.round((a * m) / 2); dot(i + a, j - 2 - lift, DARK); dot(i + a, j - 1 - lift, DARK); dot(i + a, j - lift, blink ? "#8a1a0a" : Math.abs(a) < 2 ? "#fff1a0" : "#ffb21a"); if (Math.abs(a) < 2) dot(i + a, j + 1 - lift, blink ? DARK : "#ff7a1a"); }
+    },
     lights: { acc: "#ffb21a", rim: "#ff3a1a", shade: "#1c0210" },
     print: { paint: (c) => mix(mix(c, "#1a0a10", 0.5), "#8a0c14", 0.3) },
     hand: { claw: "#0e080c", pads: "#ff5a1a" },
@@ -178,8 +158,10 @@ const EVIL = {
     crown() {
       if (["ox", "goat", "dragon"].includes(S.sign)) return; // these have their own
       const raw = S.paint; S.paint = (c) => c; W = null;
+      // In a small square the horns are shorter, or the face would be.
+      const k = S.mini ? 0.6 : 1; g.save(); if (S.mini) g.translate(0, -56); g.scale(k, k);
       for (const m of [-1, 1]) { part([[70 * m, -128], [130 * m, -210], [232 * m, -262], [250 * m, -400], [196 * m, -510, 1], [330 * m, -400], [326 * m, -232], [220 * m, -130], [140 * m, -76]], "#2a1218", { depth: 26, line: 11, on: () => { for (let i = 0; i < 5; i++) line([[(150 + i * 28) * m, -230 - i * 34], [(190 + i * 30) * m, -150 - i * 44]], 7); } }); spill(200 * m, -490, 80, "#ff5a1a", 0.8); }
-      S.paint = raw;
+      g.restore(); S.paint = raw;
     },
     back(x, y) {
       const raw = S.paint; S.paint = (c) => c;
@@ -189,56 +171,4 @@ const EVIL = {
     chest(x, y) { onto(() => { for (const q of [[[0, -90], [-14, -40], [20, 0], [-10, 50], [14, 120]], [[20, 0], [90, -20], [120, 40], [180, 40]], [[-10, 50], [-80, 30], [-120, 90], [-190, 80]], [[-14, -40], [-70, -80], [-130, -60]]]) glow(q.map(([a, b]) => [x + a, y + b, 1]), 9, "#ff5a1a"); spill(x, y, 200, "#ff5a1a", 0.5); }); },
   },
 
-  // EVIL. Dead a long time, sealed with a charm that is no longer holding.
-  ghost: {
-    lights: { acc: "#7dffb0", rim: "#4dffa0", shade: "#04121c" },
-    print: { paint: (c) => { const v = lum(c); return mix(mix("#16242a", "#a9bdb0", Math.min(1, v * 1.05)), c, 0.26); } },
-    hand: { claw: "#1a1420" },
-    eye(x, y, w, h, side) {
-      part([[x - w * 1.3, y, 1], [x - w * 0.5, y - h * 1.9], [x + w * 0.7, y - h * 1.8], [x + w * 1.35, y + 2], [x + w * 0.5, y + h * 1.7], [x - w * 0.6, y + h * 1.6]], "#06080c", { flat: true, line: 0 });
-      part(oval(x, y, h * 0.42, h * 0.42), "#e8fff0", { flat: true, line: 0 }); spill(x, y, w * 2.2, "#4dffa0", 0.8); return true;
-    },
-    face(x, y, w, h, s, m, all) {
-      onto(() => { for (const [ex, ey] of all) for (const d of [-14, 4, 20]) line([[ex + d, ey + 30], [ex + d * 1.3, ey + 90 + d]], 7, { tail: true });
-        // Cheek gone to the teeth.
-        part(tufts([[x + 6 * m, y + 104], [x + 80 * m, y + 78], [x + 120 * m, y + 120], [x + 84 * m, y + 172], [x + 14 * m, y + 168]], 9, 26), "#0c0a10", { raw: true, flat: true, line: 6, on: () => { for (let i = 0; i < 6; i++) part([[x + (12 + i * 18) * m, y + 112 - i * 2, 1], [x + (26 + i * 18) * m, y + 110 - i * 2, 1], [x + (25 + i * 18) * m, y + 142], [x + (14 + i * 18) * m, y + 142]], "#d8d8c0", { depth: 4, line: 4 }); } });
-        cuts(8, [[x + 40 * m, y - 150], [x + 70 * m, y - 60]]); for (let i = 0; i < 4; i++) line([[x + (28 + i * 9) * m, y - 128 + i * 20], [x + (62 + i * 6) * m, y - 138 + i * 20]], 6); });
-      // The charm, over the brow.
-      const c = all.length > 1 ? (all[0][0] + all[1][0]) / 2 : x - 62 * m, raw = S.paint; S.paint = (q) => q;
-      part([[c - 42, y - 190, 1], [c + 42, y - 190, 1], [c + 46, y - 20], [c + 36, y + 84, 1], [c + 8, y + 66, 1], [c - 14, y + 90, 1], [c - 40, y + 70, 1], [c - 38, y - 40]], "#e0b83a", { depth: 12, line: 8, on: () => { const R = "#a3121a"; line([[c - 22, y - 160], [c + 24, y - 160]], 9, { color: R }); line([[c, y - 176], [c, y - 100]], 9, { color: R }); line([[c - 24, y - 128], [c + 24, y - 128]], 8, { color: R }); line([[c - 20, y - 96], [c + 18, y - 84], [c - 18, y - 56], [c + 20, y - 40], [c - 12, y - 12], [c + 4, y + 40]], 8, { color: R }); } }); S.paint = raw;
-    },
-    back(x, y) {
-      const raw = S.paint; S.paint = (c) => c;
-      for (const [dx, dy, s, r] of [[-330, -120, 1.1, -0.3], [320, -160, 1.2, 0.3], [-210, -350, 0.8, -0.1], [230, -390, 0.8, 0.2], [-400, 150, 0.8, -0.3], [410, 130, 0.9, 0.3]]) at(x + dx, y + dy, s, r, () => { spill(0, -20, 170, "#4dffa0", 0.35); part([[0, 60], [-56, 20], [-50, -50], [-20, -90], [-34, -150, 1], [30, -90], [30, -130, 1], [60, -30], [48, 34]], "#1d8a5c", { flat: true, line: 9 }); part([[0, 44], [-32, 14], [-26, -36], [4, -80, 1], [32, -20], [28, 24]], "#c8ffdc", { flat: true, line: 0 }); for (const m of [-1, 1]) part(oval(m * 13, -4, 7, 11), "#0b3a2a", { flat: true, line: 0 }); part(oval(0, 20, 7, 9), "#0b3a2a", { flat: true, line: 0 }); });
-      S.paint = raw;
-    },
-    chest(x, y) { onto(() => part(tufts([[x - 100, y - 80], [x, y - 104], [x + 96, y - 76], [x + 110, y + 40], [x + 20, y + 100], [x - 96, y + 60]], 16, 40), "#0a0c12", { raw: true, flat: true, line: 8, on: () => { spill(x, y, 110, "#4dffa0", 0.7); const raw = S.paint; S.paint = (c) => c; for (let i = 0; i < 4; i++) for (const m of [-1, 1]) limb([[x + 6 * m, y - 74 + i * 38], [x + 62 * m, y - 84 + i * 38], [x + 110 * m, y - 44 + i * 38]], [15, 19, 13], "#cfd2ba", { depth: 6, line: 6 }); limb([[x, y - 110], [x, y + 100]], [24, 22], "#cfd2ba", { depth: 7, line: 6 }); S.paint = raw; } })); },
-  },
-
-  // EVIL. The night has got in: ink for flesh, and it is looking at you.
-  void: {
-    hoof: "#7a5cc0",
-    lights: { acc: "#c08cff", rim: "#9a4dff", shade: "#04020c" },
-    print: { paint: (c) => { const v = lum(c), q = sat(c); return mix(mix("#0c0818", "#5a4a86", Math.min(1, v * 0.9)), c, q > 0.6 ? 0.2 : 0.08); } },
-    hand: { claw: "#d8c0ff", pads: "#c08cff" },
-    eye(x, y, w, h, side) { ember(x, y, w * 1.1, h * 0.9, side, "#c08cff", 0.46); return true; },
-    face(x, y, w, h, s, m, all) {
-      // More of them than there were.
-      const c = all.length > 1 ? (all[0][0] + all[1][0]) / 2 : x - 20 * m;
-      onto(() => { for (const [dx, dy, k, r] of [[0, -104, 1, 1.57], [86 * m, -84, 0.6, 0.6], [104 * m, 34, 0.62, -0.3], [60 * m, 92, 0.5, 0.2]]) watch(x * (dx ? 1 : 0) + (dx ? dx : c), y + dy, 34 * k, r); });
-    },
-    crown() { W = null; const raw = S.paint; S.paint = (c) => c; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.32, r = 330 - Math.abs(i - 3) * 10; at(r * Math.cos(a), r * Math.sin(a) + 10, 1 - Math.abs(i - 3) * 0.1, a + Math.PI / 2, () => { spill(0, -40, 90, "#9a4dff", 0.3); part([[-24, 26, 1], [-30, -20, 1], [0, -120, 1], [30, -20, 1], [24, 26, 1], [0, 44, 1]], "#1b1230", { depth: 12, line: 9, on: () => {} }); glow([[0, -84], [0, 20]], 6, "#c08cff"); }); } S.paint = raw; },
-    back(x, y) {
-      const raw = S.paint; S.paint = (c) => c;
-      for (const [m, a, l] of [[-1, 0.55, 620], [1, 0.55, 620], [-1, 1.0, 540], [1, 1.0, 540], [-1, 1.5, 480], [1, 1.5, 480]]) { const p = [0, 0.3, 0.6, 0.85, 1].map((t, i) => { const q = a + Math.sin(t * 5 + a * 3) * 0.24; return [x + m * l * t * Math.sin(q), y + 140 - l * t * Math.cos(q)]; }); limb(p, [96, 78, 54, 32, 6], "#140d26", { depth: 20, line: 10 }); for (const i of [1, 2]) watch(...p[i], 19 - i * 3, m * a); }
-      S.paint = raw;
-    },
-    chest(x, y) { onto(() => { spill(x, y, 210, "#9a4dff", 0.5); watch(x, y, 74, 0); for (const [a, b, k] of [[-140, 60, 26], [130, 70, 30], [-60, 130, 20], [70, -110, 18]]) watch(x + a, y + b, k, a); }); },
-  },
 };
-/** An eye where there should not be one. */
-function watch(x, y, r, a) {
-  if (W) [x, y] = W([x, y]); const was = W, raw = S.paint; W = null; S.paint = (c) => c;
-  at(x, y, 1, a % 1.6, () => { part([[-r * 1.4, 0, 1], [-r * 0.5, -r * 0.8], [r * 0.5, -r * 0.8], [r * 1.4, 0, 1], [r * 0.5, r * 0.8], [-r * 0.5, r * 0.8]], "#efe2ff", { depth: r * 0.2, line: 8, feather: 0 }); part(oval(0, 0, r * 0.62, r * 0.66), "#8a3dff", { flat: true, line: 0 }); part(oval(0, 0, r * 0.16, r * 0.58), "#0a0414", { flat: true, line: 0 }); spill(0, 0, r * 2.2, "#9a4dff", 0.45); });
-  W = was; S.paint = raw;
-}

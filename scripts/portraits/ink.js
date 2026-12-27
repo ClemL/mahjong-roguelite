@@ -245,7 +245,8 @@ const wisps = (list, o = {}) => list.forEach(([x, y, w, len, r, bend, c]) => par
 const eyeAt = (x, y) => { const [a, b] = on(x, y), m = g.getTransform(); return [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]; };
 /** An eye under a heavy lid. `tilt` lowers the inner corner; `side` is -1 for the one on the left. */
 function eye(x, y, w, h, side, o = {}) {
-  if (S.evil?.eye && !S.eyes) { S.seen?.push([x, y, w, h, side]); if (S.evil.eye(x, y, w, h, side, o)) return; }
+  S.seen?.push([x, y, w, h, side]);
+  if (S.evil && !S.eyes && S.evil.eye(x, y, w, h, side, o)) return;
   if (S.eyes) return void S.eyes.push([...eyeAt(x, y), side, o.iris ?? K.acc]);
   const r = (o.tilt ?? 0.25) * -side;
   // The far eye is narrower.

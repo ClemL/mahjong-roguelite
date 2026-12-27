@@ -94,7 +94,7 @@ src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
-  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, arms.js the arms and each animal's own hands, evil.js six darker rebuilds not in the game yet (`--sheet` only), styles.js the four printings, pixel.js the sprites
+  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, arms.js the arms and each animal's own hands, evil.js the two upgrades and the demon, styles.js the four printings, pixel.js the sprites
 src/film/          The explainer film — hand-drawn canvas animation, no React
   rough.ts         Wobbled lines, shapes, ink text; the boil
   paper.ts         Sheet, grain, torn scraps, tape
@@ -152,6 +152,8 @@ public/updates.txt Changelog, oldest first
   does not depend on who sits down. A line is at most 90 characters, never hurries the player, and says
   nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the
   tablet and the phone agree.
+* **Opponents change by round, in looks only.** `drawOpponents` gives each a `form`: none, `furnace`, `neon`, then `demon` for a boss who
+  was never upgraded in that run. A form is named in words in the introduction, and has one picture whatever the portrait style.
 * **Portraits are generated.** Change `scripts/portraits`, run `render.mjs`, look at the result (`--sheet out.png`
   puts them side by side, `--pixels out.png` the sprites) and commit `public/opponents`; never edit a picture. No two
   characters share a pose, a camera angle or a palette. `<Portrait>` names every

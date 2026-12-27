@@ -49,7 +49,7 @@ import {
   runView,
   settleRound,
 } from "./run";
-import { OPPONENTS as CAST, type Sign, drawOpponents } from "./opponents";
+import { OPPONENTS as CAST, type Form, type Sign, drawOpponents } from "./opponents";
 import { isUpgradeId } from "./upgrades";
 
 /** The player's chair: first to deal in every round, which is what makes them East. */
@@ -240,7 +240,7 @@ export interface PublicPlayer {
   /** Where a tile thrown into this pond was taken by someone else, and by whom: the table leaves a space. */
   taken: { at: number; by: Seat }[];
   /** The player's chair is `open` while no phone holds it. */
-  occupant: { kind: "open" | "ai" | "human"; name: string | null; sign?: Sign };
+  occupant: { kind: "open" | "ai" | "human"; name: string | null; sign?: Sign; form?: Form };
 }
 
 export interface RoomView {
@@ -695,9 +695,9 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
   const settled = (state.phase === "handOver" || state.phase === "gameOver") && state.result !== null;
   const opponents = room.run ? drawOpponents(room.run.seed, room.run.round) : null;
   const opponent = (seat: Seat): PublicPlayer["occupant"] => {
-    const sign = opponents?.[seat - 1];
+    const rival = opponents?.[seat - 1];
     // Until a run is dealt nobody has come to the table, and the seat goes by its wind.
-    return sign ? { kind: "ai", name: CAST[sign].name, sign } : { kind: "ai", name: null };
+    return rival ? { kind: "ai", name: CAST[rival.sign].name, ...rival } : { kind: "ai", name: null };
   };
   const players: PublicPlayer[] = state.players.map((p) => ({
     seat: p.seat,

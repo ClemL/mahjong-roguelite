@@ -1,12 +1,23 @@
 /** One character, in one style, onto a fresh canvas. */
 function begin(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; g = c.getContext("2d"); return c; }
 
+/** A way of printing, with one of the rebuilds over it. */
+function rebuilt(base, E, sign, mini) {
+  const s = { ...base, ...E.print, evil: E, sign, mini };
+  // Light and shade are worked out from the darkened colour, or the old one shows along every edge.
+  for (const k of ["shade", "core", "light", "glint"]) if (base[k]) s[k] = (c) => base[k](s.paint(c));
+  return s;
+}
+/** A head with its rebuild: whatever replaces the face is cut to the face. */
+function headWith() {
+  const at = SPOTS[S.sign]; S.seen = [];
+  layer(K.head, () => S.evil.face(...S.seen.at(at.near ?? -1), at.side ?? 1, S.seen));
+  S.evil.crown?.();
+}
 function figure(sign, style, mini) {
   const E = EVIL[style];
   K = E ? { ...ZODIAC[sign], ...E.lights } : ZODIAC[sign];
-  S = E ? { ...STYLES.underworld, ...E.print, evil: E, sign, mini } : { ...STYLES[style], mini };
-  // Light and shade are worked out from the darkened colour, or the old one shows along every edge.
-  if (E) for (const k of ["shade", "core", "light", "glint"]) { const was = S[k]; S[k] = (c) => was(S.paint(c)); }
+  S = E ? rebuilt(STYLES.underworld, E, sign, mini) : { ...STYLES[style], mini };
   if (mini) S.line *= 1.7;
   seed = [...sign].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) | 0;
   const c = begin(1500, 1500);
@@ -15,11 +26,10 @@ function figure(sign, style, mini) {
   E?.back?.(...SPOTS[sign].back); P.back?.(); P.body();
   // What the head throws on the chest, away from the light.
   drop(oval(P.head[0] - 40, P.head[1] + 210 * P.head[2], 190 * P.head[2], 150 * P.head[2]), 0.5);
-  if (E?.chest && SPOTS[sign].chest) E.chest(...SPOTS[sign].chest);
+  if (E) { const [x, y] = SPOTS[sign].chest; at(x, y, SPOTS[sign].k ?? 1, 0, () => E.chest(0, 0)); }
   headOf(P.head, P.turn, P.flip);
   sink();
   P.front?.();
-  E?.front?.(...SPOTS[sign].back);
   S.finish?.();
   return stand(c);
 }
@@ -39,7 +49,7 @@ function stand(c) {
 /** The head has more in it than anything else its size, so its lines are kept from thinning with it. */
 function headOf([x, y, s, r], turn, flip) {
   const w = S.line; S.line = w / Math.pow(s, 0.45);
-  at(x, y, s, r, () => { W = turn ? turning(turn) : null; if (S.evil) { S.seen = []; layer(K.head, () => S.evil.face?.(...S.seen.at(-1), SPOTS[S.sign].side ?? 1, S.seen)); S.evil.crown?.(); } else K.head(); W = null; }, flip);
+  at(x, y, s, r, () => { W = turn ? turning(turn) : null; if (S.evil) headWith(); else K.head(); W = null; }, flip);
   S.line = w;
 }
 /** The foot of the figure goes into the dark, which leaves the face to look at. */
