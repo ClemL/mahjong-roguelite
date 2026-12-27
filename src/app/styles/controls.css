@@ -38,6 +38,7 @@
 }
 
 .btn--primary:hover:not(:disabled) {
+  background: var(--gold);
   filter: brightness(1.08);
 }
 

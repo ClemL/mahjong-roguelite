@@ -65,7 +65,6 @@
 
 .side__round { order: 1; }
 .side__scores { order: 2; }
-.side__join { order: 3; }
 .side__settings { order: 4; }
 .side__scoring { order: 5; }
 
@@ -398,44 +397,11 @@
 
 /* ------------------------------------------------------------- join in */
 
-/* One code, with whose chair it is beside it. */
-.side__code {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.side__code-text {
-  flex: 1 1 150px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.side__another {
-  margin-top: 4px;
-}
-
-/* Large enough to scan from a chair: about two centimetres at the least. */
-.qr--side {
-  flex: none;
-  width: 150px;
-  max-width: 100%;
-}
-
 .qr--pending {
   display: block;
   aspect-ratio: 1;
   background: #fff;
   opacity: 0.2;
-}
-
-.side__code-name {
-  font-weight: 700;
-  font-size: calc(16px * var(--text-scale, 1));
 }
 
 /* ------------------------------------------------------------ settings */

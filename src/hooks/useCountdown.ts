@@ -8,8 +8,8 @@ import { useEffect, useState } from "react";
  * stale between polls. A fresh value from the server restarts the count.
  *
  * `fresh` names the view the value came from — its version. Without it, a new
- * deadline that happens to read the same as the last — two hurry-ups in a row
- * both answered "10000 left" — would not restart a count already run down.
+ * deadline that happens to read the same as the last — two throws in a row
+ * each with five seconds to take back — would not restart a count already run down.
  */
 export function useCountdown(ms: number | null, running = true, fresh?: number): number | null {
   const [left, setLeft] = useState(ms);

@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
-import { validAppearance } from "@/game/appearance";
+import { useEffect, useRef } from "react";
+import { type Appearance, validAppearance } from "@/game/appearance";
 import type { RoomView } from "@/game/room";
 import type { AppearanceApi } from "./useAppearance";
+import type { RoomApi } from "./useRoom";
 
-/** The last table look this phone took on, as `<room>:<deal>`. */
+/** The last table look this phone took on, as `<table>:<look>`. */
 const ADOPTED_KEY = "hk-mahjong.look-adopted";
 
 /**
- * Take on the look the table was dealt with — its felt, tile faces, body,
- * backs and suit colours — once per deal. Each new game starts every phone
- * matching the table; whatever a player changes after that is theirs until
- * the next deal.
+ * Take on the look of the table — its felt, tile faces, body, backs and suit
+ * colours — once each time the tablet changes it. Whatever the player changes
+ * on the phone after that is theirs until the tablet's changes again.
  */
 export function useTableLook(view: RoomView, appearance: Pick<AppearanceApi, "replace">): void {
   const look = view.look;
@@ -27,6 +27,29 @@ export function useTableLook(view: RoomView, appearance: Pick<AppearanceApi, "re
       // Without storage it is taken on at every visit, which is still the table's look.
     }
     replace(validAppearance(look));
-    // Only a new deal brings a new look.
+    // Only a change on the tablet brings a new look.
   }, [stamp]);
+}
+
+/**
+ * The tablet's side of it: tell the table whenever the look on this tablet
+ * differs from the one the table has, so the phone can follow a change of felt
+ * or tiles.
+ */
+export function useSendLook(view: RoomView, api: Pick<RoomApi, "control">, appearance: Appearance): void {
+  const wanted = JSON.stringify(appearance);
+  const recorded = view.look ? JSON.stringify(validAppearance(view.look)) : null;
+  const sent = useRef<string | null>(null);
+  const settled = useRef(false);
+  const { control } = api;
+  useEffect(() => {
+    // The first render has the default look; the saved one arrives with the next.
+    if (!settled.current) {
+      settled.current = true;
+      return;
+    }
+    if (wanted === recorded || sent.current === wanted) return;
+    sent.current = wanted;
+    void control({ type: "look", look: JSON.parse(wanted) });
+  }, [wanted, recorded, control]);
 }

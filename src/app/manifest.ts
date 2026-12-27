@@ -8,10 +8,10 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Hong Kong Mahjong",
+    name: "Mahjong Roguelite",
     short_name: "Mahjong",
     description:
-      "Hong Kong old-style mahjong — play solo against the computer, or share a table with friends.",
+      "A solo roguelite run of Hong Kong old-style mahjong: a tablet is the table, a phone holds your hand, and every round asks for one more objective.",
     start_url: "/",
     display: "standalone",
     background_color: "#0d3b2e",

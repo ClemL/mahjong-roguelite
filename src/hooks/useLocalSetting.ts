@@ -40,35 +40,6 @@ export function useLocalSetting<T extends string>(
   return [value, set];
 }
 
-/**
- * Like `useLocalSetting`, but null until the player has chosen, so the default
- * can follow something only known later — who is sitting in the seat.
- */
-export function useStoredChoice<T extends string>(key: string, allowed: readonly T[]): [T | null, (value: T) => void] {
-  const [value, setValue] = useState<T | null>(() => {
-    try {
-      const stored = typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
-      return allowed.includes(stored as T) ? (stored as T) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const set = useCallback(
-    (next: T) => {
-      setValue(next);
-      try {
-        window.localStorage.setItem(key, next);
-      } catch {
-        // A choice that cannot be saved still applies for this session.
-      }
-    },
-    [key],
-  );
-
-  return [value, set];
-}
-
 export type OnOff = "on" | "off";
 const ON_OFF: readonly OnOff[] = ["on", "off"];
 
@@ -86,6 +57,9 @@ export const SPEECH_LANGUAGES: readonly SpeechLanguage[] = ["cantonese", "englis
 
 /** What the tablet draws besides the game itself. */
 export interface TabletDisplay {
+  /** The opponents' introductions and remarks. */
+  tableTalk: OnOff;
+  setTableTalk: (value: OnOff) => void;
   /** Light the discard area of the seat whose turn it is. */
   turnGlow: OnOff;
   setTurnGlow: (value: OnOff) => void;
@@ -107,6 +81,7 @@ export interface TabletDisplay {
 }
 
 export function useTabletDisplay(): TabletDisplay {
+  const [tableTalk, setTableTalk] = useLocalSetting<OnOff>("hk-mahjong.table-talk", "on", ON_OFF);
   const [turnGlow, setTurnGlow] = useLocalSetting<OnOff>("hk-mahjong.turn-glow", "on", ON_OFF);
   // Off unless asked for: drawn faintly under the discards, it is texture more than information.
   const [wall, setWall] = useLocalSetting<OnOff>("hk-mahjong.wall", "off", ON_OFF);
@@ -124,6 +99,8 @@ export function useTabletDisplay(): TabletDisplay {
     SPEECH_LANGUAGES,
   );
   return {
+    tableTalk,
+    setTableTalk,
     turnGlow,
     setTurnGlow,
     wall,
@@ -140,7 +117,7 @@ export function useTabletDisplay(): TabletDisplay {
 }
 
 /** The panes beside a squared felt, each of which the tablet can close. */
-export const SIDE_PANES = ["round", "scores", "scoring", "join", "settings"] as const;
+export const SIDE_PANES = ["objectives", "round", "scores", "scoring", "settings"] as const;
 export type SidePane = (typeof SIDE_PANES)[number];
 
 const HIDDEN_PANES_KEY = "hk-mahjong.side-hidden";
@@ -251,12 +228,12 @@ export interface PhoneDisplay {
   /** The screen held on while the table is open on this phone. */
   keepAwake: OnOff;
   setKeepAwake: (value: OnOff) => void;
+  /** The opponents' remarks, popped up over the hand. */
+  tableTalk: OnOff;
+  setTableTalk: (value: OnOff) => void;
   /** A line under three tiles in the hand that already make a set — one of the assists. */
   setHints: OnOff;
   setSetHints: (value: OnOff) => void;
-  /** The hurry-up button, and this screen flashing when someone presses theirs. */
-  hurry: OnOff;
-  setHurry: (value: OnOff) => void;
   /** The ♿ button that lists what finishes each set the hand has started. */
   helper: OnOff;
   setHelper: (value: OnOff) => void;
@@ -272,20 +249,13 @@ export interface PhoneDisplay {
   setPondOrder: (value: PondOrder) => void;
 }
 
-/** Players whose seat has the assists on until they say otherwise, lower-cased. */
-const ASSISTED = new Set(["zaid", "lucy"]);
-
 /**
- * The assists — set hints, hurry up, the helper and take back — start off for
- * everyone but the players in `ASSISTED`. A choice made in settings always
- * wins, except that take back is never off for Louis.
+ * The assists — set hints, the helper and take back — start on, and a choice
+ * made in settings is kept. `name` is whoever holds this phone's seat: take back
+ * is never off for Louis.
  */
-export function assistsDefault(name: string | null | undefined): OnOff {
-  return ASSISTED.has(name?.trim().toLowerCase() ?? "") ? "on" : "off";
-}
-
-/** `name` is whoever holds this phone's seat, which sets the assists' default. */
 export function usePhoneDisplay(name?: string | null): PhoneDisplay {
+  const [tableTalk, setTableTalk] = useLocalSetting<OnOff>("hk-mahjong.table-talk", "on", ON_OFF);
   const [playLog, setPlayLog] = useLocalSetting<OnOff>("hk-mahjong.play-log", "on", ON_OFF);
   const [size, setSize] = useLocalSetting<PhoneSize>("hk-mahjong.ui-size", "standard", [
     "compact",
@@ -298,16 +268,14 @@ export function usePhoneDisplay(name?: string | null): PhoneDisplay {
   const [stretch, setStretch] = useLocalSetting<OnOff>("hk-mahjong.hand-stretch", "off", ON_OFF);
   const [ponds, setPonds] = useLocalSetting<OnOff>("hk-mahjong.ponds", "off", ON_OFF);
   const [pondOrder, setPondOrder] = useLocalSetting<PondOrder>("hk-mahjong.pond-order", "thrown", POND_ORDERS);
-  const [setHintsChoice, setSetHints] = useStoredChoice<OnOff>("hk-mahjong.set-hints", ON_OFF);
-  const [hurryChoice, setHurry] = useStoredChoice<OnOff>("hk-mahjong.hurry", ON_OFF);
-  const [helperChoice, setHelper] = useStoredChoice<OnOff>("hk-mahjong.helper", ON_OFF);
-  const [takeBackChoice, setTakeBack] = useStoredChoice<OnOff>("hk-mahjong.take-back", ON_OFF);
-  const setHints = setHintsChoice ?? assistsDefault(name);
-  const hurry = hurryChoice ?? assistsDefault(name);
-  const helper = helperChoice ?? assistsDefault(name);
+  const [setHints, setSetHints] = useLocalSetting<OnOff>("hk-mahjong.set-hints", "on", ON_OFF);
+  const [helper, setHelper] = useLocalSetting<OnOff>("hk-mahjong.helper", "on", ON_OFF);
+  const [takeBackChoice, setTakeBack] = useLocalSetting<OnOff>("hk-mahjong.take-back", "on", ON_OFF);
   const takeBackLocked = alwaysTakesBack(name);
-  const takeBack = takeBackLocked ? "on" : (takeBackChoice ?? assistsDefault(name));
+  const takeBack = takeBackLocked ? "on" : takeBackChoice;
   return {
+    tableTalk,
+    setTableTalk,
     playLog,
     setPlayLog,
     size,
@@ -322,8 +290,6 @@ export function usePhoneDisplay(name?: string | null): PhoneDisplay {
     setKeepAwake,
     setHints,
     setSetHints,
-    hurry,
-    setHurry,
     helper,
     setHelper,
     takeBack,

@@ -1,15 +1,15 @@
 /**
- * The end of a game as a picture to send to a group chat: who finished where,
+ * The end of a round as a picture to send to a group chat: who finished where,
  * and the four facts the table talks about afterwards. The words come from
  * `scoreCard`, which the end-of-game sheet shares, so the image and the screen
  * never disagree; `drawScoreCard` lays them out on a canvas.
  */
 import type { RoomView } from "@/game/room";
-import { STARTING_CHIPS, describeRounds, roundsInGame } from "@/game/rules";
+import { STARTING_CHIPS } from "@/game/rules";
 import { summarizeGame } from "@/game/summary";
-import type { Seat } from "@/game/tiles";
-import { tableName } from "@/game/tables";
+import { type Seat, roundName } from "@/game/tiles";
 import { joinNames } from "./TableResult";
+import { roundLabel, runHeadline } from "./runText";
 
 export interface GameFact {
   label: string;
@@ -24,14 +24,6 @@ export interface ScoreCard {
   facts: GameFact[];
 }
 
-/**
- * Whether the table ended the game before its last hand. A game that runs its
- * course ends as the fourth dealership of its last round passes on.
- */
-export function endedEarly(view: RoomView): boolean {
-  return view.phase === "gameOver" && view.dealership < 4;
-}
-
 export function signedChips(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 }
@@ -40,24 +32,17 @@ export function scoreCard(view: RoomView, name: (seat: Seat) => string): ScoreCa
   const summary = summarizeGame(view.history);
   const { standings, place, chips } = summary;
   const final = (seat: Seat) => chips[seat][chips[seat].length - 1];
-  const top = standings.filter((seat) => place[seat] === 1);
   const most = Math.max(...summary.thrown);
   const throwers = ([0, 1, 2, 3] as Seat[]).filter((seat) => most > 0 && summary.thrown[seat] === most);
   const biggest = summary.biggest;
 
   return {
     kicker: [
-      endedEarly(view) ? "Game ended early" : "Game complete",
-      describeRounds(roundsInGame(view.config)),
+      roundLabel(view.run),
+      `${roundName(view.roundWind)} wind`,
       `${summary.hands} ${summary.hands === 1 ? "hand" : "hands"}`,
-      tableName(view.roomId),
     ].join(" · "),
-    title:
-      top.length === 1
-        ? `${name(top[0])} takes the table`
-        : top.length === 4
-          ? "All four finish level"
-          : `${joinNames(top.map(name))} share the top`,
+    title: view.run ? runHeadline(view.run).title : "Round over",
     rows: standings.map((seat) => ({
       seat,
       place: place[seat],
@@ -255,10 +240,9 @@ export async function shareScoreCard(
   return "saved";
 }
 
-/** mahjong-table-1-20261024_1930.png: the table, and when, to the minute. */
+/** mahjong-round-2-20261024_1930.png: the round, and when, to the minute. */
 export function cardFileName(view: RoomView, now = new Date()): string {
   const two = (n: number) => String(n).padStart(2, "0");
   const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}_${two(now.getHours())}${two(now.getMinutes())}`;
-  const table = tableName(view.roomId).toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return `mahjong-${table}-${stamp}.png`;
+  return `mahjong-round-${view.run?.round ?? 0}-${stamp}.png`;
 }

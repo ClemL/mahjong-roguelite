@@ -15,6 +15,12 @@ function subscribe(onChange: () => void) {
 }
 const noSubscription = () => () => {};
 
+/**
+ * An iPhone keeps an installed app's storage apart from Safari's, and the app cannot open a scanned
+ * code: a phone installed there could never sit down, so it is not offered.
+ */
+const isIphone = () => /iPhone|iPod/.test(navigator.userAgent);
+
 async function install() {
   await promptInstall(window);
   // The outcome is on window now; tell the row to read it again.
@@ -32,7 +38,8 @@ export function InstallRow({ device }: { device: "tablet" | "phone" }) {
   // Null on the server and before hydration: only the browser knows how the page is being viewed.
   const status = useSyncExternalStore(subscribe, () => readInstallStatus(window), () => null);
   const help = useSyncExternalStore(noSubscription, () => installHelp(navigator.userAgent), () => "");
-  if (status === null) return null;
+  const iphone = useSyncExternalStore(noSubscription, isIphone, () => false);
+  if (status === null || (device === "phone" && iphone)) return null;
 
   const hint =
     status === "installed"

@@ -1,9 +1,7 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
-import { useCountdown } from "@/hooks/useCountdown";
+import type { ReactNode } from "react";
 import type { ClaimOption } from "@/game/engine";
-import { CLAIM_MORE_TIME_MS, CLAIM_WINDOW_MS } from "@/game/room";
 import { type TileCode, tileName } from "@/game/tiles";
 import { TileFace } from "./TileView";
 
@@ -39,44 +37,25 @@ function describe(option: ClaimOption, discard: TileCode, concealed: boolean): s
 export function ClaimChoices({
   options,
   discard,
-  deadlineIn,
-  allowance = CLAIM_WINDOW_MS,
   busy,
   onClaim,
   onPreview,
-  onMoreTime,
   faan,
-  running = true,
-  fresh,
   concealed = false,
 }: {
   options: ClaimOption[];
   discard: TileCode;
-  deadlineIn: number;
-  /** The whole window, extra time included. */
-  allowance?: number;
   busy: boolean;
   onClaim: (optionId: string | null) => void;
   onPreview?: (option: ClaimOption | null) => void;
-  /** Ask for more time; offered only with several sets to choose between. */
-  onMoreTime?: () => void;
   /** Shown after a win, to open what it would score. */
   faan?: ReactNode;
-  /** False while the table is paused: the window holds where it is. */
-  running?: boolean;
-  /** The version of the view `deadlineIn` came from, so a fresh one always restarts the count. */
-  fresh?: number;
   /**
    * The hand is face down: each claim says what it is and shows the discard
    * it takes, but not the tiles it would use from the hand.
    */
   concealed?: boolean;
 }) {
-  const left = useCountdown(deadlineIn, running, fresh) ?? 0;
-  const timer: CSSProperties & { "--left": number } = {
-    "--left": Math.min(1, left / allowance),
-  };
-
   return (
     <div className="claims" role="group" aria-label={`Claim ${tileName(discard)}?`}>
       {options.map((option) => {
@@ -123,21 +102,7 @@ export function ClaimChoices({
         onClick={() => onClaim(null)}
       >
         Pass
-        <span className="claims__timer" style={timer}>
-          {Math.ceil(left / 1000)}s
-        </span>
       </button>
-      {onMoreTime ? (
-        <button
-          type="button"
-          className="btn btn--ghost claims__more"
-          disabled={busy}
-          aria-label={`More time to choose: add ${CLAIM_MORE_TIME_MS / 1000} seconds, once for this tile`}
-          onClick={onMoreTime}
-        >
-          +{CLAIM_MORE_TIME_MS / 1000}s
-        </button>
-      ) : null}
     </div>
   );
 }

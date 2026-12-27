@@ -1,12 +1,16 @@
 "use client";
 
+import { Portrait } from "./Portrait";
 import { useRef } from "react";
 import { ACHIEVEMENTS } from "@/game/achievements";
 import { useFrameScroll } from "@/hooks/useFrameScroll";
 import type { RoomView } from "@/game/room";
-import { type Seat, roundName, seatWind, tileGlyph } from "@/game/tiles";
+import { type Seat, seatWind, tileGlyph } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { standings } from "./TableSide";
+import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { UpgradeList } from "./Shop";
+import { roundLabel } from "./runText";
 
 const ORDINALS = ["1st", "2nd", "3rd", "4th"];
 
@@ -19,11 +23,10 @@ function signed(n: number): string {
 const RECENT_HANDS = 8;
 
 /**
- * The screen past everyone's discards: where the chips stand, what each hand
- * did to yours, and the achievements — yours earned and still to earn, and the
- * ones the others have picked up. Nothing here is a decision, so it can take
- * the whole screen under the header; the move coming to you brings the hand
- * straight back.
+ * The screen past everyone's discards: the round's objectives, where the chips
+ * stand, what each hand did to yours, and the achievements earned and still to
+ * earn. Nothing here is a decision, so it can take the whole screen under the
+ * header; the move coming to you brings the hand straight back.
  */
 export function PhoneSummary({
   view,
@@ -45,10 +48,9 @@ export function PhoneSummary({
   const recent = mine.slice(-RECENT_HANDS).reverse();
 
   const on = view.settings.achievements !== false;
-  const earned = view.achievements.filter((a) => a.seat === you);
+  const earned = view.achievements;
   const earnedIds = new Set(earned.map((a) => a.id));
-  const handOf = new Map(earned.map((a) => [a.id, a.hand]));
-  const others = view.achievements.filter((a) => a.seat !== you).slice(-4).reverse();
+  const earnedIn = new Map(earned.map((a) => [a.id, `round ${a.round}, hand ${a.hand}`]));
   // Longer than a phone is tall once the badges are in; the sheet keeps every
   // touch for the swipe, so a finger scrolls it through this.
   const sheet = useRef<HTMLElement>(null);
@@ -58,20 +60,30 @@ export function PhoneSummary({
     <section
       ref={sheet}
       className="minipond minipond--sheet phone-summary"
-      aria-label="Chips and achievements"
+      aria-label="Objectives, chips and achievements"
       {...scroll}
     >
       <header className="minipond__head">
-        <h2 className="minipond__title">Chips &amp; achievements</h2>
+        <h2 className="minipond__title">{roundLabel(view.run)}</h2>
         <span className="phone-summary__round">
-          {roundName(view.roundWind)} round · hand {view.handNumber}
+          Hand {view.handNumber}
         </span>
-        <button type="button" className="minipond__close" aria-label="Close chips and achievements" onClick={onClose}>
+        <button type="button" className="minipond__close" aria-label="Close the round’s objectives" onClick={onClose}>
           ×
         </button>
       </header>
       <div className="phone-summary__body">
         <div className="phone-summary__col">
+          {view.run ? (
+            <>
+              <div className="phone-summary__run">
+                <RunTrack run={view.run} />
+                <MetCount run={view.run} />
+              </div>
+              <ObjectiveList objectives={view.run.objectives} />
+              <UpgradeList run={view.run} />
+            </>
+          ) : null}
           <table className="phone-summary__board">
             <caption className="sr-only">Chips, starting with you and going round in the order of play</caption>
             <thead>
@@ -99,8 +111,11 @@ export function PhoneSummary({
                   <tr key={seat} className={seat === you ? "phone-summary__row--you" : undefined}>
                     <th scope="row">
                       <span className="phone-summary__wind" aria-hidden>
-                        {tileGlyph(seatWind(seat))}
+                        {tileGlyph(seatWind(seat, view.dealer))}
                       </span>{" "}
+                      {view.players[seat].occupant.sign ? (
+                        <Portrait sign={view.players[seat].occupant.sign} size="mini" className="phone-summary__face" />
+                      ) : null}
                       {seat === you ? "You" : nameOf(seat)}
                     </th>
                     <td className="phone-summary__num phone-summary__chips">{chipsOf(view.scores[seat])}</td>
@@ -162,7 +177,7 @@ export function PhoneSummary({
                       <span className="phone-summary__badge-text">
                         <span className="phone-summary__badge-title">{a.title}</span>
                         <span className="phone-summary__badge-detail">
-                          {got ? `Earned in hand ${handOf.get(a.id)}` : a.detail}
+                          {got ? `Earned in ${earnedIn.get(a.id)}` : a.detail}
                         </span>
                       </span>
                       <span className="sr-only">{got ? ", earned" : ", not yet"}</span>
@@ -170,25 +185,9 @@ export function PhoneSummary({
                   );
                 })}
               </ul>
-              {others.length > 0 ? (
-                <>
-                  <h3 className="phone-summary__title">Lately at the table</h3>
-                  <ul className="phone-summary__others">
-                    {others.map((a, i) => {
-                      const info = ACHIEVEMENTS.find((x) => x.id === a.id)!;
-                      return (
-                        <li key={`${a.seat}-${a.id}-${i}`}>
-                          <span aria-hidden>{info.icon}</span> {a.name} earned <strong>{info.title}</strong> in hand{" "}
-                          {a.hand}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              ) : null}
             </>
           ) : (
-            <p className="phone-summary__line">This table plays without achievements.</p>
+            <p className="phone-summary__line">Achievements are switched off on the tablet.</p>
           )}
         </div>
       </div>

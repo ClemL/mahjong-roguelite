@@ -1,12 +1,133 @@
-# Hong Kong Mahjong
+# Mahjong Roguelite
 
-A playable Hong Kong old-style mahjong table for the browser, played around a
-shared tablet with everyone on their phone, held sideways. A game always takes
-at least two devices — the tablet as the table and one phone — and seats nobody
-takes are played by the computer. Built with Next.js and deployed to Vercel; the
-table runs on a few API routes backed by Upstash Redis.
+Hong Kong old-style mahjong as a solo run. A tablet is the table, your phone
+holds your hand, and three computer players fill the other seats. A run is a
+series of rounds; every round asks for one more objective than the last, and
+missing one ends the run. Built with Next.js and deployed to Vercel.
 
-![CI](https://github.com/ClemL/mahjong/actions/workflows/ci.yml/badge.svg)
+It grew out of [ClemL/mahjong](https://github.com/ClemL/mahjong), the
+multiplayer table: the rules engine, the felt and the phone controller are from
+there, and everything about playing with other people is gone.
+
+![CI](https://github.com/ClemL/mahjong-roguelite/actions/workflows/ci.yml/badge.svg)
+
+## A run
+
+1. Open the site on a tablet and press **Be the table on this screen**. It shows
+   one QR code.
+2. Scan it with your phone, type a name and sit down. One phone, one player: the
+   code is spent, and a second phone is refused. **Change phone** on the tablet
+   frees the seat and shows a new code; the hand waits as it is.
+3. Start the run, from either screen.
+4. **You open every round as East, and the round ends when the deal comes back
+   to you**: it has passed all four seats. A dealer who wins keeps the deal, so
+   a round is at least four hands. Everyone starts each round on 100 chips.
+5. **Meet every objective to clear the round.** Round 1 asks for one, round 2
+   for two, and so on, up to eight. A miss ends the run; if an objective can no
+   longer be met, the round ends after that hand rather than playing on.
+6. **Four rounds win the run.** You can stop there or carry on for as long as
+   you last.
+
+### The shop
+
+The chips you finish a cleared round with go into your purse, and the shop opens
+until the next round is dealt, on both screens. It puts out three upgrades,
+drawn from the run's seed, and never one you own. Buy as many as the purse
+allows; what is left is kept. They last for the run, and the next round still
+opens on 100 chips each. Nothing carries over to another run.
+
+| Upgrade | Adds | Chips |
+| --- | --- | --- |
+| Red Lantern 紅中, Jade Seal 發財, Blank Page 白板 | +1 faan for a set of that dragon | 40 |
+| Fourth Wheel 槓 | +1 faan for each kong | 40 |
+| Weather Vane 風牌 | +1 faan for each set of Winds, whichever wind | 50 |
+| Bookends 幺九 | +1 faan for each pung or kong of 1s or 9s | 50 |
+| Long River 平糊 | +1 faan when all four sets are chows | 50 |
+| Morning Sun 莊家 | +1 faan while you are East | 50 |
+| Lucky Fingers 自摸 | +1 faan when you draw the winning tile | 60 |
+| Closed Fan 門前清 | +1 faan when you have claimed no set | 60 |
+| Flower Basket 花 | +1 faan with two or more flowers or seasons | 60 |
+| Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 80 |
+
+The extra faan counts like any other: towards the minimum of 1, the limit of 10,
+the payout and the objectives. The computer players never have any. They are in
+[`src/game/upgrades.ts`](src/game/upgrades.ts).
+
+### The opponents
+
+Three opponents a round, a different three each time: one for every sign of the
+zodiac, so a winning run meets all twelve once. Carried on past round 4, they
+come round again in another order.
+
+| | | |
+| --- | --- | --- |
+| 鼠 **Abacus Shu**, moneylender | 牛 **Old Niu**, smith of few words | 虎 **Marshal Hu**, boastful general |
+| 兔 **Lady Tu**, sweet and poisonous | 龍 **Prince Long**, bored royalty | 蛇 **Madam Shé**, keeper of secrets |
+| 馬 **Rider Ma**, reckless gambler | 羊 **Poet Yang**, dreamer | 猴 **Trickster Hou**, prankster |
+| 雞 **Maestro Ji**, vain performer | 狗 **Captain Gou**, earnest guard | 豬 **Uncle Zhu**, generous cook |
+
+They introduce themselves on the tablet once a round has been dealt, until you
+throw a tile or tap through. During a hand they remark on a claim, a kong or now
+and then a discard, in a bubble by their rack and at the top of the phone; both
+screens say the same thing. The hand's result and the round's end each carry a
+last word. **Table talk** in either device's settings turns it off there.
+
+They differ in what they say, not in how they play: all twelve are the Normal
+computer, which is what the pass rates below were measured against. Who sits
+down and what they say are in [`src/game/opponents.ts`](src/game/opponents.ts),
+and when in [`src/game/banter.ts`](src/game/banter.ts).
+
+The pictures come in four styles, under Settings › Look › Opponents: Underworld
+(the default), Lacquer, Woodblock and Ink wash. They are drawn by code in
+`scripts/portraits`, one drawing per character printed four ways, and committed
+to `public/opponents`. After changing a drawing:
+
+```bash
+node scripts/portraits/render.mjs
+```
+
+### Objectives
+
+Drawn from the run's own seed, never two of a kind in a round. The targets are
+in [`src/game/objectives.ts`](src/game/objectives.ts), by round (the last holds
+from there on):
+
+| Objective | R1 | R2 | R3 | R4 | R5 | R6 | R7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Win hands | 1 | 1 | 1 | 1 | 2 | 2 | 3 |
+| Win a hand of this many faan | – | 2 | 2 | 3 | 3 | 3 | 4 |
+| Win on tiles you drew | – | – | 1 | 1 | 1 | 1 | 2 |
+| Win while you are East | – | – | 1 | 1 | 1 | 1 | 2 |
+| Finish on this many chips | 80 | 90 | 90 | 95 | 100 | 105 | 115 |
+| Make sets from discards or kongs | 3 | 3 | 4 | 4 | 5 | 5 | 6 |
+| Throw at most this many winning tiles | – | 2 | 2 | 2 | 1 | 1 | 0 |
+| Finish in this place or better | 3 | 3 | 3 | 2 | 2 | 2 | 1 |
+
+Measured on 603 simulated rounds (5.5 hands each on average) with the Normal
+computer in the player's chair, which plays its hand and ignores the objectives
+(December 2026):
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rounds cleared | 85.5% | 67.5% | 37.8% | 20.4% | 9.3% | 6.6% | 0.3% |
+
+Multiplied out, that is about a 4.5% chance of winning a four-round run.
+
+What the shop is worth, measured the same way: 210 runs played twice from the
+same seeds, once buying nothing and once spending on the cheapest upgrades it
+could afford, still without playing towards them. Every round was played whether
+or not the one before was cleared:
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cleared, buying nothing | 84.3% | 69.0% | 31.4% | 17.1% | 5.7% | 7.1% |
+| Cleared, with the shop | 84.3% | 69.5% | 34.8% | 27.6% | 8.6% | 11.4% |
+| Upgrades owned | 0 | 1.6 | 3.5 | 5.6 | 7.7 | 9.9 |
+| Faan a win, without → with | 1.88 → 1.88 | 1.83 → 2.05 | 1.86 → 2.41 | 1.79 → 2.90 | 1.98 → 3.65 | 1.88 → 4.33 |
+
+All four rounds were cleared in 2.9% of the runs without the shop and 6.2% with
+it. A person who plays towards the objectives should do better; how much better has not
+been measured.
 
 ## What is implemented
 
@@ -25,8 +146,7 @@ table runs on a few API routes backed by Upstash Redis.
   Kong (加槓), each with the correct replacement draw.
 - Claim priority Win > Kong > Pung > Chow; a chow is only offered to the player
   to the discarder's right. When two or three players can win on the same
-  discard, the seat nearest the discarder takes it by default (截糊); a table can
-  pay every one of them instead (雙響 / 三響).
+  discard, the seat nearest the discarder takes it (截糊).
 - Robbing the kong (搶槓) — an added kong is exposed to a claim before it
   completes.
 - Washed-out wall (流局).
@@ -43,30 +163,26 @@ table runs on a few API routes backed by Upstash Redis.
   individual dragon triplets, Full Flush suppresses Half Flush, and so on).
 - Classic Hong Kong payout table: 10 faan limit (滿糊 = 128 points), doubling
   1 · 2 · 4 · 8 · 16 · 24 · 32 · 48 · 64 · 96 · 128.
-- **The faan minimum is a table setting** — 0, 1, 3 (the Hong Kong standard) or
-  5 — changeable mid-hand. It defaults to **3**; at 0 a chicken hand (雞糊) can
-  be declared for a single point.
+- The faan minimum is **1**, not the Hong Kong standard of 3.
 - Self-draw: all three opponents pay. Win on a discard: the discarder pays the
-  hand's value and the other two pay half of it each, rounded up. A
-  multiplayer table can switch that off so the discarder alone pays (出銃全包).
-- More than one winner on a discard, where the table plays it: the discarder
-  pays each winner in full, and anyone who neither threw it nor won pays half of
-  each when the others pay half. The first winner after the discarder takes the
-  tile.
+  hand's value and the other two pay half of it each, rounded up.
 - Liability (包): whoever discards the tile that gives a player their third
   dragon set, or their fourth set of any kind (十二張落地), pays that player's
-  whole self-drawn win alone. House rules vary, so a multiplayer table can
-  switch it off.
+  whole self-drawn win alone.
 
-The exact ruleset is listed in the app under **House rules** and **Faan table**,
+Every run is played by the same rules, so runs can be compared. The engine keeps
+the other house rules it can play (two winners on a discard, Seven Pairs, a
+sacred discard, a dead wall, other faan minimums) in `RuleConfig`; nothing in the
+app turns them on.
+
+The exact ruleset is listed in the app, in the tablet's and the phone's settings,
 and lives in [`src/game/rules.ts`](src/game/rules.ts). Hong Kong scoring is a
 house-rules affair, so every number is in one file and is easy to change.
 
 ## The computer opponents
 
-Computer seats play at the table's **Difficulty**, set on the tablet with the
-pace: Easy, Normal (the default) or Hard. A random player is kept as the
-measured baseline.
+The three other seats play at Normal. Easy and Hard are still in the engine, and
+a random player is kept as the measured baseline.
 
 **Normal.** Counts *shanten* — how many tile changes a hand is from
 completion — and discards whatever leaves the hand closest to ready, breaking
@@ -119,9 +235,8 @@ Normal against the random baseline, over 300 simulated all-AI hands per row
 | **Normal** | **3 faan** | **82.7%** | **17.3%** | 3.40 |
 | **Normal** | **5 faan** | **22.0%** | **78.0%** | 5.59 |
 
-At a 3-faan minimum about one hand in six washes out. At 5 faan most
-do: the route planner does not yet aim high enough, so 5 is better played
-against people than against the computer.
+At a 3-faan minimum about one hand in six washes out. At 5 faan most do: the
+route planner does not yet aim high enough.
 
 The shanten calculator decomposes each suit independently and caches per suit,
 since a candidate discard changes only one of the four groups. That took a
@@ -138,196 +253,73 @@ export interface AiStrategy {
 }
 ```
 
-## Playing together
+## The two screens
 
-The game runs on a small server: **three fixed tables** (Table 1, 2 and 3), a
-tablet acting as the table, and everyone else on their phone. There is no game
-on one device alone, and no upright layout: phones play sideways, and a phone
-held upright turns its controller on its side.
+**The table** (a tablet in the middle) carries everything shared: the ponds, each
+in front of its seat, the open sets and flowers, the chips, whose turn it is, and
+the round's objectives with where each stands. On a widescreen tablet these sit
+in a panel beside a square felt; on one closer to square the felt runs edge to
+edge with the controls in its corners. It never receives anyone's concealed
+tiles. **Pause** stops the hand where it stands; **Give up run** ends it.
 
-1. Everyone opens the same table — chosen on the start page, opened the first
-   time somebody arrives, so there are no room codes to pass around. The start
-   page is a workbench: the three tables (with who is at each) and the two ways
-   in — **Be Table N on this screen** and **Sit down at Table N** — on the left,
-   and the settings on the right under a live preview of the table's look, in
-   three tabs: House rules, Table & tiles, and This phone. A tablet opens on the
-   look and a phone on its own layout; the tab left open is remembered.
-2. The tablet takes the **Table** seat. A tablet that has lost its claim — a
-   different browser, cleared storage, a replacement tablet — opens the table
-   again and is offered **Take over the table**: the game carries on there as it
-   stands, and the device that had it is told another one took over. **Reset
-   table** is only for starting over.
-3. Everyone else scans in. The tablet's lobby puts up **one large QR code**, for
-   the next open chair, beside the list of chairs; once somebody sits there it
-   moves on to the next. A name typed under the code goes with it, and tapping
-   **Show code** on any chair puts that chair's code up instead — a taken
-   chair's code lets a new phone take it over. A seated phone shows the chairs
-   and a code to bring someone else in. Opening the table's address without a
-   code, people tap the seat they want; a name is already in the box, so
-   sitting down is one tap.
+**The phone** shows your hand, held sideways, and the decisions that are yours,
+with the round's objectives above the hand while there is nothing to decide. The
+flag in its header counts how many are met and opens the full list.
 
-   Before the deal the ‹ › buttons beside a seated person move them one chair
-   round, trading places with whoever is there. People keep their names
-   wherever they sit, a chair's default name included: Louis moved from South
-   to West is still Louis. An empty chair offers a default (Calvin, Louis,
-   Hanna or Clem) that nobody is using, so no two chairs say the same name.
-4. **Nothing is dealt until the table deals**, so four people arriving one at a
-   time all start the same hand. Only the tablet deals; phones on their own are
-   told to open one. Waiting alone, you can play the computer in the meantime;
-   the table offers to deal everyone in the moment a friend sits down.
-5. **Seats nobody takes are played by the computer**, so three friends and one
-   empty chair still works.
+Neither works alone, and there is no upright layout: a device held upright turns
+its page on its side.
 
-There is no password: anyone who can reach the URL can take a seat. That suits a
-group who already share the link and not much else — the rate limiter is what
-stops seat-grabbing, not authentication. `REQUIRE_PASSWORD` in
-[`src/server/rooms.ts`](src/server/rooms.ts) turns the shared password back on
-in one line.
-
-### What each screen shows
-
-**The table** (a tablet in the middle) carries everything shared. Each player's
-discards sit **in front of them**, on the edge of their own block facing the
-middle — where the tiles would land at a real table — rather than stacked in one
-central pile. The middle keeps only the round, the wall count and whose turn it
-is. Alongside the pond each seat shows its score, melds, flowers, how many tiles
-it holds, and whether it is still deciding on a claim. It also prints the
-seating — *Seat 1 East · bottom edge · Kris* — so people know where to sit. It
-never receives anyone's concealed tiles.
-
-It also drives the game: next hand (or each phone taps **Ready**, and the last
-one in deals it), redeal, restart and reset scores, end the game early (the hand being played goes unscored, and everyone goes to the final
-scores), change the faan minimum and free a seat. **Pause** stops a hand where
-it stands: no computer turn, no claim window and no turn clock runs, every
-phone says the table is paused and its hand cannot be played, and **Resume**
-gives everyone back the time they had. Nothing on the table cuts short a
-player's call on a discard: a pung, chow or kong being thought about runs its
-own clock.
-
-Tap any tile in a pond and every copy of it on the table — in the ponds, the
-middle, the open sets and flowers, and hands turned up at the end — is ringed
-while the rest fade back, with a line saying how many are in sight; tap it
-again, tap Clear, or wait a few seconds to let it go. **Size**, under **This
-tablet**, draws the table Cosy, Normal, Compact or Extra compact: the discards,
-the racks and the table's own buttons together.
-
-### On the devices themselves
-
-- **The table keeps the screen awake.** A tablet acting as the table would
-  otherwise sleep mid-hand. The lock is re-taken whenever the page becomes
-  visible again, since browsers drop it on hide, and the table says so when the
-  browser cannot hold one (Safari only gained it in 16.4). A phone sleeps as it
-  normally would unless **Keep awake** is on in its settings, beside **Full
-  screen**.
+- **The table keeps the screen awake.** The lock is re-taken whenever the page
+  becomes visible again, and the table says so when the browser cannot hold one.
 - **Discarding takes two taps on touch.** The first arms the tile and offers
-  *Discard* / *Keep*; the second throws it. With a mouse a click still discards
-  directly — a mis-click is cheap, a stray touch on a phone you are holding is
-  not.
-- **Touch targets meet the platform minimum.** Buttons were 31px tall against
-  Apple's 44px and Material's 48px, with Pass sitting beside Win under a claim
-  timer. Everything interactive is at least 44px on a coarse pointer.
-- **The layout respects safe areas.** The viewport covers the display and the
-  layout keeps its own controls clear of the notch and the home indicator —
-  the action row with Pass and Win previously sat under it.
-- **Installable.** A web app manifest with maskable icons, so the tablet can run
-  standalone: no browser chrome to tap by accident, no back gesture mid-hand.
+  *Discard* / *Keep*; the second throws it.
+- **Both pick up where they were.** Reloading, or coming back through the start
+  page, returns each device to its table or its hand.
+- **Installable**, except on an iPhone used as the hand: an installed app there
+  keeps its storage apart from Safari's and cannot open a scanned code.
 
-**A phone** shows only that player's own hand and the decisions that are theirs
-— discard, chow/pung/kong/win, pass — because the tablet is already showing
-everything else. With no table device in the room, phones fall back to the full
-view so the pond is visible somewhere.
+## How it is kept
 
-### How it works
-
-- **Room store.** Rooms live in Upstash Redis, written with a compare-and-set on
-  the room version so two people acting at the same instant cannot clobber each
-  other. Without Upstash credentials the store falls back to process memory,
-  which runs and tests the whole flow locally but is not safe in production —
-  the lobby says so.
-- **Seat tokens.** Claiming a seat returns an opaque
-  token, kept in `localStorage`. Every action carries it in the request body and
-  every poll in an `Authorization` header — never the URL, which ends up in
-  logs — and the server maps token → seat. Nobody can play a seat that is not
-  theirs.
-- **Version polling.** Clients poll the room version about once a second while
-  a hand is being played; when nothing has changed the server replies with a
-  bare marker instead of the table, so the idle cost to the client is a few
-  dozen bytes a poll. No sockets, which keeps the whole thing on Vercel's
-  serverless runtime. Where nothing moves on its own — the lobby, a paused or
-  finished game, a phone still at the seat picker — the poll slows to every
-  2.5 seconds, and a device left untouched for ten minutes while nothing
-  changes slows to every 20 seconds until it is touched again. A tablet left on
-  overnight used to make about 78,000 requests a day, each a function call and
-  a Redis read; it now makes about 4,500.
-- **Rooms are stored deflated.** Each poll still reads the room from Redis, and
-  a room reaches 28 KB of JSON late in a game. Stored deflated (with the version
-  kept readable in front for the compare-and-set script) it is about 5 KB: over
-  a simulated four-player game with a tablet, Redis bandwidth fell from 335 MB
-  to 61 MB an hour. Commands stay at one per poll, about 14,400 an hour per busy
-  table, which is now the first free-tier limit a table meets.
-- **Redaction happens on the server.** A player's view carries their own tiles
-  and opaque stand-ins for everyone else's; the table's view carries no
-  concealed tiles at all; the wall is never serialized to anyone. This is
-  covered by tests that assert on the wire format rather than the UI. A phone
-  is also sent only the newest eight plays of the hand rather than the table's
-  whole log, which was three quarters of every update it downloaded: late in a
-  game a phone's view is now about 9 KB instead of 29 KB.
-- **Claims are windowed.** A discard opens a 20-second window. Computer seats
-  answer at once, people get the window, and an unanswered seat is treated as a
-  pass — so one person putting their phone down does not stall the table. The
-  table can skip the wait early.
-- **Presence.** Every poll doubles as a heartbeat, written only once it has gone
-  stale so polling once a second does not become a write once a second — and it
-  never bumps the room version, or one person's poll would look like a table
-  change to everyone else. After five minutes of silence a seat is marked *away*
-  on the table and the computer plays it; the seat is kept, so acting or even
-  just reopening the page takes it straight back. A phone that slept through the
-  threshold asks to be tapped back in rather than quietly catching up, and then
-  says how many turns the computer played for it while it was gone. The same
-  count covers a turn the table threw for someone whose time ran out.
-- **Taking a discard back.** For five seconds after a person throws a tile, the
-  server keeps the table as it was before the throw and holds the next draw and
-  any claim; **Take back** on the phone restores it, with the turn clock where it
-  stood. Once someone has claimed the tile, or the five seconds are up, it is
-  final. It is held only for people who have take back on among their assists
-  (their phone tells the server) and for anyone sitting as Louis, so nobody else
-  waits it out. That snapshot never leaves the server, and the table can switch
-  the whole thing off under **Pace & turns**.
-- **Ready for the next hand.** Once a hand is settled each phone has **Ready**;
-  when every person at the table (not the computer's seats, not anyone away) has
-  tapped it, the server deals the next hand without the table pressing Next hand.
-- **Rate limiting.** Seat claims are throttled per IP through Upstash, shared
-  across serverless instances: 20 claim attempts per 10 minutes, and 120 actions
-  a minute. The table is open to anyone holding the link, so that limit is what
-  stands between a passer-by and all four chairs.
-- **Resetting.** The seat picker can empty a table, for a new group sitting down
-  to what is left of the last one's game. It cannot while a game is being
-  played round a table seen in the last minute: that game is the table's to
-  end, from its own settings, and anyone else is pointed at taking the table
-  over first. Whoever runs the deployment can still reset any table by sending
-  `MAHJONG_RESET_KEY` in an `x-reset-key` header; the browser tests do.
-- **Pacing.** Around a shared table nobody is watching the exact instant a tile
-  is thrown, and a poll can deliver the move up to a second after it happened,
-  so the table runs its animations about 2.5× slower than a screen you watch up
-  close, and keeps a ring on the newest discard. All of it still respects
-  `prefers-reduced-motion`.
-- **Sound.** The tablet and the phones derive cues by diffing consecutive polled
-  views — a clack on a discard,
-  a distinct cue for a claim or kong, a run of notes on a win. Each device has
-  its own mute toggle, remembered between visits.
+- **A run lives in a temporary database of its own.** Setting up a table asks
+  `POST https://upstash.com/start-redis` for a fresh Upstash Redis database, as
+  [tablet-parks](https://github.com/ClemL/tablet-parks) does. It needs no account
+  and no key, and an unclaimed database is deleted after three days; the table's
+  own key expires a day after the last move. If that service cannot be reached the
+  table is kept in the regular database instead, and the tablet says which.
+- **Your progress lives in the regular database** (`UPSTASH_REDIS_REST_URL`):
+  every run you started, the rounds cleared, objectives met, hands and best hand.
+  It is written when a round ends, once, under a random id your phone makes up the
+  first time it sits down. There are no accounts: clearing the browser's storage,
+  or another phone, starts a new record.
+- **Devices hold sealed handles.** The database's address and token, the player's
+  id and the seat are encrypted (AES-GCM) with `TABLE_SECRET`, so a browser never
+  sees them. The QR code's ticket rides in the address's fragment, which is never
+  sent to a server, and is dropped from the address once read.
+- **Redaction happens on the server.** The phone's view carries your tiles and
+  opaque stand-ins for everyone else's; the table's carries no concealed tiles;
+  the wall and the seed are never sent. Tests assert on the wire format.
+- **Version polling, no sockets.** Each device asks about once a second while a
+  hand is live, every 2.5 seconds while nothing moves on its own, and every 20
+  once it has been left alone for ten minutes. An unchanged table answers with a
+  bare marker. Whichever poll comes after a computer's move is due plays it.
+- **Writes compare and set on the version**, so two devices acting at once cannot
+  overwrite each other.
+- **Taking a discard back.** Unless the phone turned the assist off, the server
+  holds the table as it was for five seconds after a throw.
+- **Rate limits**, per address: 12 new tables and 40 seat claims per ten minutes.
 
 ### Configuration
 
 ```bash
-UPSTASH_REDIS_REST_URL=...    # required in production
+UPSTASH_REDIS_REST_URL=...    # the regular database: progress, and the fallback for tables
 UPSTASH_REDIS_REST_TOKEN=...
-MAHJONG_RESET_KEY=...         # optional: lets the operator reset a game in progress
+TABLE_SECRET=...              # any long random string; without it a redeploy ends every run in progress
 ```
 
-Multiplayer needs no password variable while `REQUIRE_PASSWORD` is false.
-
-See [`.env.example`](.env.example). The start page at `/` stays fully static and
-needs none of this.
+`KV_REST_API_URL` and `KV_REST_API_TOKEN`, as Vercel's Upstash integration names
+them, work too. The rest are for tests and local runs; see
+[`.env.example`](.env.example). Without the regular database a run still plays,
+and the progress of finished rounds is not kept.
 
 ## Running it
 
@@ -340,13 +332,20 @@ npm run build      # production build
 npm run test:e2e   # Playwright smoke tests against that build
 ```
 
+`npm run dev` provisions a real temporary database for every table; run
+`MAHJONG_STORE=memory npm run dev` to stay offline. For a phone on the same
+Wi-Fi, open the tablet's page by the computer's LAN address rather than
+`localhost`, or the QR code points nowhere the phone can reach.
+
+The unit and browser tests need `redis-server` on the PATH: they run the storage
+against a real one, behind a stand-in for Upstash (`scripts/mock-upstash.mjs`).
+
 CI (`.github/workflows/ci.yml`) runs all four, in one job, on every pull request; doc-only changes skip it.
 
 ## Deploying to Vercel
 
 The project is a stock Next.js app — Vercel detects it with no configuration.
-The tables need the two Upstash variables above, or rooms live in one serverless
-instance's memory and appear to reset at random.
+Set the two Upstash variables and `TABLE_SECRET` above for production.
 
 **From the dashboard:** import the Git repository at
 [vercel.com/new](https://vercel.com/new). Framework preset *Next.js*, build
@@ -361,7 +360,7 @@ vercel --prod   # production
 ```
 
 `/` is prerendered as static content (`○ (Static)`) and served from the CDN
-edge; the room pages and `/api/rooms/*` are server-rendered on demand.
+edge, as are `/table` and `/play`; `/api/*` runs on demand.
 
 ### Appearance
 
@@ -379,10 +378,9 @@ CSS, so switching costs no React re-render, and a small inline script restores
 the choice before first paint rather than flashing the default theme. Both tile
 faces are always in the DOM with one hidden, which is why the switch is instant.
 
-The tablet's own look goes out with the deal, and every phone takes it on once
-per game: the table, the faces, the body, the backs and the suit colors all
-start out matching. Anything a player changes after that stays theirs until
-the next deal. The **Every tile** sheet shows the back the tiles share as well
+The phone takes on the tablet's look once per run: the table, the faces, the
+body, the backs and the suit colors all start out matching. Anything changed on
+the phone after that stays. The **Every tile** sheet shows the back the tiles share as well
 as each face.
 
 Light and dark tables get chart palettes **selected for their own surface**
@@ -412,17 +410,20 @@ src/game/          Rules engine — no React, no DOM
   controller.ts    Steps the table one beat at a time
   sets.ts, waits.ts, helper.ts   Hints: finished sets, waits, sets started
   patternTiles.ts  The tiles behind each faan pattern, for the result
-  summary.ts       A finished game's standings and facts
+  summary.ts       A finished round's standings and facts
   replay.ts        A finished hand rebuilt move by move from its log
-  history.ts       The table's kept games, and each person's record across them
-  room.ts          Multiplayer room model: seating, draining, redaction
-  presence.ts      Away and heartbeat timings
-  tables.ts        The three fixed tables
+  objectives.ts    What a round asks for, by round, and where each stands
+  run.ts           A run: its rounds, how one is judged, its purse, what is kept of it
+  opponents.ts     The twelve opponents, what each says, and who sits down when
+  banter.ts        What is said about a change at the table, from two views of it
+  upgrades.ts      What the shop sells: each upgrade's price and when it pays
+  room.ts          The table: the player's seat, draining, redaction
   sound.ts         Web Audio cues, synthesised at runtime
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
-src/server/        Room store (Upstash + memory, deflated) and the room service
-src/app/api/       Room, claim, action, control and reset endpoints
-src/hooks/         React bindings for a room and the phone's own settings
+src/server/        start-redis provisioning, the table's store, sealing, progress, the run service
+src/app/api/       runs (set up, join, state, action, control) and progress
+src/hooks/         React bindings for a table and each device's own settings
+scripts/           mock-upstash.mjs: Upstash's stand-in for the tests
 src/film/          The explainer film — hand-drawn canvas animation
 src/components/    Tiles, pip artwork, the felt, the phone controller, settings, results
 src/app/           Next.js App Router entry and styles
@@ -441,13 +442,14 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
 - On your phone, **tap a tile to arm it and tap again to throw it**, or flick it
   up off the hand. Drag a tile sideways to put it where you want it.
 - When you can use a discard, Chow / Pung / Kong / Win buttons appear with the
-  meld they would make; **Pass** declines. With two or more sets to choose
-  between, **+20s** adds twenty seconds to the claim, once a discard.
+  meld they would make; **Pass** declines. The table waits for as long as you
+  take: nothing times out.
 - Whenever you can win, off a discard or self-drawn, the faan it would score
   sits beside **Win**; tap it to see the patterns behind it before you take it.
 - **Take back** appears for five seconds after you throw a tile, to the right of
-  your flowers, if it is on among your assists — always, for a player named
-  Louis — unless the table has turned it off.
+  your flowers, and the table waits those seconds out. Turn it off among your
+  assists for a quicker table; it is always on for a player named Louis, unless
+  the table has turned it off.
 - A set you make — a claimed chow, pung or kong, or a kong from your hand —
   forms in the middle of the phone and then shrinks into place among your open
   sets. With reduced motion it is only marked where it lands.
@@ -455,10 +457,9 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
   cannot land on its neighbour.
 - **Hide hand** turns your tiles face down for when the phone is put down; every
   hand arrives face down until you turn it up.
-- **Set hints** (the line under tiles that already make a set), the **helper**,
-  **hurry up** and **take back** are the assists: each phone's own choice, off
-  unless that phone turns them on — or on from the start for the players who
-  get them.
+- **Set hints** (the line under tiles that already make a set), the **helper**
+  and **take back** are the assists. All three are on until the phone turns them
+  off.
 - **Stretch to the edges**, under the phone's settings, runs the hand out to
   the edges of the screen and scales its tiles up to fill it; the fewer tiles
   in hand, the larger they get.
@@ -472,37 +473,14 @@ real run and every pung is three of a kind, and that the scores stay zero-sum.
   middle right for good. Either way they are shown **as thrown**, with a space
   marked with the taker's wind where a tile was claimed, or **by suit**, sorted
   by suit and number to count what has gone; the newest discard is ringed.
-- **Hurry up** flashes the screen of whoever the table is waiting on, whether or
-  not they have the setting on themselves: it only decides who has the button.
-  Everyone else's *Waiting for …* line then says who hurried them, until they
-  move. The button keeps one width whatever it says. Nobody can
-  be hurried in the first three seconds of their turn (or of their call on a
-  discard); the button counts those seconds down. After a hurry-up, every button
-  at the table rests for ten seconds.
-- **Min faan**, **Game length**, **Flowers**, **Liability**, who pays on a
-  discard win and whether two can win on one discard are the table's, set from the tablet: in the lobby, or in its
-  settings at any point. Game length runs the East round alone, East and South,
-  or all four winds (the default) — four dealerships each. The dealer keeps the
-  deal after winning (連莊); a loss or a washout passes it on.
-- **Difficulty** — Easy, Normal or Hard — is how well the computer plays the
-  seats nobody has taken; the table sets it with the pace.
-- **Achievements** are on unless the table turns them off: on the start page's
-  House rules tab (for a table this device opens), in the lobby's house rules,
-  or under Pace & turns in the table's settings. A small pop-up comes up on the
-  phone of whoever earns one, and on the table with their name: 🎯 Off the
-  Mark (win a hand), ✋ Self-Made 自摸 (win off your own draw), 🐟 Big Fish (a
-  win of 5 faan or more), 🎩 Hat Trick (three wins in a game), 🥋 Pung Fu
+- The dealer keeps the deal after winning (連莊); a loss or a washout passes it
+  on.
+- **Achievements** are on unless the tablet turns them off, under **Pace &
+  play**: 🎯 Off the Mark (win a hand), ✋ Self-Made 自摸 (win off your own draw),
+  🐟 Big Fish (a win of 5 faan or more), 🎩 Hat Trick (three wins), 🥋 Pung Fu
   (three pungs), 🍜 Chow Hound (four chows), 🔔 Kong Gong (a kong), 🌸 Flower
-  Garden (four flowers held at once), ⚡ Quick Draw (ten throws within three
-  seconds), 🐢 Take Your Time (hurried three times), 📣 Backseat Driver
-  (hurrying others three times) and 🏆 Top of the Table (most chips at the
-  end). Each is earned once a game, and only by people, not the computer.
-- **The final scores** have a **Players** view: how long each person spent on
-  their turns (in all, and on average), the hurry-ups they sent and got, the
-  pungs and chows everyone claimed with who claimed the most, and every
-  achievement earned. Each phone's own final result says the same for its
-  player in a line. The computer's turns are not timed, and a pause is left out
-  of anybody's.
+  Garden (four flowers held at once) and 🏆 Top of the Table (most chips at the end of a round). Each is
+  earned once a run.
 - **Sound** is each device's own. The tablet also calls claims and wins aloud —
   碰, 上, 槓, 食糊, 自摸 — in Cantonese where the device has a voice for it and in
   English where not; **Spoken calls**, under **This tablet**, turns that off, and
@@ -563,7 +541,7 @@ concerns. Audio is created lazily on your first action, since browsers refuse to
 start it before a gesture, and every call is wrapped so a failed cue can never
 interrupt play. Toggle it with **Sound**.
 
-### Hand results and the end of the game
+### Hand results and the end of a round
 
 At the end of a hand the tablet lays its result over the felt: who won and what
 it paid them, the winning hand in its sets with the tile it went out on ringed,
@@ -580,31 +558,19 @@ the winner's hand and faan, and the table's chips. **Hide** puts it aside;
 **Result** brings it back.
 
 Every settled hand is recorded — winner, faan, value, its biggest pattern,
-per-seat payments and the cumulative scores after it. When the game ends the
-tablet shows the final chips in order, four facts about the game (the biggest
-hand, self-draws, who threw the most winning tiles, washouts) and everyone's
-chips after each hand, as a line chart or, under **Hand by hand**, as a table.
-**New game** goes back to the lobby with everyone still seated; each phone shows
-its place. **Share scores**, on the tablet and on every phone, draws the final
-chips and the four facts as a square picture and hands it to the device's share
-sheet, or saves it where there is none.
-
-When two or three players win on one discard, the result names them all, shows
-each winning hand and its faan, and **Who pays** marks the seats that paid half
-of each.
+per-seat payments and the cumulative scores after it. When the round ends the
+tablet says whether it was cleared, objective by objective, with the final chips
+in order, four facts about the round (the biggest hand, self-draws, who threw the
+most winning tiles, washouts) and everyone's chips after each hand, as a line
+chart or, under **Hand by hand**, as a table. The phone shows the objectives and
+your progress across runs. **Share scores**, on both, draws the round as a square
+picture and hands it to the device's share sheet, or saves it where there is none.
 
 **Replay hand**, on the tablet's hand result, plays the hand back move by move
 from its log: the four ponds filling and the sets going down in order, each move
 said in words, stepped through, scrubbed or played. On a short tablet the final
-scores keep their heading — **Share scores** and **New game** with it — in view,
+scores keep their heading, with its buttons, in view,
 and only the body under it scrolls.
-
-**History**, in the table's settings, keeps the table's finished games (any that
-ended with at least one hand played; the last 50, for 180 days, under a key of
-their own so they outlive the room) and each person's record across them: games,
-firsts, average place, chips won or lost, wins and best hand. Names are matched
-whatever case they were typed in, and a chair the computer played is nobody's
-record.
 
 The chart's four series use categorical slots 1–4 of a reference palette,
 validated against each theme's chart surface: on the dark themes, worst adjacent
@@ -616,9 +582,7 @@ final chips, and repeated in the table.
 
 ## Known limitations
 
-- Sacred discard (現打, furiten) and Seven Pairs (七對子) are house rules, off by
-  default: Hong Kong old style plays neither. With sacred discard on, a player may
-  not win off a discard (or rob a kong) of a tile they have thrown this hand, but
-  may still self-draw. With Seven Pairs on, seven different pairs, fully concealed,
-  win for 4 faan, stacking with the flushes and All Honors. The computer opponents
-  do not steer toward seven pairs or away from a sacred wait.
+- There are no upgrades that outlast a run.
+- Progress belongs to a browser, not a person: it cannot be moved to another phone.
+- The objectives are balanced against a computer that ignores them, not against
+  people. Expect the targets to move once real runs have been played.

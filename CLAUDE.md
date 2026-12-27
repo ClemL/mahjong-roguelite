@@ -22,40 +22,49 @@ These apply to every request in this repo.
 * **Verify before opening the PR.** All four must pass; CI (`.github/workflows/ci.yml`) runs the same
   four on every pull request, but run them locally first:
   * `npm run typecheck`
-  * `npm test` — the engine suite, including the fuzz run over full hands
+  * `npm test` — the engine suite, including the fuzz run over full hands; needs `redis-server` on
+    the PATH, as the browser tests do
   * `npm run build`
   * `npm run test:e2e` — the Playwright smoke tests in `e2e/`, against that build
 * **Add a line to `public/updates.txt` when you ship a user-visible change.** One entry per line,
   **oldest first** (append to the end), formatted `<ISO timestamp> - <what changed>`. The footer
   shows the last line; the changelog dialog shows them all, newest first. Both show each stamp in US Eastern time to the
-  minute (`src/components/easternTime.ts`), beside links to the GitHub repo and the Vercel project; the
+  minute (`src/components/easternTime.ts`), beside a link to the GitHub repo; the
   file itself stays in UTC. Engine refactors and test
   changes are not user-visible; a new rule, control, or visual change is.
 * **Post the links at the end of every response** — the Vercel app, the Vercel pipeline and the git
   repo — so they can be opened quickly:
-  * App: https://clem-mahjong.vercel.app/
-  * Pipeline: https://vercel.com/clem21/clem-mahjong
-  * Repo: https://github.com/ClemL/mahjong
+  * App and pipeline: not known yet. Fill them in here once the Vercel project exists;
+    clem-mahjong.vercel.app is the multiplayer game, not this one.
+  * Repo: https://github.com/ClemL/mahjong-roguelite
 * **Comments explain *why*, not *what*.** Skip them where the code already says it.
 
 ## What this project is
 
-A Hong Kong old-style mahjong table for the browser, played around a tablet acting as the table with
-a phone per player, held sideways; seats nobody takes are played by the computer. Next.js App Router,
-deployed to Vercel. Rooms go through a few API routes backed by Upstash Redis
-(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`), and fall back to process memory without them —
-enough for local runs and the browser tests, not for production.
+A solo roguelite on Hong Kong old-style mahjong: a tablet acts as the table, one phone holds the
+player's hand, held sideways, and the computer plays the other three seats. A run is a series of
+rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
+Every round asks for one more objective; missing one ends the run, and clearing four wins it. Between
+rounds the chips a cleared round was finished with buy upgrades that last for the run; there are none on
+the account yet. Next.js App Router, deployed to Vercel.
 
+Two databases. Each table provisions a temporary Upstash Redis of its own through
+`POST https://upstash.com/start-redis`; what a player has done across runs is kept in the regular one
+(`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). `MAHJONG_STORE=memory` keeps both in the
+process, for local work offline.
+
+* **One player, one phone.** `PLAYER_SEAT` is 0, and a second phone is refused until the tablet frees
+  the seat. The multiplayer features of ClemL/mahjong were removed on purpose; do not bring back
+  seats for other people, turn clocks, presence or fixed tables.
 * **Landscape only, and never one device alone.** A game needs the tablet as the table and at least
-  one phone; only the table deals. Phones are always the landscape controller (`PhoneView`). There is
-  no solo game and no upright layout anywhere — not the start page, the seat picker or the lobby
-  either — so do not add one back. Held upright, every page is turned on its side by the `.screen`
+  the phone. The phone is always the landscape controller (`PhoneView`). There is no game on one device
+  and no upright layout anywhere — not the start page or the lobby either — so do not add one back. Held upright, every page is turned on its side by the `.screen`
   frame in the root layout (`layout.css`). Inside a page, size things in `cqw`/`cqh` rather than
   `vw`/`vh`, write a width media query for both orientations, and turn screen rectangles back with
   `screenFrame.ts`, or a turned page measures the glass the wrong way round.
 * **A widescreen tablet squares the felt.** Wider than `WIDE_RATIO` (`tableLayout.ts`), the felt is
-  square and the width left over is a side panel (`TableSide`): the round, the scores, the rules in
-  force, quick settings, and one QR code at a time for a computer-played chair. Each pane can be
+  square and the width left over is a side panel (`TableSide`): the objectives, the round, the scores,
+  the rules in force and quick settings. Each pane can be
   closed, remembered per tablet. Closer to square — a foldable like a OnePlus Open — keeps the
   full-width felt under its bar. Both draw their buttons from `TableControls`.
 
@@ -73,11 +82,19 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   ai.ts            AiStrategy interface + the random, easy, normal and hard opponents
   controller.ts    Steps the table one beat at a time
   sound.ts         Web Audio cues, synthesised at runtime
-  room.ts          Multiplayer room: seating, draining, redaction (pure)
+  objectives.ts    What a round asks for, by round, and where each stands
+  run.ts           A run: its rounds, how one is judged, its purse and shop, what is kept of it
+  opponents.ts     The twelve opponents, what each says, and who sits down when
+  banter.ts        What is said about a change at the table, from two views of it
+  upgrades.ts      What the shop sells: each upgrade's price and when it adds faan
+  room.ts          The table: the player's seat, draining, redaction (pure)
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
-src/server/        Room store (Upstash + memory) and room service — server only
-src/app/api/       Room endpoints
-src/hooks/         React bindings for the engine and for a room
+src/server/        start-redis provisioning, store, sealing, progress, run service — server only
+src/app/api/       runs (set up, join, state, action, control) and progress
+src/app/table, play  The tablet's page and the phone's
+src/hooks/         React bindings for a table, and what each device remembers (device.ts)
+scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
+  portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve, styles.js the four printings
 src/film/          The explainer film — hand-drawn canvas animation, no React
   rough.ts         Wobbled lines, shapes, ink text; the boil
   paper.ts         Sheet, grain, torn scraps, tape
@@ -112,8 +129,8 @@ public/updates.txt Changelog, oldest first
   + Testing Library) cover behavior, not layout or rendering. Every UI bug
   found so far — a double discard, a broken mobile grid, an invisible suit mark — was caught by
   driving the built app in Chromium, not by the test suite. Do that before claiming a UI change works,
-  and when a flow breaks, add the check to `e2e/` so it stays caught. `e2e/room.spec.ts` shows how
-  to drive a tablet and a phone together.
+  and when a flow breaks, add the check to `e2e/` so it stays caught. `gather` in `e2e/helpers.ts`
+  seats a phone at a tablet. A test cannot scan a code, so it asks for the ticket the code carries.
 * **Before writing chart code, load the `dataviz` skill and run its palette validator** against the
   surface the chart actually sits on. The existing chart's colors are validated; do not add series
   colors by eye.
@@ -122,6 +139,26 @@ public/updates.txt Changelog, oldest first
   player sees only their own hand, the table device sees no concealed tiles, and
   the wall is never serialized. Add a test there before changing what a view
   carries.
+* **Devices hold sealed handles, never credentials.** `src/server/seal.ts` seals the database's address
+  and token, the seat and the player's id. Neither those, the `start-redis` idempotency key nor a seed
+  may reach a browser. The QR ticket rides in the URL fragment (`/play#t=…`).
+* **Objective targets need measured pass rates.** They are in `TARGETS` in `objectives.ts`; simulate a
+  few hundred rounds with the computer in the player's chair and state the rates in the PR and the README.
+* **An upgrade is one entry in `upgrades.ts`:** a price, words, and a pure function from the winning hand to
+  the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
+  (`GameState.upgrades`); nothing else in the engine asks about them. A new one needs a unit test, and
+  measured pass rates as a new target does.
+* **The opponents talk; they do not play differently.** All twelve are the same computer, so a round's pass rate
+  does not depend on who sits down. A line is at most 90 characters, never hurries the player, and says
+  nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the
+  tablet and the phone agree.
+* **Portraits are generated.** Change `scripts/portraits`, run `render.mjs`, look at the result (`--sheet out.png`
+  puts them side by side) and commit `public/opponents`; never edit a picture. `<Portrait>` names every
+  style's file and `data-portraits` on `<html>` picks one in CSS.
+* **The player is never on a clock.** Nothing times, counts or rewards how fast they play. The five
+  seconds of take back hold the table, not the player.
+* **A round is saved to the player's progress once.** `progressSaved` in the view says whether it was;
+  a failed write is tried again when the player goes on, and must never cost them the round.
 * **Opponent changes need a measured before/after.** The AI is judged on the
   washout rate over a few hundred simulated hands, not on how the code reads. State
   the numbers in the PR.
@@ -139,8 +176,8 @@ public/updates.txt Changelog, oldest first
 * **Installing as an app** is the "Install as an app" row on the tablet's This tablet card and the phone's On
   this phone group (`src/components/InstallRow.tsx`, `src/components/install.ts`). Chrome fires
   `beforeinstallprompt` before React mounts, so `INSTALL_CAPTURE_SCRIPT` in the layout's `<head>` keeps the event;
-  without it only the written steps show. The iPhone keeps its own route, `HomeScreenHint`, since Safari never offers
-  an install.
+  without it only the written steps show. Not offered on an iPhone in the player's hand: the installed app keeps its storage apart from Safari's
+  and cannot open a scanned code, so it could never sit down.
 * **Back closes overlays.** `Modal`, the settings drawer and sheet (`SettingsMenu`), the film, the
   table's corner menu and the hand replay call `useBackToClose(open, close)`
   (`src/components/backToClose.ts`), which holds a history entry while open; a new overlay does the
@@ -149,12 +186,12 @@ public/updates.txt Changelog, oldest first
   full load), or the Back that closing sends could land after the navigation and undo it.
   While an overlay holds its entry, the entry below says `history.scrollRestoration = "manual"`, or
   Back would scroll the page to where it was when the overlay opened; the mode comes back once Back
-  lands. The tutorial's copy of `backToClose.ts` must stay identical.
+  lands.
 * **The skip link lands past the controls.** `SkipLink` is the first stop in the lobby and on the
   phone controller; `SkipTarget` sits after the lobby's header and at the top of the phone's dock. It
   moves focus without a hash, and the target stays out of flow: in landscape the dock is
   `display: contents`, so an in-flow target would take a cell of the controller's grid. Its rules live
-  in `styles/skip-link.css`, not `controls.css`: the tutorial vendors `controls.css` and has its own
+  in `styles/skip-link.css`, not `controls.css`: the tutorial of ClemL/mahjong vendors `controls.css` and has its own
   `.skip-link`.
 * **Motion and color are accessibility surfaces.** Animations must respect `prefers-reduced-motion`,
   hover-only affordances must be gated behind `(hover: hover) and (pointer: fine)`, and identity must

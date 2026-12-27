@@ -6,19 +6,14 @@ import { easternTime, formatChangelogEntry } from "./easternTime";
 
 const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0";
 const BUILD_TIME = process.env.NEXT_PUBLIC_BUILD_TIME ?? "";
-const REPO_URL = "https://github.com/ClemL/mahjong";
-const VERCEL_URL = "https://vercel.com/clem21/clem-mahjong";
+const REPO_URL = "https://github.com/ClemL/mahjong-roguelite";
 
-/** Where the code and the deployments live, in the footer and atop the changelog. */
-function SourceLinks() {
+/** Where the code lives, in the footer and atop the changelog. */
+function SourceLink() {
   return (
     <span className="build-info__links">
       <a href={REPO_URL} target="_blank" rel="noreferrer">
         GitHub
-      </a>
-      {" · "}
-      <a href={VERCEL_URL} target="_blank" rel="noreferrer">
-        Vercel
       </a>
     </span>
   );
@@ -62,8 +57,8 @@ export function BuildFooter() {
     <>
       <footer className="build-info">
         <div className="build-info__version">
-          Hong Kong Mahjong · v{VERSION}
-          {buildTime ? ` · built ${buildTime}` : ""} · <SourceLinks />
+          Mahjong Roguelite · v{VERSION}
+          {buildTime ? ` · built ${buildTime}` : ""} · <SourceLink />
         </div>
         {latest ? (
           <button
@@ -79,7 +74,7 @@ export function BuildFooter() {
 
       <Modal open={open} title="Changelog" onClose={() => setOpen(false)}>
         <p className="changelog__note">
-          Times in US Eastern. Source and deployments: <SourceLinks />
+          Times in US Eastern. Source and deployments: <SourceLink />
         </p>
         <ul className="changelog">
           {[...shown].reverse().map((line, i) => (

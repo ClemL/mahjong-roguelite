@@ -9,27 +9,30 @@
  */
 import { DRAGONS, type Tile, type TileCode, WINDS, isFlower, isSuited, rankOf, suitOf } from "./tiles";
 import type { RuleConfig } from "./rules";
+import { type UpgradeId, tripletBonus } from "./upgrades";
 
 export interface HandSet {
   type: "chow" | "pung";
   codes: TileCode[];
   /** The tiles in the hand that make it, in hand order. */
   tileIds: string[];
-  /** Faan the set scores as it stands: an honor triplet that counts for this seat. */
+  /** Faan the set scores as it stands: a triplet that counts for this seat. */
   faan: number;
 }
 
-/** Faan a triplet of this tile is worth to a seat: dragons always, winds when they are the seat's or the round's. */
+/** Faan a triplet of this tile is worth to a seat: dragons always, winds when they are the seat's or the round's, and whatever an upgrade adds. */
 export function tripletFaan(
   code: TileCode,
   seatWind: TileCode,
   roundWind: TileCode,
   config: Pick<RuleConfig, "faan">,
+  upgrades: readonly UpgradeId[] = [],
 ): number {
   const per = config.faan.honorTriplet;
-  if (DRAGONS.includes(code)) return per;
-  if (!WINDS.includes(code)) return 0;
-  return (code === seatWind ? per : 0) + (code === roundWind ? per : 0);
+  const bonus = tripletBonus(code, upgrades);
+  if (DRAGONS.includes(code)) return per + bonus;
+  if (!WINDS.includes(code)) return bonus;
+  return (code === seatWind ? per : 0) + (code === roundWind ? per : 0) + bonus;
 }
 
 interface Split {
@@ -50,6 +53,7 @@ export function findSets(
   seatWind: TileCode,
   roundWind: TileCode,
   config: Pick<RuleConfig, "faan">,
+  upgrades: readonly UpgradeId[] = [],
 ): HandSet[] {
   const tiles = hand.filter((t) => !isFlower(t.code));
   const codes = [...new Set(tiles.map((t) => t.code))].sort();
@@ -77,7 +81,7 @@ export function findSets(
         take(triple);
         const rest = search();
         give(triple);
-        const faan = tripletFaan(first, seatWind, roundWind, config);
+        const faan = tripletFaan(first, seatWind, roundWind, config, upgrades);
         const split = { sets: [{ type: "pung" as const, codes: triple }, ...rest.sets], faan: rest.faan + faan, pungs: rest.pungs + 1 };
         if (better(split, best)) best = split;
       }
@@ -110,7 +114,7 @@ export function findSets(
     return {
       ...set,
       tileIds,
-      faan: set.type === "pung" ? tripletFaan(set.codes[0], seatWind, roundWind, config) : 0,
+      faan: set.type === "pung" ? tripletFaan(set.codes[0], seatWind, roundWind, config, upgrades) : 0,
     };
   });
 }

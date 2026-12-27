@@ -76,12 +76,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/**
- * The name this phone's player goes by at the table, and a way to change it at
- * any point in the game. Whoever scans a computer's chair mid-game names
- * themselves at the door, and a typo there should not mean living with it, or
- * leaving the chair to sit down again.
- */
+/** The name this phone's player goes by at the table, and a way to change it at any point in the run. */
 function YourName({
   name,
   busy,
@@ -101,8 +96,7 @@ function YourName({
   const next = (draft ?? "").trim();
   const changed = draft !== null && next !== "" && next !== name;
 
-  // Saved, the box shows the name the room gave back, which may carry a number
-  // after it; refused, it keeps what was typed so it can be sent again.
+  // Refused, the box keeps what was typed so it can be sent again.
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!changed || busy) return;
@@ -140,7 +134,7 @@ function YourName({
         </span>
       ) : (
         <span className="name-row__hint">
-          How the table and the other phones show you. A name someone else here goes by gets a number after it
+          How the tablet shows you
         </span>
       )}
     </form>
@@ -149,7 +143,7 @@ function YourName({
 
 /**
  * A phone's own settings: how this phone sounds and buzzes, how the hand is
- * laid out, and the assists. The house rules belong to the table; the rules and
+ * laid out, and the assists. The rules and
  * faan table are here as what someone mid-hand reaches for.
  */
 export function PhoneSettings({
@@ -162,7 +156,6 @@ export function PhoneSettings({
   layout,
   display,
   sort,
-  table,
   name,
   onRename,
   busy = false,
@@ -172,7 +165,7 @@ export function PhoneSettings({
   sound: SoundToggle;
   config: RuleConfig;
   appearance: AppearanceApi;
-  /** Full screen for this phone; where it cannot go full screen, the home-screen route is explained. */
+  /** Full screen for this phone; where it cannot go full screen, the switch says so. */
   fullscreen?: FullscreenApi;
   /** How the keep-awake switch is faring, when it is on. */
   wakeLock?: WakeLockState;
@@ -183,8 +176,6 @@ export function PhoneSettings({
   display?: PhoneDisplay;
   /** How the hand is laid out; absent where there is no hand yet. */
   sort?: HandOrder;
-  /** Which of the tables this phone is at, e.g. "Table 2". */
-  table?: string;
   /** The name this phone's player sits under, with `onRename` to change it. */
   name?: string;
   onRename?: (name: string) => Promise<boolean>;
@@ -211,7 +202,7 @@ export function PhoneSettings({
             label="Vibrate"
             hint={
               vibrates
-                ? "Your turn, a claim, a hurry-up, a win"
+                ? "Your turn, a claim, a win"
                 : "This browser cannot vibrate the phone (iPhones never can)"
             }
             checked={vibrates && display.vibrate === "on"}
@@ -225,6 +216,14 @@ export function PhoneSettings({
           checked={!sound.muted}
           onChange={(on) => sound.setMuted(!on)}
         />
+        {display ? (
+          <SwitchRow
+            label="Table talk"
+            hint="What your opponents say about a claim or a win, popped up at the top of the screen"
+            checked={display.tableTalk === "on"}
+            onChange={(on) => display.setTableTalk(on ? "on" : "off")}
+          />
+        ) : null}
         {display ? (
           <SwitchRow
             label="Keep awake"
@@ -246,7 +245,7 @@ export function PhoneSettings({
             hint={
               fullscreen.supported
                 ? "Hides the browser bars and holds the phone sideways"
-                : "This browser cannot go full screen. On iPhone, Share → Add to Home Screen opens the table without the browser bars"
+                : "This browser cannot go full screen"
             }
             checked={fullscreen.active}
             disabled={!fullscreen.supported}
@@ -332,16 +331,10 @@ export function PhoneSettings({
             onChange={(on) => display.setHelper(on ? "on" : "off")}
           />
           <SwitchRow
-            label="Hurry up"
-            hint="A button to nudge a slow player. Whoever you nudge sees it, whatever their own setting — and so do you, when they nudge you"
-            checked={display.hurry === "on"}
-            onChange={(on) => display.setHurry(on ? "on" : "off")}
-          />
-          <SwitchRow
             label="Take back"
             hint={
               !tableTakeBack
-                ? "The table has switched take back off for everyone"
+                ? "Take back is switched off on the tablet"
                 : display.takeBackLocked
                   ? "Always on for Louis"
                   : "For five seconds after you throw a tile, a button beside your flowers puts it back in your hand. The table waits those seconds out"
@@ -360,19 +353,16 @@ export function PhoneSettings({
             className="btn"
             onClick={() => {
               if (
-                confirm(
-                  `Leave ${table ?? "the table"}? The computer plays your seat from here, and this phone goes back to choosing a seat.`,
-                )
+                confirm("Leave your seat? The hand waits as it is until a phone scans the tablet’s code again.")
               ) {
                 onLeave();
               }
             }}
           >
-            Leave the table
+            Leave the seat
           </button>
           <span className="sgroup__note">
-            {table ? `You are at ${table}. ` : null}The computer plays your chair until someone sits
-            back down in it.
+            To carry on with another phone, leave here and scan the tablet’s code with it.
           </span>
         </div>
       ) : null}

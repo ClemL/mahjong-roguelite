@@ -125,13 +125,6 @@
   text-align: right;
 }
 
-.game-stats__sub {
-  display: block;
-  font-size: calc(11px * var(--text-scale, 1));
-  font-weight: 400;
-  color: var(--ink-dim);
-}
-
 .game-stats__heading {
   margin: 4px 0 0;
   font-size: calc(12px * var(--text-scale, 1));
@@ -151,18 +144,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.achievements__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-}
-
-.achievements__who {
-  min-width: 6em;
-  font-weight: 700;
 }
 
 .achievements__list,

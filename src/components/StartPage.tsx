@@ -1,73 +1,43 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { type GameSettings, usePreferences } from "@/hooks/usePreferences";
+import { SEAT_HANDLE, TABLE_HANDLE, recall, remember } from "@/hooks/device";
 import { type AppearanceApi, useAppearance } from "@/hooks/useAppearance";
 import { type PhoneLayout, usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { SUIT_PALETTES, THEMES, TILE_BACKS, TILE_BODIES, TILE_STYLES } from "@/game/appearance";
 import type { TileCode } from "@/game/tiles";
-import { TABLES, type TableInfo, findTable } from "@/game/tables";
-import { GAME_LENGTHS } from "./gameLength";
-import { MIN_FAAN } from "./TableSettings";
-import { type SegmentOption, Segmented } from "./SettingControls";
 import { Choice } from "./Choice";
 import { TileReference } from "./TileReference";
 import { TileBack, TileFace } from "./TileView";
 import { FilmDialog } from "./FilmPlayer";
 import { BuildFooter } from "./BuildFooter";
 
-/** Which table this device last chose, so a returning player lands on it again. */
-const TABLE_KEY = "hk-mahjong.table";
 /** Which settings tab this device last had open. */
 const TAB_KEY = "hk-mahjong.start-tab";
 
 /** A phone-sized screen, held either way up: the page's short side is under a tablet's. */
 const PHONE_SIZED = "(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px)";
 
-type Tab = "rules" | "look" | "phone";
+type Tab = "look" | "phone";
 
 const TABS: { key: Tab; name: string }[] = [
-  { key: "rules", name: "House rules" },
   { key: "look", name: "Table & tiles" },
   { key: "phone", name: "This phone" },
 ];
 
-type ResetState =
-  | { kind: "idle" }
-  | { kind: "busy" }
-  | { kind: "done"; table: string }
-  | { kind: "error"; message: string };
-
-/** Enough of a table's public view to say whether it is free. */
-interface TableStatus {
-  started: boolean;
-  seatedCount: number;
-  tablePresent: boolean;
-}
-
-function statusLine(status: TableStatus | undefined): string {
-  if (!status) return " ";
-  const players = `${status.seatedCount} ${status.seatedCount === 1 ? "player" : "players"}`;
-  if (status.started) return `In play · ${players}`;
-  if (status.seatedCount > 0) return `${players} waiting · ${status.tablePresent ? "screen up" : "no table screen"}`;
-  return status.tablePresent ? "Screen up, no players" : "Empty";
-}
-
 /**
- * Where every visit starts: pick a table and a way in on the left, and the
- * settings that are set once on the right, each in its own tab, under a
- * preview of the table as it will look.
+ * Where every visit starts: the way to a table on the left, and the settings
+ * that are set once on the right, each in its own tab, under a preview of the
+ * table as it will look.
  *
  * A tablet opens on the look, which is what it is about to show everyone; a
  * phone opens on its own layout. Everything is remembered on this device.
  */
 export function StartPage() {
-  const prefs = usePreferences();
   const appearance = useAppearance();
   const [film, setFilm] = useState(false);
-  const [reset, setReset] = useState<ResetState>({ kind: "idle" });
-  const [table, setTable] = useState<TableInfo>(TABLES[0]);
-  const [statuses, setStatuses] = useState<Record<string, TableStatus>>({});
+  // What this device was last doing, read once the page is in the browser.
+  const [held, setHeld] = useState({ table: false, seat: false });
   // Null until hydration is over: which tab opens depends on the screen and on
   // storage, and the phone layout is read from storage too, none of which the
   // server can see.
@@ -76,12 +46,7 @@ export function StartPage() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
-    try {
-      const stored = findTable(window.localStorage.getItem(TABLE_KEY) ?? "");
-      if (stored) setTable(stored);
-    } catch {
-      // No storage: Table 1, as before there were three.
-    }
+    setHeld({ table: recall(TABLE_HANDLE) !== null, seat: recall(SEAT_HANDLE) !== null });
     let storedTab: string | null = null;
     try {
       storedTab = window.localStorage.getItem(TAB_KEY);
@@ -91,40 +56,6 @@ export function StartPage() {
     const phone = window.matchMedia?.(PHONE_SIZED).matches ?? false;
     setTab(TABS.find((t) => t.key === storedTab)?.key ?? (phone ? "phone" : "look"));
   }, []);
-
-  // One look at each table, so people can pick a free one. A table that cannot
-  // be read just shows no status; the links still work.
-  const [statusEpoch, setStatusEpoch] = useState(0);
-  useEffect(() => {
-    let live = true;
-    for (const t of TABLES) {
-      fetch(`/api/rooms/${t.id}`)
-        .then((response) => (response.ok ? response.json() : null))
-        .then((body: Partial<TableStatus> | null) => {
-          if (!live || !body || typeof body.seatedCount !== "number") return;
-          const status: TableStatus = {
-            started: Boolean(body.started),
-            seatedCount: body.seatedCount,
-            tablePresent: Boolean(body.tablePresent),
-          };
-          setStatuses((current) => ({ ...current, [t.id]: status }));
-        })
-        .catch(() => {});
-    }
-    return () => {
-      live = false;
-    };
-  }, [statusEpoch]);
-
-  const choose = (next: TableInfo) => {
-    setTable(next);
-    setReset({ kind: "idle" });
-    try {
-      window.localStorage.setItem(TABLE_KEY, next.id);
-    } catch {
-      // The choice still holds for this visit.
-    }
-  };
 
   const openTab = (next: Tab) => {
     setTab(next);
@@ -153,99 +84,44 @@ export function StartPage() {
     tabs.current[next]?.focus();
   };
 
-  const resetTable = async () => {
-    const target = table;
-    if (
-      !confirm(
-        `Reset ${target.name}? Everyone at it — the players and the table screen — goes back to choosing a seat, and the scores and house rules go back to the defaults. The other tables are not touched.`,
-      )
-    ) {
-      return;
-    }
-    setReset({ kind: "busy" });
-    try {
-      const response = await fetch(`/api/rooms/${target.id}/reset`, { method: "POST" });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
-        setReset({ kind: "error", message: body.error ?? "Could not reset the table" });
-        return;
-      }
-      // The seat this device held is gone with everyone else's.
-      try {
-        window.localStorage.removeItem(`hk-mahjong.room.${target.id}`);
-      } catch {
-        // Nothing stored, or storage blocked — either way there is no stale seat.
-      }
-      setReset({ kind: "done", table: target.name });
-      setStatusEpoch((n) => n + 1);
-    } catch {
-      setReset({ kind: "error", message: "Could not reach the table" });
-    }
-  };
-
   return (
     <main className="app bench">
       <section className="bench__start" aria-label="Start a game">
         <h1 className="bench__title">
-          <span>麻雀</span>Hong Kong Mahjong
+          <span>麻雀</span>Mahjong Roguelite
         </h1>
         <p className="bench__lead">
-          Old-style rules, the full 144 tiles. A tablet in the middle is the table; each player holds a phone
-          sideways, and seats nobody takes are played by the computer.
+          Hong Kong old-style mahjong, played alone as a run: clear four rounds, each with one more objective
+          than the last. A tablet in the middle is the table and your phone holds your hand. The computer plays
+          the other three seats.
         </p>
 
-        <fieldset className="bench__tables">
-          <legend className="bench__legend">Table</legend>
-          {TABLES.map((t) => {
-            const on = t.id === table.id;
-            const status = statuses[t.id];
-            return (
-              <label key={t.id} className={`bench__table${on ? " bench__table--on" : ""}`}>
-                <input
-                  type="radio"
-                  name="table"
-                  className="bench__radio"
-                  checked={on}
-                  aria-labelledby={`${ids}-${t.id}`}
-                  aria-describedby={`${ids}-${t.id}-status`}
-                  onChange={() => choose(t)}
-                />
-                <span className="bench__table-text">
-                  <span className="bench__table-name" id={`${ids}-${t.id}`}>
-                    {t.name}
-                  </span>
-                  <span className="bench__table-status" id={`${ids}-${t.id}-status`}>
-                    {statusLine(status)}
-                  </span>
-                </span>
-                {status ? <SeatDots seated={status.seatedCount} /> : null}
-              </label>
-            );
-          })}
-        </fieldset>
-
-        {/* The table screen leads on a tablet and the chair on a phone; only the
-            emphasis moves, so the order is the same for the eye and the keyboard. */}
         <nav className="bench__ways" aria-label="Ways in">
-          <a
-            className="bench__way bench__way--table"
-            href={`/room/${table.id}?seat=table`}
-            aria-label={`Be ${table.name} on this screen`}
-          >
+          <a className="bench__way bench__way--table" href="/table">
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
               <rect x="2" y="4" width="20" height="16" rx="2" />
             </svg>
-            <span className="bench__way-long">Be {table.name} on this screen</span>
-            <span className="bench__way-short">Be {table.name}</span>
+            {held.table ? "Go back to your table" : "Be the table on this screen"}
           </a>
-          <a className="bench__way bench__way--seat" href={`/room/${table.id}`} aria-label={`Sit down at ${table.name}`}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-              <rect x="2" y="7" width="20" height="10" rx="2" />
-            </svg>
-            <span className="bench__way-long">Sit down at {table.name}</span>
-            <span className="bench__way-short">Sit down</span>
-          </a>
+          {held.table ? (
+            // Forgotten before the link is followed, so the table page sets up another.
+            <a className="bench__way" href="/table" onClick={() => remember(TABLE_HANDLE, null)}>
+              Set up a new table
+            </a>
+          ) : null}
+          {held.seat ? (
+            <a className="bench__way" href="/play">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <rect x="2" y="7" width="20" height="10" rx="2" />
+              </svg>
+              Go back to your hand
+            </a>
+          ) : null}
         </nav>
+        <p className="bench__note">
+          To sit down, open this page on the tablet and scan the code it shows with your phone. There is nothing to
+          type.
+        </p>
 
         <div className="bench__aside">
           <button type="button" className="bench__film" onClick={() => setFilm(true)}>
@@ -254,22 +130,7 @@ export function StartPage() {
             </svg>
             How to play
           </button>
-          <span className="bench__spacer" />
-          <button
-            type="button"
-            className="bench__reset"
-            disabled={reset.kind === "busy"}
-            onClick={() => void resetTable()}
-          >
-            Reset {table.name}…
-          </button>
         </div>
-        {reset.kind === "done" ? (
-          <p className="lobby__warn" role="status">
-            {reset.table} is empty. Everyone at it goes back to choosing a seat.
-          </p>
-        ) : null}
-        {reset.kind === "error" ? <p className="lobby__error">{reset.message}</p> : null}
 
         <BuildFooter />
       </section>
@@ -304,7 +165,6 @@ export function StartPage() {
 
         {tab ? (
           <div className="bench__body" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${tab}`}>
-            {tab === "rules" ? <RulesTab api={prefs} /> : null}
             {tab === "look" ? <LookTab api={appearance} /> : null}
             {tab === "phone" ? <PhoneTab /> : null}
           </div>
@@ -313,17 +173,6 @@ export function StartPage() {
 
       {film ? <FilmDialog onClose={() => setFilm(false)} /> : null}
     </main>
-  );
-}
-
-/** Who is already at a table, one mark per chair: filled for a player, a ring for an empty chair. */
-function SeatDots({ seated }: { seated: number }) {
-  return (
-    <span className="bench__dots" aria-hidden="true">
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} className={`bench__dot${i < seated ? " bench__dot--on" : ""}`} />
-      ))}
-    </span>
   );
 }
 
@@ -370,40 +219,6 @@ function Preview({ api }: { api: AppearanceApi }) {
   );
 }
 
-const ACHIEVEMENT_CHOICES: SegmentOption<"on" | "off">[] = [
-  { value: "on", label: "On", hint: "Small pop-ups as people earn them, and every one listed on the final scores" },
-  { value: "off", label: "Off", hint: "No pop-ups; the final scores still show turn times, hurry-ups and sets" },
-];
-
-function RulesTab({ api }: { api: GameSettings }) {
-  return (
-    <div className="bench__rules">
-      <Segmented
-        label="Min faan"
-        options={MIN_FAAN}
-        value={`${api.minFaan}` as `${number}`}
-        onChange={(value) => api.setMinFaan(Number(value))}
-      />
-      <Segmented
-        label="Game length"
-        options={GAME_LENGTHS}
-        value={`${api.rounds}` as `${number}`}
-        onChange={(value) => api.setRounds(Number(value))}
-      />
-      <Segmented
-        label="Achievements"
-        options={ACHIEVEMENT_CHOICES}
-        value={api.achievements ? "on" : "off"}
-        onChange={(value) => api.setAchievements(value === "on")}
-      />
-      <p className="bench__note">
-        A table starts with these when this device opens it as the table. Once a table is up, its house rules are
-        changed on the table itself.
-      </p>
-    </div>
-  );
-}
-
 function Check() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -421,7 +236,6 @@ function LookTab({ api }: { api: AppearanceApi }) {
         <span className="bench__label" aria-hidden="true">
           Table
         </span>
-        {/* Named apart from the table picker beside it, which is also "Table". */}
         <div className="bench__themes" role="group" aria-label="Table color">
           {THEMES.map((option) => {
             const on = option.value === appearance.theme;
@@ -566,7 +380,7 @@ function PhoneTab() {
         })}
       </div>
       <p className="bench__note">
-        House rules are decided on the table itself. The House rules tab only matters if this device opens a table.
+        Used when this device is the phone. Everything else about the phone is in its own menu once you are seated.
       </p>
     </div>
   );

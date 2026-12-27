@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RoomView } from "@/game/room";
 import { type ReplayStep, replaySteps } from "@/game/replay";
-import { SEAT_NAMES, type Seat, seatWind, tileGlyph, tileName } from "@/game/tiles";
+import { type Seat, seatWind, tileGlyph, tileName, windName } from "@/game/tiles";
 import { TileBack, TileFace } from "./TileView";
 import { useBackToClose } from "./backToClose";
 
@@ -141,10 +141,10 @@ export function HandReplay({
             <section
               key={seat}
               className={`replay__seat${step.seat === seat ? " replay__seat--moved" : ""}`}
-              aria-label={`${name(seat)}, ${SEAT_NAMES[seat]}`}
+              aria-label={`${name(seat)}, ${windName(seat, view.dealer)}`}
             >
               <h3 className="replay__who">
-                <span aria-hidden>{tileGlyph(seatWind(seat))}</span> {name(seat)}
+                <span aria-hidden>{tileGlyph(seatWind(seat, view.dealer))}</span> {name(seat)}
                 {step.seat === seat ? <span className="replay__tag">moved</span> : null}
               </h3>
               <div className="replay__sets" aria-label="Sets laid down">

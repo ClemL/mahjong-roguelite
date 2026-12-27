@@ -1,106 +1,122 @@
 import { vi } from "vitest";
-import { discard } from "@/game/engine";
+import { claimTurn } from "@/game/engine";
 import {
-  CLAIM_WINDOW_MS,
-  HURRY_GRACE_MS,
+  PLAYER_SEAT,
   type Room,
   type RoomView,
+  advance,
   drain,
   newRoom,
-  noteActing,
-  notePlayed,
-  pendingHumanClaimants,
-  startPlay,
-  syncSeats,
+  nextMoveAt,
+  play,
+  sitDown,
+  skipOpening,
+  startRun,
   viewFor,
 } from "@/game/room";
-import type { Seat } from "@/game/tiles";
+import { OPPONENTS, drawOpponents } from "@/game/opponents";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 
-export const NAMES = ["Kris", "Srini", "Steven", "James"];
+/** Everyone at the first round of `dealt()`, the player first. */
+export const NAMES = ["Kris", ...drawOpponents(42, 1).map((sign) => OPPONENTS[sign].name)];
 
-export function sit(room: Room, seat: Seat, name = NAMES[seat]): void {
-  room.seats[seat] = { kind: "human", name, token: `tok-${seat}`, lastSeen: Date.now() };
-  syncSeats(room);
+export const MEMORY = { source: "memory", label: "memory", expires: null } as const;
+
+/** A table nobody has sat down at. */
+export function empty(seed = 42, now = Date.now()): Room {
+  return newRoom("test-table", { ...MEMORY }, now, seed);
 }
 
-/** A room still gathering, with a tablet acting as the table. */
-export function lobby(seats: Seat[] = [], withTable = true): Room {
-  const room = newRoom("TEST", undefined, 42);
-  for (const s of seats) sit(room, s);
-  if (withTable) room.table = { token: "tok-table", lastSeen: Date.now() };
+export function sit(room: Room, name = "Kris", now = Date.now()): void {
+  sitDown(room, { device: "device-1", name, profile: "profile-secret" }, now);
+}
+
+/** Seated, with no run dealt yet. */
+export function lobby(seed = 42): Room {
+  const room = empty(seed);
+  sit(room);
   return room;
 }
 
-/** A dealt hand with the computer moved on until a person has to act. */
-export function dealt(seats: Seat[] = [0, 1, 2, 3], seed = 42, withTable = true): Room {
-  const room = newRoom("TEST", undefined, seed);
-  for (const s of seats) sit(room, s);
-  if (withTable) room.table = { token: "tok-table", lastSeen: Date.now() };
-  startPlay(room);
-  drain(room);
+/** The first hand of a run, dealt and shown, with East — the player — to throw. */
+export function dealt(seed = 42, now = Date.now()): Room {
+  const room = empty(seed, now);
+  sit(room, "Kris", now);
+  startRun(room, seed, now);
+  skipOpening(room, now);
+  drain(room, now);
   return room;
 }
 
-/**
- * A hand where the dealer's first discard leaves `claimer` a claim to answer.
- * Deals are searched by seed because whether a discard is claimable depends
- * on what was dealt.
- */
-export function claimable(): { room: Room; claimer: Seat } {
-  for (let seed = 1; seed < 500; seed++) {
-    const room = dealt([0, 1, 2, 3], seed);
-    const dealer = room.state.dealer;
-    if (room.state.phase !== "action" || room.state.turn !== dealer) continue;
-    for (const tile of room.state.players[dealer].hand) {
-      const next = discard(room.state, dealer, tile.id);
-      if (next.phase !== "claiming") continue;
-      room.state = next;
-      // As the room does after every move: the table shows the newest discard.
-      notePlayed(room);
-      room.claimDeadline = Date.now() + CLAIM_WINDOW_MS;
-      const waiting = pendingHumanClaimants(room);
-      if (waiting.length > 0) return { room, claimer: waiting[0] };
-    }
+/** Play the computer's turns until the table waits on the player or the hand is over. Returns the time it got to. */
+export function runOn(room: Room, now: number): number {
+  let at = now;
+  for (let guard = 0; guard < 500; guard += 1) {
+    drain(room, at);
+    const next = nextMoveAt(room);
+    if (next === 0) return at;
+    at = Math.max(at + 1, next);
   }
-  throw new Error("no claimable deal in the first 500 seeds");
+  throw new Error("the table never came back to the player");
 }
 
-/**
- * The turn on the table already under way: its deal shown and its first
- * moments, when nobody may hurry it, gone.
- */
-export function underway(room: Room, now = Date.now()): void {
-  const since = now - HURRY_GRACE_MS;
-  room.lastStepAt = since;
-  room.acting = null;
-  noteActing(room, since);
+/** Play a hand out for the player, throwing the drawn tile and passing on everything. */
+export function playOut(room: Room, now: number): number {
+  let at = now;
+  for (let guard = 0; guard < 500; guard += 1) {
+    at = runOn(room, at);
+    const { state } = room;
+    if (state.phase === "handOver" || state.phase === "gameOver") return at;
+    if (state.phase === "claiming") play(room, { type: "claim", optionId: null }, at);
+    else play(room, { type: "discard", tileId: state.drawnTileId ?? state.players[PLAYER_SEAT].hand[0].id }, at);
+  }
+  throw new Error("the hand never ended");
 }
 
-export function tableView(room: Room): RoomView {
-  return viewFor(room, "tok-table");
+/** Play whole hands, moving on after each, until the round is settled. */
+export function playRound(room: Room, now: number): number {
+  let at = now;
+  for (let guard = 0; guard < 60; guard += 1) {
+    at = playOut(room, at);
+    advance(room, at);
+    if (room.state.phase === "gameOver") return at;
+  }
+  throw new Error("the round never ended");
 }
 
-export function playerView(room: Room, seat: Seat): RoomView {
-  return viewFor(room, `tok-${seat}`);
+/** The first hand in which a computer's throw leaves the player a claim to answer. */
+export function claimable(): Room {
+  for (let seed = 1; seed < 200; seed += 1) {
+    const now = Date.now();
+    const room = dealt(seed, now);
+    play(room, { type: "discard", tileId: room.state.players[PLAYER_SEAT].hand[0].id }, now);
+    runOn(room, now);
+    if (claimTurn(room.state)?.seat === PLAYER_SEAT) return room;
+  }
+  throw new Error("no claimable deal in the first 200 seeds");
 }
 
-export function fakeApi(view: RoomView, busy = false): RoomApi {
+export function tableView(room: Room, now = Date.now()): RoomView {
+  return viewFor(room, "table", now);
+}
+
+export function phoneView(room: Room, now = Date.now()): RoomView {
+  return viewFor(room, "player", now);
+}
+
+export function fakeApi(view: RoomView | null, change: Partial<RoomApi> = {}): RoomApi {
   return {
     view,
     error: null,
-    busy,
-    token: null,
-    stale: false,
-    setToken: vi.fn(),
+    busy: false,
+    ended: null,
     act: vi.fn(async () => {}),
     control: vi.fn(async () => true),
     leave: vi.fn(async () => {}),
-    resetTable: vi.fn(async () => {}),
-    resume: vi.fn(),
-    refresh: vi.fn(),
-  };
+    ...change,
+  } as RoomApi;
 }
 
 export const sound: SoundToggle = { muted: false, setMuted: () => {} };
+

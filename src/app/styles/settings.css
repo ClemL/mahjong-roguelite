@@ -373,75 +373,10 @@
   font-weight: 700;
 }
 
-.tset__lock {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--raise-1);
-  font-size: calc(13px * var(--text-scale, 1));
-  font-weight: 600;
-}
-
 .tset__foot {
   font-size: calc(13px * var(--text-scale, 1));
   line-height: 1.45;
   color: var(--ink-dim);
-}
-
-/* Who sits where, and the way to take a person out of a chair. */
-.tset__players {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tset__player {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0;
-}
-
-.tset__player + .tset__player {
-  border-top: 1px solid var(--line-soft);
-}
-
-.tset__player-wind {
-  flex: none;
-  width: 28px;
-  font-size: calc(24px * var(--text-scale, 1));
-  font-weight: 700;
-  color: var(--gold);
-  text-align: center;
-}
-
-.tset__player-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tset__player-name {
-  font-size: calc(16px * var(--text-scale, 1));
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tset__player-sub {
-  font-size: calc(13px * var(--text-scale, 1));
-  color: var(--ink-dim);
-}
-
-.tset__kick {
-  flex: none;
 }
 
 /* A small tablet: the cards stack, then the rail goes above them. */
@@ -625,56 +560,6 @@
   outline-offset: 2px;
 }
 
-/* What a win off a discard costs at this table, under the paying rules. */
-.payout {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: var(--shade-2);
-  border: 1px dashed var(--line-strong);
-}
-
-.payout__title {
-  font-size: calc(13px * var(--text-scale, 1));
-  font-weight: 700;
-  color: var(--ink-dim);
-}
-
-.payout__rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-  margin: 0;
-  font-size: calc(15px * var(--text-scale, 1));
-  font-variant-numeric: tabular-nums;
-}
-
-.payout__rows dt,
-.payout__rows dd {
-  margin: 0;
-}
-
-.payout__rows dd {
-  text-align: right;
-  font-weight: 800;
-}
-
-.payout__paid {
-  color: var(--score-neg);
-}
-
-.payout__got {
-  color: var(--score-pos);
-}
-
-.payout__win {
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  font-weight: 700;
-}
-
 /* ---------------------------------------------------- a phone's settings */
 
 .sgroup {
@@ -803,89 +688,4 @@
 .history {
   display: grid;
   gap: 14px;
-}
-
-/* Laid out as the other sections' cards are. */
-.history__panel {
-  min-width: 0;
-  overflow-x: auto;
-  padding: 22px;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: var(--raise-0);
-}
-
-.history__heading {
-  margin: 0 0 8px;
-  font-size: calc(16px * var(--text-scale, 1));
-}
-
-.history__note {
-  margin: 0;
-  color: var(--ink-dim);
-}
-
-.history__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: calc(15px * var(--text-scale, 1));
-}
-
-.history__table th,
-.history__table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line-soft);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.history__table thead th {
-  font-size: calc(12px * var(--text-scale, 1));
-  font-weight: 600;
-  color: var(--ink-dim);
-}
-
-.history__table .history__num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.history__games {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.history__game {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.history__game:last-child {
-  border-bottom: none;
-}
-
-.history__when,
-.history__best {
-  font-size: calc(13px * var(--text-scale, 1));
-  color: var(--ink-dim);
-}
-
-.history__standings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
-.history__place strong {
-  font-variant-numeric: tabular-nums;
-}
-
-/* The top of each game is marked by its "1." and its weight, not by colour alone. */
-.history__place--top {
-  font-weight: 700;
-  color: var(--gold);
 }

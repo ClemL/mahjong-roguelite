@@ -1,15 +1,21 @@
 "use client";
 
 import { type CSSProperties, useState } from "react";
+import type { Remark } from "@/game/banter";
 import type { RoomView } from "@/game/room";
 import { STARTING_CHIPS } from "@/game/rules";
 import { summarizeGame } from "@/game/summary";
-import { SEAT_NAMES, type Seat } from "@/game/tiles";
+import type { Seat } from "@/game/tiles";
 import { ChipsChart, ChipsTable, LineKey } from "./ChipsChart";
 import { signed } from "./TableResult";
 import { scoreCard } from "./scoreCard";
 import { ShareScores } from "./ShareScores";
 import { PlayerStats } from "./GameStats";
+import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { Shop, UpgradeList } from "./Shop";
+import { Quote } from "./TableTalk";
+import { runHeadline } from "./runText";
+import type { UpgradeId } from "@/game/upgrades";
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -22,28 +28,39 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
 }
 
 /**
- * The end of the game, laid over the felt: where everyone finished, how the
- * chips moved hand by hand, and what the table will talk about afterwards.
- * Another game starts from the lobby with everyone still in their seats.
+ * The end of a round, laid over the felt: whether it was cleared, objective by
+ * objective, where everyone finished, how the chips moved hand by hand, and the
+ * way on — the next round, or another run.
  */
 export function GameComplete({
   view,
   name,
   onHide,
-  onNewGame,
+  onAdvance,
+  onNewRun,
+  onBuy,
   busy,
+  remark = null,
 }: {
   view: RoomView;
   name: (seat: Seat) => string;
   onHide: () => void;
-  onNewGame: () => void;
+  onAdvance: () => void;
+  onNewRun: () => void;
+  onBuy: (id: UpgradeId) => void;
   busy: boolean;
+  /** An opponent's last word on the round. */
+  remark?: Remark | null;
 }) {
   const [mode, setMode] = useState<"chart" | "table" | "players">("chart");
   const summary = summarizeGame(view.history);
   const { standings, place, chips, wins } = summary;
   const final = (seat: Seat) => chips[seat][chips[seat].length - 1];
   const card = scoreCard(view, name);
+  const run = view.run;
+  if (!run) return null;
+  const headline = runHeadline(run);
+  const cleared = run.status === "cleared";
 
   return (
     <div className="result-sheet">
@@ -51,13 +68,15 @@ export function GameComplete({
         className="result-sheet__card game-over"
         role="dialog"
         aria-modal="false"
-        aria-label="Game complete"
+        aria-label="Round summary"
       >
         <header className="result-sheet__head">
           <div className="result-sheet__heading-block">
             <span className="result-sheet__kicker">{card.kicker}</span>
-            <h2 className="result-sheet__title">{card.title}</h2>
+            <h2 className="result-sheet__title">{headline.title}</h2>
+            <p className="result-sheet__subtitle">{headline.detail}</p>
           </div>
+          <Quote remark={remark} bust />
           <div className="result-sheet__head-actions">
             <button type="button" className="btn btn--ghost" onClick={onHide}>
               See the table
@@ -66,17 +85,34 @@ export function GameComplete({
             <button
               type="button"
               className="btn btn--primary"
-              disabled={busy}
-              title="Everyone keeps their seat; the chips go back to the start"
-              onClick={onNewGame}
+              disabled={busy || !view.seated}
+              onClick={cleared ? onAdvance : onNewRun}
             >
-              New game
+              {cleared ? `Start round ${run.round + 1}` : "New run"}
             </button>
           </div>
         </header>
 
         <div className="game-over__body">
+          <Shop run={run} busy={busy || !view.seated} onBuy={onBuy} />
           <div className="game-over__side">
+            <section className="result-sheet__panel" aria-labelledby="game-objectives">
+              <div className="result-sheet__panel-head">
+                <h3 id="game-objectives" className="result-sheet__heading">
+                  Objectives
+                </h3>
+                <MetCount run={run} />
+              </div>
+              <ObjectiveList objectives={run.objectives} />
+              <RunTrack run={run} />
+              <UpgradeList run={run} />
+              {view.progressSaved ? null : (
+                <p className="result-sheet__note" role="status">
+                  This round could not be saved to your progress. It is tried again when you go on.
+                </p>
+              )}
+            </section>
+
             <section className="result-sheet__panel" aria-labelledby="game-standings">
               <h3 id="game-standings" className="result-sheet__heading">
                 Final chips
@@ -89,7 +125,7 @@ export function GameComplete({
                     <span className="standings__who">
                       <span className="standings__name">{name(seat)}</span>
                       <span className="standings__meta">
-                        {SEAT_NAMES[seat]} · {wins[seat]} {wins[seat] === 1 ? "win" : "wins"}
+                        {wins[seat]} {wins[seat] === 1 ? "win" : "wins"}
                       </span>
                     </span>
                     <span className="standings__chips">
@@ -138,12 +174,11 @@ export function GameComplete({
                 ))}
               </div>
             </div>
-            {/* Turn times and hurry-ups are kept whether or not a hand was finished. */}
             {mode === "players" ? (
               <PlayerStats view={view} name={name} />
             ) : summary.hands === 0 ? (
               <p className="game-over__empty">
-                The game ended before a hand was finished, so everyone keeps the chips they sat down with.
+                The run was given up before a hand of this round was finished, so nobody’s chips have moved.
               </p>
             ) : mode === "chart" ? (
               <ChipsChart history={view.history} chips={chips} name={name} />

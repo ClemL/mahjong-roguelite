@@ -1,5 +1,5 @@
-import { type Browser, expect, test, type Page } from "@playwright/test";
-import { PHONE_LANDSCAPE, TABLET, deviceAddress, presetPreferences, resetTable, watchErrors } from "./helpers";
+import { type Page, expect, test } from "@playwright/test";
+import { finish, gather } from "./helpers";
 
 type Icon = { src: string; sizes?: string; type?: string; purpose?: string };
 
@@ -38,28 +38,8 @@ test("the manifest has what Android needs to install the app", async ({ page, re
   }
 });
 
-/** Shared with the other room specs; specs run one at a time and each resets it first. */
-const ROOM = "TABLE1";
-
-async function open(browser: Browser, viewport: { width: number; height: number }, touch: boolean) {
-  const context = await browser.newContext({
-    viewport,
-    hasTouch: touch,
-    isMobile: touch,
-    extraHTTPHeaders: { "x-forwarded-for": deviceAddress() },
-  });
-  const page = await context.newPage();
-  await presetPreferences(page, {});
-  return { context, page, errors: watchErrors(page) };
-}
-
-test("the tablet and a phone each offer to install from their settings", async ({ browser, request }) => {
-  await resetTable(request, ROOM);
-  const table = await open(browser, TABLET, false);
-  await table.page.goto(`/room/${ROOM}?seat=table`);
-  const kris = await open(browser, PHONE_LANDSCAPE, true);
-  await kris.page.goto(`/room/${ROOM}?seat=0&name=Kris`);
-  await expect(table.page.getByText("Kris").first()).toBeVisible();
+test("the tablet and the phone each offer to install from their settings", async ({ browser }) => {
+  const { table, kris } = await gather(browser);
 
   // The tablet: no offer from the browser yet, so the row says where to look.
   await table.page.getByRole("button", { name: "Settings" }).first().click();
@@ -83,8 +63,5 @@ test("the tablet and a phone each offer to install from their settings", async (
   await expect(phoneRow.getByRole("button")).toHaveCount(0);
   expect(await prompted(kris.page)).toBe(1);
 
-  expect(table.errors).toEqual([]);
-  expect(kris.errors).toEqual([]);
-  await table.context.close();
-  await kris.context.close();
+  await finish(table, kris);
 });

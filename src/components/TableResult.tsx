@@ -1,5 +1,7 @@
 "use client";
 
+import type { Remark } from "@/game/banter";
+import { Quote } from "./TableTalk";
 import type { CSSProperties, ReactNode } from "react";
 import type { HandResult } from "@/game/engine";
 import type { PublicPlayer, RoomView } from "@/game/room";
@@ -8,11 +10,12 @@ import { patternTiles } from "@/game/patternTiles";
 import { roundsInGame } from "@/game/rules";
 import { arrangeWinningHand } from "@/game/winning";
 import { type Seat, type TileCode, WINDS, isFlower, roundName, tileName } from "@/game/tiles";
-import { tableName } from "@/game/tables";
 import { TileFace } from "./TileView";
 import { MeldRow, bonusClass } from "./MeldRow";
 import { chipsOf } from "./TableEffects";
 import { winningTileOf } from "./moments";
+import { MetCount, ObjectiveList } from "./Objectives";
+import { nextStep, roundLabel } from "./runText";
 
 const SEATS: Seat[] = [0, 1, 2, 3];
 
@@ -46,16 +49,7 @@ export function joinNames(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** What the table says about who is ready, under its own Next hand button. */
-export function readyLine(view: RoomView, nameOf: (s: Seat) => string): string {
-  if (view.readyWaiting.length === 0 && view.ready.length > 0) return "Everyone is ready.";
-  const waiting = joinNames(view.readyWaiting.map(nameOf));
-  return view.ready.length === 0
-    ? "Deals once everyone taps Ready on their phone."
-    : `Ready: ${joinNames(view.ready.map(nameOf))} · waiting for ${waiting}.`;
-}
-
-/** Whether the next hand would be past the end of the game. */
+/** Whether the next hand would be past the end of the round: the deal has been all the way round. */
 export function isLastHand(view: RoomView): boolean {
   if (view.phase !== "handOver" || !view.result || view.result.dealerKeeps) return false;
   return view.dealership + 1 >= 4 && WINDS.indexOf(view.roundWind) + 1 >= roundsInGame(view.config);
@@ -88,12 +82,14 @@ function laidOut(player: PublicPlayer, score: ScoreResult | null, extra?: TileCo
  */
 export function WinningHand({
   player,
+  dealer,
   score,
   winning,
   labels = true,
   shared = false,
 }: {
   player: PublicPlayer;
+  dealer: Seat;
   score: ScoreResult | null;
   /** The tile it went out on, and how to say where it came from. */
   winning?: { code: TileCode; note: string } | null;
@@ -174,7 +170,7 @@ export function WinningHand({
         <Group order={order++} label={labels ? "Flowers" : null}>
           <span className="meld">
             {player.flowers.map((t) => (
-              <TileFace key={t.id} code={t.code} size="sm" className={bonusClass(t.code, player)} />
+              <TileFace key={t.id} code={t.code} size="sm" className={bonusClass(t.code, player, dealer)} />
             ))}
           </span>
         </Group>
@@ -208,6 +204,7 @@ export function FaanLedger({
     flowers: player.flowers.map((t) => t.code),
     winningTile: winningTile(view),
     seat: winner,
+    dealer: view.dealer,
     roundWind: view.roundWind,
   });
   const capped = score.limitReached && score.scoredFaan < score.faan;
@@ -362,7 +359,10 @@ export function TableResult({
   onNextHand,
   onReplay,
   busy,
+  remark = null,
 }: {
+  /** What an opponent has to say about it. */
+  remark?: Remark | null;
   view: RoomView;
   name: (seat: Seat) => string;
   /** The size the tiles in it are drawn at. */
@@ -384,7 +384,7 @@ export function TableResult({
   const winners = winnersOf(result);
   const others = winners.slice(1);
   const wonOn = (from: Seat | null) => (from === null ? "drawn" : `won on ${name(from)}'s tile`);
-  const last = isLastHand(view);
+  const next = nextStep(view, isLastHand(view));
   const nextDealer = ((view.dealer + 1) % 4) as Seat;
 
   return (
@@ -393,7 +393,7 @@ export function TableResult({
         <header className="result-sheet__head">
           <div className="result-sheet__heading-block">
             <span className="result-sheet__kicker">
-              Hand {view.handNumber} · {roundName(view.roundWind)} round · {tableName(view.roomId)}
+              {roundLabel(view.run)} · {roundName(view.roundWind)} wind · hand {view.handNumber}
             </span>
             <h2 className="result-sheet__title">
               {won ? `${joinNames(winners.map((w) => name(w.winner)))} ${others.length > 0 ? "win" : "wins"} ` : "Washed-out hand "}
@@ -413,6 +413,7 @@ export function TableResult({
                 : "The wall ran out before anyone went out. Nobody pays."}
             </p>
           </div>
+          <Quote remark={remark} />
           {winner !== null ? (
             <div className="result-sheet__gain">
               <span className="result-sheet__gain-value">{signed(gain)}</span>
@@ -430,7 +431,7 @@ export function TableResult({
 
         {won ? (
           <section className="result-sheet__panel">
-            <WinningHand player={view.players[winner!]} score={score} winning={code ? { code, note: wonOn(won.from) } : null} />
+            <WinningHand player={view.players[winner!]} dealer={view.dealer} score={score} winning={code ? { code, note: wonOn(won.from) } : null} />
           </section>
         ) : null}
         {others.map((o) => (
@@ -440,6 +441,7 @@ export function TableResult({
             </h3>
             <WinningHand
               player={view.players[o.winner]}
+              dealer={view.dealer}
               score={o.score}
               winning={code ? { code, note: wonOn(won!.from) } : null}
               shared
@@ -475,18 +477,25 @@ export function TableResult({
           </section>
         </div>
 
+        {view.run ? (
+          <section className="result-sheet__panel result-sheet__objectives" aria-labelledby="result-objectives">
+            <div className="result-sheet__panel-head">
+              <h3 id="result-objectives" className="result-sheet__heading">
+                Objectives
+              </h3>
+              <MetCount run={view.run} />
+            </div>
+            <ObjectiveList objectives={view.run.objectives} />
+          </section>
+        ) : null}
+
         <footer className="result-sheet__actions">
           <span className="result-sheet__next">
-            {last || view.phase !== "handOver"
-              ? "That was the last hand of the game."
+            {next.note
+              ? next.note
               : result.dealerKeeps
-                  ? `${name(view.dealer)} deals again`
-                  : `The deal moves on · ${name(nextDealer)} deals hand ${view.handNumber + 1}`}
-            {view.phase === "handOver" ? (
-              <span className="result-sheet__ready" role="status">
-                {readyLine(view, name)}
-              </span>
-            ) : null}
+                ? `${name(view.dealer)} deals again`
+                : `The deal moves on · ${name(nextDealer)} deals hand ${view.handNumber + 1}`}
           </span>
           {onReplay ? (
             <button type="button" className="btn btn--ghost" onClick={onReplay}>
@@ -498,7 +507,7 @@ export function TableResult({
           </button>
           {view.phase === "handOver" ? (
             <button type="button" className="btn btn--primary" disabled={busy} onClick={onNextHand}>
-              {last ? "Final scores" : "Next hand"}
+              {next.label}
             </button>
           ) : null}
         </footer>

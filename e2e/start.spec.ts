@@ -9,12 +9,10 @@ for (const [label, viewport] of [
     const errors = watchErrors(page);
     await page.setViewportSize(viewport);
     await page.goto("/");
-    for (const way of [/^Sit down at Table \d$/, /^Be Table \d on this screen$/]) {
-      await expect(page.getByRole("link", { name: way })).toBeVisible();
-    }
+    await expect(page.getByRole("link", { name: "Be the table on this screen" })).toBeVisible();
     // The table and the way in fit in one screen, without scrolling to reach them.
     await expect(page.getByRole("navigation", { name: "Ways in" })).toBeInViewport({ ratio: 1 });
-    // No game on this device alone: a game is a tablet and phones.
+    // No game on this device alone: a run is a tablet and a phone.
     await expect(page.getByRole("link", { name: /solo/i })).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     expect(errors).toEqual([]);

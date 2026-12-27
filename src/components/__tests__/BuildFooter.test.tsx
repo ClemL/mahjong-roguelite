@@ -16,7 +16,7 @@ describe("changelog times", () => {
 describe("the build footer", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows the newest entry in Eastern time, links GitHub and Vercel, and lists every entry newest first", async () => {
+  it("shows the newest entry in Eastern time, links GitHub, and lists every entry newest first", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("2026-11-20T12:00:00Z - First\n2026-11-25T04:16:03Z - Second\n")),
@@ -24,8 +24,7 @@ describe("the build footer", () => {
     render(<BuildFooter />);
     const latest = await screen.findByRole("button", { name: "Nov 24, 2026, 11:16 PM EST - Second" });
     const footer = latest.closest("footer")!;
-    expect(within(footer).getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe("https://github.com/ClemL/mahjong");
-    expect(within(footer).getByRole("link", { name: "Vercel" }).getAttribute("href")).toBe("https://vercel.com/clem21/clem-mahjong");
+    expect(within(footer).getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe("https://github.com/ClemL/mahjong-roguelite");
     fireEvent.click(latest);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual([

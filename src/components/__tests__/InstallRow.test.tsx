@@ -48,4 +48,13 @@ describe("InstallRow", () => {
     await act(async () => fireEvent.click(within(row).getByRole("button", { name: "Install" })));
     expect(within(row).queryByRole("button")).toBeNull();
   });
+
+  it("is not offered on an iPhone in the player's hand, which could not scan the table's code from the app", () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)");
+    const { unmount } = render(<InstallRow device="phone" />);
+    expect(screen.queryByRole("group", { name: "Install as an app" })).toBeNull();
+    unmount();
+    render(<InstallRow device="tablet" />);
+    expect(screen.getByRole("group", { name: "Install as an app" })).toBeTruthy();
+  });
 });

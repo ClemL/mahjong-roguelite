@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { createGame, discard, selfDrawScore, startHand } from "../engine";
+import { DEFAULT_RULES } from "../rules";
+import { type WinContext, scoreHand } from "../scoring";
+import { findSets } from "../sets";
+import type { Tile, TileCode } from "../tiles";
+import { SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers } from "../upgrades";
+
+const tiles = (codes: string): Tile[] => codes.split(" ").map((code, i) => ({ id: `${code}-${i}`, code }));
+
+/** South, off a discard, with one flower that is not theirs: nothing scores but the tiles. */
+function win(codes: string, upgrades: UpgradeId[], extra: Partial<WinContext> = {}) {
+  const concealed = tiles(codes);
+  return scoreHand({
+    concealed,
+    melds: [],
+    flowers: tiles("f1"),
+    winningTile: concealed.at(-1)!.code,
+    seat: 1,
+    dealer: 0,
+    roundWind: "we",
+    selfDrawn: false,
+    robbingKong: false,
+    onKongReplacement: false,
+    onLastTile: false,
+    config: DEFAULT_RULES,
+    upgrades,
+    ...extra,
+  })!;
+}
+
+/** What one upgrade adds to a hand. */
+const adds = (id: UpgradeId, codes: string, extra: Partial<WinContext> = {}) =>
+  win(codes, [id], extra).faan - win(codes, [], extra).faan;
+
+const MIXED = "m1 m2 m3 p4 p5 p6 p7 p7 p7 dr dr dr s5 s5";
+const CHOWS = "m1 m2 m3 m4 m5 m6 p4 p5 p6 s1 s2 s3 p9 p9";
+
+describe("upgrades", () => {
+  it("pay for a set of the dragon they name and no other", () => {
+    expect(adds("redDragon", MIXED)).toBe(1);
+    expect(adds("greenDragon", MIXED)).toBe(0);
+    expect(adds("whiteDragon", MIXED)).toBe(0);
+    // A pair is not a set.
+    expect(adds("redDragon", "m1 m2 m3 p4 p5 p6 p7 p7 p7 s2 s3 s4 dr dr")).toBe(0);
+  });
+
+  it("pay once for a suit however many sets of it there are, and not for its pair", () => {
+    expect(adds("dots", MIXED)).toBe(1);
+    expect(adds("characters", MIXED)).toBe(1);
+    expect(adds("bamboo", MIXED)).toBe(0);
+  });
+
+  it("pay for each set of winds or of 1s and 9s, whichever they are", () => {
+    // West and North are neither South's own wind nor the round's.
+    const hand = "ww ww ww wn wn wn m1 m1 m1 p9 p9 p9 s5 s5";
+    expect(adds("winds", hand)).toBe(2);
+    expect(adds("ends", hand)).toBe(2);
+    // A chow with a 1 in it is not a set of 1s.
+    expect(adds("ends", CHOWS)).toBe(0);
+  });
+
+  it("pay for how the hand was won", () => {
+    expect(adds("allChows", CHOWS)).toBe(1);
+    expect(adds("allChows", MIXED)).toBe(0);
+    expect(adds("selfDraw", MIXED, { selfDrawn: true })).toBe(1);
+    expect(adds("selfDraw", MIXED)).toBe(0);
+    expect(adds("east", MIXED)).toBe(0);
+    expect(adds("east", MIXED, { dealer: 1 })).toBe(1);
+    expect(adds("flowers", MIXED)).toBe(0);
+    expect(adds("flowers", MIXED, { flowers: tiles("f1 f3") })).toBe(1);
+    expect(adds("concealed", MIXED)).toBe(1);
+    const claimed = [{ type: "kong" as const, tiles: tiles("p7 p7 p7 p7"), concealed: false }];
+    const rest = "m1 m2 m3 p4 p5 p6 dr dr dr s5 s5";
+    expect(adds("concealed", rest, { melds: claimed })).toBe(0);
+    expect(adds("kong", rest, { melds: claimed })).toBe(1);
+    expect(adds("kong", MIXED)).toBe(0);
+  });
+
+  it("are counted when choosing how to read a hand that splits two ways", () => {
+    // Three chows or three pungs: with Bookends the pung of 1s is worth more.
+    const split = "m1 m1 m1 m2 m2 m2 m3 m3 m3 p4 p5 p6 s5 s5";
+    expect(win(split, []).patterns.map((p) => p.key)).toContain("allChows");
+    const read = win(split, ["ends"]);
+    expect(read.faan).toBe(win(split, []).faan);
+    expect(adds("ends", split) + adds("allChows", split)).toBe(1);
+  });
+
+  it("are named in the ledger, stay under the limit, and change nothing for a hand that meets none", () => {
+    expect(win(MIXED, ["redDragon"]).patterns).toContainEqual({
+      key: "upgrade:redDragon",
+      chinese: "紅中",
+      name: "Red Lantern (upgrade)",
+      faan: 1,
+    });
+    expect(win(MIXED, [...UPGRADE_IDS]).scoredFaan).toBeLessThanOrEqual(DEFAULT_RULES.limitFaan);
+    expect(win(MIXED, ["greenDragon"])).toEqual(win(MIXED, []));
+  });
+
+  it("let a hand of no faan at all go out, and only the player's", () => {
+    const bare = "m1 m1 m1 p4 p5 p6 p7 p8 p9 s2 s3 s4 s5 s5";
+    for (const seat of [0, 1] as const) {
+      const state = createGame({ seed: 3, upgrades: ["ends"], config: { ...DEFAULT_RULES, minFaan: 3 } });
+      state.turn = seat;
+      state.dealer = 2;
+      state.players[seat].hand = tiles(bare);
+      state.players[seat].flowers = tiles("f3");
+      state.drawnTileId = state.players[seat].hand[13].id;
+      state.config.minFaan = 0;
+      const patterns = selfDrawScore(state, seat)!.patterns.map((p) => p.key);
+      expect(patterns.includes("upgrade:ends")).toBe(seat === 0);
+    }
+  });
+
+  it("come along from hand to hand", () => {
+    let state = createGame({ seed: 3, upgrades: ["dots"] });
+    state = discard(state, 0, state.players[0].hand[0].id);
+    expect(startHand(state).upgrades).toEqual(["dots"]);
+  });
+
+  it("show in the set hints where a triplet earns them", () => {
+    const value = (codes: string, owned: UpgradeId[]) => findSets(tiles(codes), "ws", "we", DEFAULT_RULES, owned)[0].faan;
+    expect(value("dr dr dr", [])).toBe(1);
+    expect(value("dr dr dr", ["redDragon"])).toBe(2);
+    expect(value("ww ww ww", ["winds"])).toBe(1);
+    expect(value("m1 m2 m3", ["ends", "characters"])).toBe(0);
+  });
+});
+
+describe("the shop's stock", () => {
+  it("is the same for the same run and round, and never something already owned", () => {
+    const owned: UpgradeId[] = ["redDragon", "dots"];
+    for (let seed = 0; seed < 50; seed += 1) {
+      const offers = drawOffers(seed, 2, owned);
+      expect(offers).toEqual(drawOffers(seed, 2, owned));
+      expect(new Set(offers).size).toBe(SHOP_OFFERS);
+      expect(offers.some((id) => owned.includes(id))).toBe(false);
+    }
+  });
+
+  it("runs out rather than repeating", () => {
+    expect(drawOffers(1, 9, UPGRADE_IDS.slice(1))).toEqual([UPGRADE_IDS[0]]);
+    expect(drawOffers(1, 9, UPGRADE_IDS)).toEqual([]);
+  });
+
+  it("always has something the chips of one round could buy", () => {
+    for (const id of UPGRADE_IDS) expect(UPGRADES[id].price).toBeLessThanOrEqual(80);
+  });
+});

@@ -6,22 +6,17 @@ import {
   type Earned,
   FLOWER_GARDEN_FLOWERS,
   HAT_TRICK_WINS,
-  HURRIED_TIMES,
   PUNG_FU_PUNGS,
-  QUICK_DRAW_TURNS,
   newlyEarned,
 } from "../achievements";
-import { type GameState, type HandRecord, endGame } from "../engine";
+import { type GameState, type HandRecord, createGame, endGame } from "../engine";
 import { emptyStats } from "../gameStats";
-import { newRoom, startPlay } from "../room";
 import type { Seat } from "../tiles";
 
-const PEOPLE = ["Kris", "Srini", null, "Teja"];
+const KRIS = { seat: 0 as Seat, name: "Kris", round: 2 };
 
 function game(): GameState {
-  const room = newRoom("TEST", undefined, 11);
-  startPlay(room, 1_000);
-  return room.state;
+  return createGame({ seed: 11 });
 }
 
 function won(winner: Seat, faan: number, selfDrawn = false): HandRecord {
@@ -39,72 +34,61 @@ function won(winner: Seat, faan: number, selfDrawn = false): HandRecord {
   };
 }
 
-const ids = (earned: Earned[]) => earned.map((e) => `${e.seat}:${e.id}`);
+const ids = (earned: Earned[]) => earned.map((e) => e.id);
 
 describe("achievements", () => {
   it("are earned for wins: the first, one off your own draw, a big one, and three", () => {
     const state = game();
     state.history = [won(0, 1)];
-    expect(ids(newlyEarned(state, emptyStats(), [], PEOPLE))).toEqual(["0:offTheMark"]);
+    expect(ids(newlyEarned(state, emptyStats(), [], KRIS))).toEqual(["offTheMark"]);
     state.history = [won(0, 1, true), won(0, BIG_FISH_FAAN), ...Array(HAT_TRICK_WINS - 2).fill(won(0, 1))];
-    expect(ids(newlyEarned(state, emptyStats(), [], PEOPLE))).toEqual([
-      "0:offTheMark",
-      "0:selfMade",
-      "0:bigFish",
-      "0:hatTrick",
+    expect(ids(newlyEarned(state, emptyStats(), [], KRIS))).toEqual([
+      "offTheMark",
+      "selfMade",
+      "bigFish",
+      "hatTrick",
     ]);
   });
 
   it("count a second winner on the same discard as a win too", () => {
     const state = game();
-    state.history = [{ ...won(0, 2), alsoWon: [{ winner: 1, faan: BIG_FISH_FAAN, value: 32 }] }];
-    expect(ids(newlyEarned(state, emptyStats(), [], PEOPLE))).toEqual(["0:offTheMark", "1:offTheMark", "1:bigFish"]);
+    state.history = [{ ...won(0, 2), winner: 1, alsoWon: [{ winner: 0, faan: BIG_FISH_FAAN, value: 32 }] }];
+    expect(ids(newlyEarned(state, emptyStats(), [], KRIS))).toEqual(["offTheMark", "bigFish"]);
   });
 
-  it("are earned from the game's counts: sets claimed, quick turns and hurry-ups", () => {
+  it("are earned from the round's counts: the sets claimed, the player's own only", () => {
     const state = game();
     const stats = emptyStats();
     stats.pungs[0] = PUNG_FU_PUNGS;
-    stats.chows[1] = CHOW_HOUND_CHOWS;
-    stats.kongs[3] = 1;
-    stats.quick[0] = QUICK_DRAW_TURNS;
-    stats.hurriesReceived[1] = HURRIED_TIMES;
-    stats.hurriesSent[3] = HURRIED_TIMES;
-    expect(ids(newlyEarned(state, stats, [], PEOPLE))).toEqual([
-      "0:pungFu",
-      "0:quickDraw",
-      "1:chowHound",
-      "1:takeYourTime",
-      "3:kongGong",
-      "3:backseatDriver",
-    ]);
-    // One short of each, nothing.
+    stats.chows[0] = CHOW_HOUND_CHOWS;
+    stats.kongs[0] = 1;
+    stats.pungs[1] = PUNG_FU_PUNGS;
+    expect(ids(newlyEarned(state, stats, [], KRIS))).toEqual(["pungFu", "chowHound", "kongGong"]);
+    // One short, nothing.
     stats.pungs[0] -= 1;
-    expect(ids(newlyEarned(state, stats, [], PEOPLE))).not.toContain("0:pungFu");
+    expect(ids(newlyEarned(state, stats, [], KRIS))).not.toContain("pungFu");
   });
 
   it("are earned for a handful of flowers held at once", () => {
     const state = game();
-    state.players[1].flowers = Array.from({ length: FLOWER_GARDEN_FLOWERS }, (_, i) => ({ id: `f${i}#0`, code: `f${i + 1}` }));
-    expect(ids(newlyEarned(state, emptyStats(), [], PEOPLE))).toEqual(["1:flowerGarden"]);
+    state.players[0].flowers = Array.from({ length: FLOWER_GARDEN_FLOWERS }, (_, i) => ({ id: `f${i}#0`, code: `f${i + 1}` }));
+    expect(ids(newlyEarned(state, emptyStats(), [], KRIS))).toEqual(["flowerGarden"]);
   });
 
-  it("crown whoever finishes with the most chips, but only once the game is over", () => {
-    let state = game();
+  it("crown the most chips only once the round is over", () => {
+    const state = game();
     state.history = [won(3, 1)];
-    state.scores = [90, 100, 100, 110];
-    expect(ids(newlyEarned(state, emptyStats(), [], PEOPLE))).not.toContain("3:topOfTheTable");
-    state = endGame(state);
-    expect(ids(newlyEarned(state, emptyStats(), [], PEOPLE))).toContain("3:topOfTheTable");
+    state.scores = [10, 0, 0, -10];
+    expect(ids(newlyEarned(state, emptyStats(), [], KRIS))).toEqual([]);
+    expect(ids(newlyEarned(endGame(state), emptyStats(), [], KRIS))).toEqual(["topOfTheTable"]);
   });
 
-  it("go only to people, each once a game, under the name they had", () => {
+  it("are earned once a run, with the round, the hand and the name they were earned under", () => {
     const state = game();
     state.history = [won(2, 1), won(0, 1)];
-    const first = newlyEarned(state, emptyStats(), [], PEOPLE);
-    // Seat 2 is the computer's: nothing for it.
-    expect(first).toEqual([{ id: "offTheMark", seat: 0, name: "Kris", hand: state.handNumber }]);
-    expect(newlyEarned(state, emptyStats(), first, PEOPLE)).toEqual([]);
+    const first = newlyEarned(state, emptyStats(), [], KRIS);
+    expect(first).toEqual([{ id: "offTheMark", seat: 0, name: "Kris", round: 2, hand: state.handNumber }]);
+    expect(newlyEarned(state, emptyStats(), first, { ...KRIS, round: 3 })).toEqual([]);
   });
 
   it("each say how they are earned, and have an icon and a title", () => {

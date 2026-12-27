@@ -1,0 +1,251 @@
+/* ================================================= opponents and table talk == */
+
+/* One picture, in the style the document asks for. */
+.portrait {
+  --portrait: var(--portrait-underworld);
+  flex: none;
+  display: inline-block;
+  background: var(--portrait) center / contain no-repeat;
+}
+
+[data-portraits="lacquer"] .portrait,
+.portrait[data-portraits="lacquer"] {
+  --portrait: var(--portrait-lacquer);
+}
+
+[data-portraits="woodblock"] .portrait,
+.portrait[data-portraits="woodblock"] {
+  --portrait: var(--portrait-woodblock);
+}
+
+[data-portraits="inkwash"] .portrait,
+.portrait[data-portraits="inkwash"] {
+  --portrait: var(--portrait-inkwash);
+}
+
+.portrait--mini {
+  width: 38px;
+  aspect-ratio: 1;
+}
+
+.portrait--bust {
+  width: 100px;
+  aspect-ratio: 5 / 6;
+}
+
+.rack > .portrait--mini {
+  width: 44px;
+  margin-inline: -2px -4px;
+}
+
+.side__who > .portrait--mini,
+.phone-summary__face.portrait--mini {
+  width: 24px;
+}
+
+.phone-summary__face.portrait--mini {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* ------------------------------------------------------------------- chat -- */
+
+.chat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(330px, 100%);
+  padding: 5px 14px 5px 6px;
+  border-radius: 14px;
+  background: var(--tooltip-bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  pointer-events: none;
+  animation: toast-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.chat > .portrait--mini {
+  width: 46px;
+}
+
+.chat__text {
+  display: grid;
+  min-width: 0;
+}
+
+.chat__name {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.chat__line {
+  margin: 0;
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+/* On the felt a remark comes out of the speaker's own rack. */
+.felt__chat {
+  position: absolute;
+  z-index: 24;
+}
+
+.quote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+
+.quote > .portrait--mini {
+  width: 54px;
+}
+
+/* The head and shoulders, cut from the bust. */
+.quote > .portrait--bust {
+  width: 104px;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background-size: 134% auto;
+  background-position: 50% 30%;
+}
+
+/* --------------------------------------------------------- introductions -- */
+
+.meet {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 20%, rgba(6, 4, 10, 0.78) 78%);
+}
+
+.meet__bust.portrait {
+  position: absolute;
+  bottom: 13%;
+  width: auto;
+  height: 84%;
+}
+
+.meet__bust--left {
+  left: 0;
+  animation: meet-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+.meet__bust--right {
+  right: 0;
+  --from: 60px;
+  animation: meet-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+/* Fetched, not shown. */
+.meet__next.portrait {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+@keyframes meet-in {
+  from {
+    opacity: 0;
+    translate: var(--from, -60px) 0;
+  }
+}
+
+.meet__box {
+  position: absolute;
+  inset: auto 2.5% 2%;
+  display: grid;
+  gap: 8px;
+  padding: 14px 20px 12px;
+  border-radius: 4px 18px 4px 18px;
+  background: rgba(16, 9, 20, 0.95);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 5px rgba(16, 9, 20, 0.95), 0 14px 40px rgba(0, 0, 0, 0.6);
+  color: #fbf1dc;
+  pointer-events: auto;
+}
+
+.meet__plate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.meet__chinese {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: #a3171a;
+  color: #fbf1dc;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.meet__name {
+  display: block;
+  font-size: calc(20px * var(--text-scale, 1));
+  line-height: 1.15;
+  color: #f4c964;
+}
+
+.meet__title {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: #cdbfb0;
+}
+
+.meet__line {
+  margin: 0;
+  min-height: 2.7em;
+  font-size: calc(19px * var(--text-scale, 1));
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.meet__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* On its own dark ground whatever the theme, so the ghost button needs its own ink. */
+.meet__actions .btn--ghost {
+  color: #fbf1dc;
+}
+
+.meet__count {
+  margin-right: auto;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: #cdbfb0;
+}
+
+/* ------------------------------------------------------- choosing a style -- */
+
+.portrait-choice {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.portrait-choice .portrait--bust {
+  width: 92px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat,
+  .meet__bust {
+    animation: none;
+  }
+}

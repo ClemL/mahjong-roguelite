@@ -4,62 +4,56 @@ import { describe, expect, it, vi } from "vitest";
 import type { Earned } from "@/game/achievements";
 import type { RoomView } from "@/game/room";
 import { AchievementToasts, TOAST_MS } from "../AchievementToasts";
-import { PlayerStats, YourGame, formatDuration } from "../GameStats";
+import { PlayerStats, YourGame } from "../GameStats";
 import { TableLobby } from "../TableLobby";
-import { dealt, fakeApi, lobby, playerView, sound, tableView } from "./fixtures";
+import { NAMES, dealt, empty, fakeApi, lobby, phoneView, sound, tableView } from "./fixtures";
 
-const NAMES = ["Kris", "Srini", "Robot Hanna", "Teja"];
 const name = (seat: number) => NAMES[seat];
 
-function withEarned(view: RoomView, earned: Earned[], gameId = view.gameId): RoomView {
-  return { ...view, achievements: earned, gameId };
+function withEarned(view: RoomView, earned: Earned[], change: Partial<RoomView> = {}): RoomView {
+  return { ...view, achievements: earned, ...change };
 }
 
-const selfMade: Earned = { id: "selfMade", seat: 0, name: "Kris", hand: 2 };
-const pungFu: Earned = { id: "pungFu", seat: 1, name: "Srini", hand: 3 };
+const selfMade: Earned = { id: "selfMade", seat: 0, name: "Kris", round: 1, hand: 2 };
+const pungFu: Earned = { id: "pungFu", seat: 0, name: "Kris", round: 1, hand: 3 };
 
 describe("achievement toasts", () => {
   it("pop up only what is earned after the screen opened, and go again on their own", () => {
     vi.useFakeTimers();
-    const base = tableView(dealt([0, 1]));
+    const base = tableView(dealt());
     // Earned before this screen looked: not popped up again.
     const { rerender } = render(<AchievementToasts view={withEarned(base, [selfMade])} />);
     expect(screen.queryByText("Self-Made 自摸")).toBeNull();
 
     rerender(<AchievementToasts view={withEarned(base, [selfMade, pungFu])} />);
     expect(screen.getByText("Pung Fu")).toBeTruthy();
-    expect(screen.getByText("Srini earned")).toBeTruthy();
     act(() => vi.advanceTimersByTime(TOAST_MS));
     expect(screen.queryByText("Pung Fu")).toBeNull();
     vi.useRealTimers();
   });
 
-  it("show a phone only its own player's, and start again with a new game", () => {
-    const base = playerView(dealt([0, 1]), 0);
-    const { rerender } = render(<AchievementToasts view={withEarned(base, [])} mine={0} />);
-    rerender(<AchievementToasts view={withEarned(base, [pungFu])} mine={0} />);
-    expect(screen.queryByText("Pung Fu")).toBeNull();
-    rerender(<AchievementToasts view={withEarned(base, [pungFu, selfMade])} mine={0} />);
-    expect(screen.getByText("Self-Made 自摸")).toBeTruthy();
-    expect(screen.getByText("Achievement")).toBeTruthy();
+  it("carry on across the rounds of a run, and start again with a new one", () => {
+    const base = phoneView(dealt());
+    const { rerender } = render(<AchievementToasts view={withEarned(base, [selfMade])} />);
+    // The next round is another deal, but the same run: nothing is new.
+    const next = { gameId: base.gameId + 1 };
+    rerender(<AchievementToasts view={withEarned(base, [selfMade], next)} />);
+    expect(screen.queryByText("Self-Made 自摸")).toBeNull();
+    rerender(<AchievementToasts view={withEarned(base, [selfMade, pungFu], next)} />);
+    expect(screen.getByText("Pung Fu")).toBeTruthy();
 
-    // The next game's list starts from nothing, and its first entry is new.
-    rerender(<AchievementToasts view={withEarned(base, [{ ...selfMade, id: "offTheMark" }], base.gameId + 1)} mine={0} />);
+    const run = { ...base.run!, id: "another-run" };
+    rerender(<AchievementToasts view={withEarned(base, [{ ...selfMade, id: "offTheMark" }], { run })} />);
     expect(screen.getByText("Off the Mark")).toBeTruthy();
   });
 });
 
-describe("the final scores' players", () => {
+describe("how a round went", () => {
   function finished(): RoomView {
-    const view = tableView(dealt([0, 1, 3]));
+    const view = tableView(dealt());
     return {
       ...view,
       stats: {
-        turnMs: [134_000, 61_000, 0, 9_000],
-        turns: [20, 10, 0, 3],
-        quick: [4, 1, 0, 3],
-        hurriesSent: [2, 0, 0, 1],
-        hurriesReceived: [0, 3, 0, 0],
         pungs: [4, 1, 4, 0],
         chows: [0, 5, 2, 1],
         kongs: [0, 0, 0, 0],
@@ -68,16 +62,14 @@ describe("the final scores' players", () => {
     };
   }
 
-  it("say how long each person took over their turns, their hurry-ups, and who claimed the most", () => {
+  it("say who claimed the most, and what each made", () => {
     render(<PlayerStats view={finished()} name={name} />);
-    expect(screen.getByText("Most pungs: Kris and Robot Hanna, 4")).toBeTruthy();
-    expect(screen.getByText("Most chows: Srini, 5")).toBeTruthy();
+    expect(screen.getByText(`Most pungs: Kris and ${NAMES[2]}, 4`)).toBeTruthy();
+    expect(screen.getByText(`Most chows: ${NAMES[1]}, 5`)).toBeTruthy();
     const kris = screen.getByRole("row", { name: /^Kris/ });
-    expect(within(kris).getByText("2m 14s")).toBeTruthy();
-    expect(within(kris).getByText("20 turns · 7s each")).toBeTruthy();
-    expect(within(kris).getByText("2 · 0")).toBeTruthy();
-    // The computer's turns are not timed.
-    expect(within(screen.getByRole("row", { name: /^Robot Hanna/ })).getByText("—")).toBeTruthy();
+    expect(within(kris).getAllByRole("cell").map((c) => c.textContent)).toEqual(["4", "0"]);
+    // Nobody is on a clock, so nothing says how long a turn took.
+    expect(screen.queryByText(/time|each/i)).toBeNull();
     expect(screen.getByText("Self-Made 自摸")).toBeTruthy();
   });
 
@@ -89,26 +81,28 @@ describe("the final scores' players", () => {
 
   it("give a phone its own game in a line, with its achievements", () => {
     render(<YourGame view={finished()} seat={0} />);
-    expect(screen.getByText(/2m 14s on 20 turns \(7s each\) · 4 pungs · 0 chows · hurried others 2×, hurried 0×/)).toBeTruthy();
+    expect(screen.getByText("4 pungs · 0 chows")).toBeTruthy();
     expect(screen.getByText("Self-Made 自摸")).toBeTruthy();
   });
 
-  it("put times the way people say them", () => {
-    expect(formatDuration(0)).toBe("0s");
-    expect(formatDuration(45_400)).toBe("45s");
-    expect(formatDuration(134_000)).toBe("2m 14s");
-    expect(formatDuration(60_000)).toBe("1m 00s");
-  });
 });
 
-describe("the achievements setting in the lobby", () => {
-  it("says whether they are on, and the table can switch them", () => {
-    const view = tableView(lobby([0]));
-    const api = fakeApi(view);
-    render(<TableLobby api={api} view={view} sound={sound} />);
-    expect(screen.getByText(/Achievements on/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    fireEvent.change(screen.getByLabelText("Achievements"), { target: { value: "off" } });
-    expect(api.control).toHaveBeenCalledWith({ type: "achievements", value: false });
+describe("the lobby", () => {
+  it("shows the code until a phone is seated, and only then starts a run", () => {
+    const table = (room: ReturnType<typeof lobby>) => ({ ...tableView(room), ticket: "a-ticket", progressKept: true });
+    const none = table(empty());
+    const api = fakeApi(none);
+    const { unmount } = render(<TableLobby api={api} view={none} sound={sound} />);
+    expect(screen.getByRole("img", { name: "Scan with your phone to sit down" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start the run" })).toHaveProperty("disabled", true);
+    unmount();
+
+    const seated = table(lobby());
+    const ready = fakeApi(seated);
+    render(<TableLobby api={ready} view={seated} sound={sound} />);
+    expect(screen.queryByRole("img", { name: "Scan with your phone to sit down" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Kris is seated" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start the run" }));
+    expect(ready.control).toHaveBeenLastCalledWith({ type: "start" });
   });
 });

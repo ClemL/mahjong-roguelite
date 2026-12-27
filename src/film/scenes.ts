@@ -333,7 +333,7 @@ const title: Scene = {
     if (sub > 0) {
       ctx.save();
       ctx.globalAlpha = sub;
-      inkText(ctx, "HONG KONG MAHJONG", W / 2, 452, {
+      inkText(ctx, "MAHJONG ROGUELITE", W / 2, 452, {
         size: 52,
         color: PALETTE.redDeep,
         seed: env.boil + 4,
@@ -1400,48 +1400,23 @@ const play: Scene = {
       ctx.restore();
     }
 
-    // Four seat cards with their own codes.
-    const cards = span(local, 1.6, 3.0);
-    if (cards > 0) {
-      for (let i = 0; i < 4; i += 1) {
-        const k = span(local, 1.6 + i * 0.22, 2.4 + i * 0.22);
-        if (k <= 0) continue;
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        const x = cx - 118 + col * 236;
-        const y = cy - 76 + row * 152;
-        ctx.save();
-        ctx.globalAlpha = clamp01(k);
-        fill(ctx, rectPts(x - 104, y - 62, 208, 124, 10), { color: "rgba(255,250,235,0.1)", seed: 93 + i, amp: 1 });
-        stroke(ctx, rectPts(x - 104, y - 62, 208, 124, 10), {
-          color: "rgba(230,220,190,0.55)",
-          width: 1.8,
-          amp: 1.2,
-          seed: 94 + i,
-          closed: true,
-          step: 18,
-        });
-        inkText(ctx, WIND_GLYPH[i]!, x - 62, y, { size: 40, color: "#e8dfc6", seed: env.boil + i, spread: 0.8 });
-        codePatch(ctx, x + 6, y - 42, 84, 200 + i * 13);
-        ctx.restore();
-      }
+    // The one code on it.
+    const code = span(local, 1.6, 2.6);
+    if (code > 0) {
+      ctx.save();
+      ctx.globalAlpha = clamp01(code);
+      codePatch(ctx, cx - 84, cy - 84, 168, 200);
+      ctx.restore();
     }
 
-    // Phones around it, lighting up one by one.
-    const spots: [number, number, number][] = [
-      [cx, cy + 300, 0.04],
-      [cx + 430, cy + 40, -1.5],
-      [cx, cy - 300, 3.1],
-      [cx - 430, cy + 40, 1.5],
-    ];
-    spots.forEach(([px, py, rot], i) => {
-      const k = span(local, 8.4 + i * 0.7, 9.4 + i * 0.7);
-      if (k <= 0) return;
+    // The player's phone, lighting up at East's edge of the table.
+    const mine = span(local, 8.4, 9.4);
+    if (mine > 0) {
       ctx.save();
-      ctx.globalAlpha = clamp01(k);
-      phone(ctx, px, py - (1 - easeBack(k)) * 40, 92, rot, 120 + i * 9, k > 0.85);
+      ctx.globalAlpha = clamp01(mine);
+      phone(ctx, cx, cy + 300 - (1 - easeBack(mine)) * 40, 92, 0.04, 120, mine > 0.85);
       ctx.restore();
-    });
+    }
 
     const scan = span(local, 12.6, 13.8);
     if (scan > 0 && local < 19) {
@@ -1449,9 +1424,9 @@ const play: Scene = {
       ctx.globalAlpha = clamp01(scan) * clamp01((19 - local) * 1.2);
       callout(
         ctx,
-        "scan your own chair",
-        { x: cx - 300, y: 150 },
-        { x: cx - 130, y: cy - 60 },
+        "scan it to sit down",
+        { x: cx - 430, y: 150 },
+        { x: cx - 100, y: cy - 40 },
         env.boil,
         scan,
         PALETTE.mustard,
@@ -1479,7 +1454,7 @@ const play: Scene = {
         stamps: 4,
         weight: 800,
       });
-      inkText(ctx, "HONG KONG MAHJONG", cx, 372, {
+      inkText(ctx, "MAHJONG ROGUELITE", cx, 372, {
         size: 44,
         color: PALETTE.redDeep,
         seed: env.boil + 3,

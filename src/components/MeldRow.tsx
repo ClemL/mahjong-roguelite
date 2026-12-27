@@ -65,9 +65,9 @@ export function MeldRow({
  * The class that ghosts a bonus tile which would add nothing to its owner's
  * win — someone else's flower that only came along with the draw.
  */
-export function bonusClass(code: Tile["code"], owner: { seat: Seat; flowers: Tile[] }): string {
+export function bonusClass(code: Tile["code"], owner: { seat: Seat; flowers: Tile[] }, dealer: Seat = 0): string {
   const held = owner.flowers.map((t) => t.code);
-  return bonusTileScores(code, owner.seat, held) ? "" : "tile--idle";
+  return bonusTileScores(code, owner.seat, held, dealer) ? "" : "tile--idle";
 }
 
 /** Whether a meld was just made from this discard. */
