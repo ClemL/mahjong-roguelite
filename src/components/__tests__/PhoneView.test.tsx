@@ -703,8 +703,8 @@ describe("PhoneView — the round's objectives", () => {
     expect(screen.getByRole("button", { name: "Show objectives: 1 of 2 met" }).textContent).toContain("1/2");
     const items = within(container.querySelector(".phone__controls .objectives") as HTMLElement).getAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringContaining("Win a hand"),
-      expect.stringContaining("Make 3 sets"),
+      expect.stringContaining("Win 1 hand"),
+      expect.stringContaining("Claim 3 sets"),
     ]);
     expect(items[1].className).toContain("objective--met");
     // Said in words too, for anyone who cannot see the mark.

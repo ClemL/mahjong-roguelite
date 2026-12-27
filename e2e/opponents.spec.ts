@@ -16,17 +16,19 @@ async function picture(page: Page, selector: string): Promise<string> {
 
 // A widescreen tablet with its side panel, and a foldable's squarer screen without one.
 for (const [name, tablet, look] of [["a widescreen tablet", TABLET, "underworld"], ["a foldable", { width: 900, height: 800 }, "inkwash"]] as const) {
-  test(`the round's opponents introduce themselves on ${name}, in the style the table chose`, async ({ browser }) => {
+  test(`the opponents play out the start of a story on ${name}, in the style the table chose`, async ({ browser }) => {
     const { table, kris } = await gather(browser, {
       tablet,
       tabletOptions: { stored: { "hk-mahjong.appearance": JSON.stringify({ portraits: look, rev: 2 }) } },
     });
     await startRun(table.page, kris.page);
     const page = table.page;
-    const meet = page.getByRole("dialog", { name: "Meet your opponents" });
+    const meet = page.getByRole("dialog", { name: /, part 1$/ });
     await expect(meet).toBeVisible();
     const seen: string[] = [];
-    for (const button of ["Next", "Next", "Play"]) {
+    const count = Number(/1 of (\d+)/.exec(await meet.innerText())![1]);
+    for (let line = 1; line <= count; line += 1) {
+      await expect(meet).toContainText(`${line} of ${count}`);
       seen.push(await picture(page, ".meet__bust"));
       // All of the box is on the screen, and none of it is over the side panel.
       const felt = (await page.locator(".felt").boundingBox())!;
@@ -36,10 +38,10 @@ for (const [name, tablet, look] of [["a widescreen tablet", TABLET, "underworld"
       expect(box.y + box.height).toBeLessThanOrEqual(felt.y + felt.height);
       if (process.env.SHOP_SHOTS) await page.waitForTimeout(500);
       if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-meet-${tablet.width}-${seen.length}.png` });
-      await meet.getByRole("button", { name: button }).click();
+      await meet.getByRole("button", { name: line < count ? "Next" : "Play" }).click();
     }
     await expect(meet).toBeHidden();
-    expect(new Set(seen).size).toBe(3);
+    expect(new Set(seen).size).toBeGreaterThanOrEqual(2);
     for (const url of seen) expect(url).toContain(`/opponents/${look}/`);
     await expectNoSidewaysScroll(page);
 
@@ -58,40 +60,81 @@ for (const [name, tablet, look] of [["a widescreen tablet", TABLET, "underworld"
   });
 }
 
+interface Seated {
+  sign: string;
+  form?: "furnace" | "neon" | "demon";
+}
+
+/** As many as a run is asked in its last round, with what the round did to two of them. */
+const ASKED = [
+  { kind: "winHands", target: 2, title: "Win 2 hands", progress: "0 of 2", status: "open", onTrack: null },
+  { kind: "bigHand", target: 3, title: "Win a hand worth 3 faan or more", progress: "no win yet", status: "open", onTrack: null, change: "up" },
+  { kind: "selfDraw", target: 1, title: "Win on a tile you drew yourself", progress: "0 of 1", status: "open", onTrack: null, change: "new" },
+  { kind: "claims", target: 5, title: "Make 5 sets from discards or kongs", progress: "0 of 5", status: "open", onTrack: null },
+  { kind: "safeHands", target: 1, title: "Throw no more than one winning tile", progress: "0 thrown", status: "open", onTrack: true },
+  { kind: "place", target: 2, title: "Finish the round first or second on chips", progress: "1st now", status: "open", onTrack: true },
+];
+
 /** Show the tablet its table as it is dealt in a later round; playing up to one takes many minutes. */
-async function inRound(page: Page, forms: (string | undefined)[]): Promise<void> {
-  let real: { version: number; players: { occupant: object }[] } | null = null;
+async function inRound(page: Page, chapter: { story: string; round: number; first: boolean; second: boolean }, seated: Seated[]): Promise<void> {
+  let real: { version: number; run: object; players: { occupant: object }[] } | null = null;
   await page.route("**/api/runs/state*", async (route) => {
     if (!real) {
       const url = new URL(route.request().url());
       url.search = "";
       real = await (await route.fetch({ url: url.href })).json();
     }
-    const players = real!.players.map((p, i) => (i ? { ...p, occupant: { ...p.occupant, form: forms[i - 1] } } : p));
-    await route.fulfill({ json: { ...real!, version: real!.version + 1000, players } });
+    const players = real!.players.map((p, i) => (i ? { ...p, occupant: { ...p.occupant, form: undefined, ...seated[i - 1] } } : p));
+    await route.fulfill({ json: { ...real!, version: real!.version + 1000, run: { ...real!.run, round: chapter.round, chapter, objectives: ASKED }, players } });
   });
 }
 
-for (const [round, forms] of [["round 2", ["furnace", "furnace", "furnace"]], ["the last round", ["neon", "neon", "demon"]]] as const) {
-  test(`the opponents of ${round} arrive rebuilt, on their racks as well as in the dialog`, async ({ browser }) => {
+// One round halfway down a branch, with somebody still as they were, and one with a boss.
+for (const [round, chapter, seated, title] of [
+  ["round 4", { story: "smith", round: 4, first: true, second: false }, [{ sign: "tiger", form: "neon" }, { sign: "rat", form: "furnace" }, { sign: "dog" }], "The Smith’s Bargain, part 4"],
+  ["the last round", { story: "throne", round: 6, first: false, second: true }, [{ sign: "snake", form: "neon" }, { sign: "tiger", form: "neon" }, { sign: "dog", form: "demon" }], "The Empty Throne, part 6"],
+] as const) {
+  test(`the story of ${round} is told by whoever is there, rebuilt as far as they have been`, async ({ browser }) => {
     const { table, kris } = await gather(browser, {
       tabletOptions: { stored: { "hk-mahjong.appearance": JSON.stringify({ portraits: "inkwash", rev: 2 }) } },
     });
     await startRun(table.page, kris.page);
     const page = table.page;
-    await inRound(page, [...forms]);
-    const meet = page.getByRole("dialog", { name: "Meet your opponents" });
+    await inRound(page, chapter, [...seated]);
+    const meet = page.getByRole("dialog", { name: title });
+    await expect(meet).toBeVisible();
     const labels = { furnace: "Upgrade 1 · Furnace", neon: "Upgrade 2 · Neon", demon: "Boss · Demon" };
-    for (const [i, form] of forms.entries()) {
-      await expect(meet.getByText(labels[form])).toBeVisible();
-      expect(await picture(page, ".meet__bust")).toContain(`/opponents/${form}/`);
+    const count = Number(/1 of (\d+)/.exec(await meet.innerText())![1]);
+    for (let line = 1; line <= count; line += 1) {
+      await expect(meet).toContainText(`${line} of ${count}`);
+      const sign = await page.locator(".meet__bust").getAttribute("data-sign");
+      const who = (seated as readonly Seated[]).find((s) => s.sign === sign)!;
+      if (who.form) await expect(meet.getByText(labels[who.form])).toBeVisible();
+      else await expect(meet.locator(".meet__form")).toHaveCount(0);
+      expect(await picture(page, ".meet__bust")).toContain(`/opponents/${who.form ?? "inkwash"}/${sign}`);
       if (process.env.SHOP_SHOTS) await page.waitForTimeout(500);
-      if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-form-${form}-${i}.png` });
-      await meet.getByRole("button", { name: i < 2 ? "Next" : "Play" }).click();
+      if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-story-${chapter.round}-${line}.png` });
+      await meet.getByRole("button", { name: line < count ? "Next" : "Play" }).click();
     }
-    for (const form of new Set(forms)) expect(await picture(page, `.rack .portrait--pixel[data-form="${form}"]`)).toContain(`/opponents/pixel/${form}/`);
+    await expect(meet).toBeHidden();
+    // What the round changed is said in words on both screens, and the phone keeps its hand clear of the longest list.
+    await inRound(kris.page, chapter, [...seated]);
+    for (const p of [page, kris.page]) {
+      const list = p.getByRole("list", { name: "Objectives" }).first();
+      await expect(list.locator(".objective")).toHaveCount(ASKED.length);
+      await expect(list.locator(".objective__change")).toHaveText(["Raised", "New"]);
+      if (p === kris.page) {
+        // All six are clear of the bar above and the hand below.
+        const area = (await p.locator(".phone__controls").boundingBox())!;
+        const box = (await list.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(area.y - 1);
+        expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 1);
+      }
+      await expectNoSidewaysScroll(p);
+      if (process.env.SHOP_SHOTS) await p.screenshot({ path: `${process.env.SHOP_SHOTS}-asked-${p === page ? "tablet" : "phone"}.png` });
+    }
+    for (const { form } of seated as readonly Seated[]) if (form) expect(await picture(page, `.rack .portrait--pixel[data-form="${form}"]`)).toContain(`/opponents/pixel/${form}/`);
     await expectNoSidewaysScroll(page);
-    if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-form-racks-${forms[2]}.png` });
     await finish(table, kris);
   });
 }

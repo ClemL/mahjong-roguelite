@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type GameState, createGame, nextHand } from "../engine";
+import { type GameState, type HandRecord, createGame, nextHand } from "../engine";
 import { emptyStats } from "../gameStats";
 import type { Objective } from "../objectives";
 import { STARTING_CHIPS } from "../rules";
@@ -100,14 +100,22 @@ describe("a later round", () => {
 });
 
 describe("a run", () => {
-  it("goes on while every objective is met, asking one more each time, and is won after enough rounds", () => {
+  it("goes on while every objective is met, asking more each time, and is won after enough rounds", () => {
     const run = newRun(1, "p", 0);
+    let asked = run.objectives;
+    expect(asked).toHaveLength(3);
     for (let round = 1; round <= ROUNDS_TO_WIN; round += 1) {
       expect(run.round).toBe(round);
-      expect(run.objectives).toHaveLength(round);
+      if (round > 1) {
+        // Drawn from what the last round asked, not afresh.
+        expect(run.objectives.filter((o) => o.change)).toHaveLength(2);
+        expect(run.objectives.map((o) => o.kind)).toEqual(expect.arrayContaining(asked.map((o) => o.kind)));
+      }
+      asked = run.objectives;
       expect(summarize(run).outcome).toBe("playing");
       clear(run);
       expect(run.status).toBe("cleared");
+      run.objectives = asked;
       if (round < ROUNDS_TO_WIN) nextRound(run);
     }
     expect(summarize(run).outcome).toBe("won");
@@ -117,6 +125,17 @@ describe("a run", () => {
     settleRound(run, 0, createGame({ seed: 1 }), emptyStats(), 99);
     expect(run).toMatchObject({ status: "lost", endedAt: 99 });
     expect(summarize(run)).toMatchObject({ outcome: "won", roundsCleared: ROUNDS_TO_WIN });
+  });
+
+  it("writes down what the story turns on", () => {
+    const run = newRun(1, null, 0);
+    run.objectives = EASY;
+    const won = (winner: Seat, from: Seat | null, dealer: Seat): HandRecord => ({
+      handNumber: 1, roundWind: "we", dealer, type: "win", winner, from, faan: 2, value: 8, payments: [0, 0, 0, 0], scores: [0, 0, 0, 0],
+    });
+    const history = [won(0, null, 0), won(0, 2, 1), won(3, 0, 2), won(2, 1, 0)];
+    settleRound(run, 0, { ...createRound(run, 0), phase: "gameOver", history }, emptyStats(), 10);
+    expect(run.rounds[0]).toMatchObject({ wins: 2, selfDrawn: 1, eastWins: 1, thrown: 1 });
   });
 
   it("ends the moment one objective is missed, however many were met", () => {

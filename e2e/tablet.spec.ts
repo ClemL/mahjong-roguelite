@@ -14,11 +14,11 @@ test("a widescreen tablet squares the felt beside the run; a squarer one runs it
   expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
   await expect(table.page.locator(".tabletop__bar")).toHaveCount(0);
   const side = table.page.getByRole("complementary", { name: /^The run/ });
-  await expect(side.getByRole("region", { name: "Round" })).toContainText("Round 1 of 4 · hand 1");
+  await expect(side.getByRole("region", { name: "Round" })).toContainText("Round 1 of 6 · hand 1");
   await expect(side.getByRole("region", { name: "Scores" })).toContainText("Kris");
-  // One objective in the first round, seen without scrolling.
+  // Three objectives in the first round, seen without scrolling.
   const objectives = side.getByRole("region", { name: "Objectives" });
-  await expect(objectives.locator(".objective")).toHaveCount(1);
+  await expect(objectives.locator(".objective")).toHaveCount(3);
   await expect(objectives).toBeInViewport({ ratio: 1 });
 
   // A pane closes on its ×, and comes back.

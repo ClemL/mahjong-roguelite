@@ -2,8 +2,8 @@
 
 Hong Kong old-style mahjong as a solo run. A tablet is the table, your phone
 holds your hand, and three computer players fill the other seats. A run is a
-series of rounds; every round asks for one more objective than the last, and
-missing one ends the run. Built with Next.js and deployed to Vercel.
+series of rounds; every round asks for more than the last, and missing an
+objective ends the run. Built with Next.js and deployed to Vercel.
 
 It grew out of [ClemL/mahjong](https://github.com/ClemL/mahjong), the
 multiplayer table: the rules engine, the felt and the phone controller are from
@@ -22,10 +22,11 @@ there, and everything about playing with other people is gone.
 4. **You open every round as East, and the round ends when the deal comes back
    to you**: it has passed all four seats. A dealer who wins keeps the deal, so
    a round is at least four hands. Everyone starts each round on 100 chips.
-5. **Meet every objective to clear the round.** Round 1 asks for one, round 2
-   for two, and so on, up to eight. A miss ends the run; if an objective can no
+5. **Meet every objective to clear the round.** Round 1 asks for
+   three. Every later round keeps those and either raises two of them, or adds a
+   new one and raises another; the list marks which are new or raised. A miss ends the run; if an objective can no
    longer be met, the round ends after that hand rather than playing on.
-6. **Four rounds win the run.** You can stop there or carry on for as long as
+6. **Six rounds win the run**, and tell its story. You can stop there or carry on for as long as
    you last.
 
 ### The shop
@@ -55,21 +56,18 @@ the payout and the objectives. The computer players never have any. They are in
 
 ### The opponents
 
-Three opponents a round, a different three each time: one for every sign of the
-zodiac, so a winning run meets all twelve once. Carried on past round 4, they
-come round again in another order.
+Three opponents a round, one for each sign of the zodiac. Who sits down is up to
+the run's story, and they change as it goes on:
 
-They change as the run goes on:
+| Form | When |
+| --- | --- |
+| As they are | Everyone, until something is done to them |
+| First upgrade, **Furnace** | From round 2 |
+| Second upgrade, **Neon** | From round 4 |
+| Boss, the **Demon** | Round 6, the last |
 
-| Round | Who sits down |
-| :---: | --- |
-| 1 | Three as they are |
-| 2 | Three with the first upgrade, **Furnace** |
-| 3 | Three with the second, **Neon** |
-| 4 and on | Two in Neon and a boss, the **Demon** |
-
-The boss is always somebody the run never fitted with machinery: the fourth
-round's third opponent, and after that round 1's three and the same one again.
+The boss is always somebody the run never fitted with machinery. Carried on past
+round 6, two in Neon and a Demon sit down each round, everybody once every four.
 
 | <img src="public/opponents/furnace/tiger.webp" width="180" alt="Marshal Hu with riveted iron arms, a lens for an eye and smokestacks"><br>**Furnace** | <img src="public/opponents/neon/monkey.webp" width="180" alt="Trickster Hou with a glowing visor, circuit arms and cables"><br>**Neon** | <img src="public/opponents/demon/ox.webp" width="180" alt="Old Niu cracked with fire, flames behind"><br>**Demon** |
 | :---: | :---: | :---: |
@@ -79,16 +77,16 @@ round's third opponent, and after that round 1's three and the same one again.
 | <img src="public/opponents/underworld/dragon.webp" width="180" alt="Prince Long, the Dragon"><br>龍 **Prince Long**<br>bored royalty | <img src="public/opponents/underworld/snake.webp" width="180" alt="Madam Shé, the Snake"><br>蛇 **Madam Shé**<br>keeper of secrets | <img src="public/opponents/underworld/horse.webp" width="180" alt="Rider Ma, the Horse"><br>馬 **Rider Ma**<br>reckless gambler | <img src="public/opponents/underworld/goat.webp" width="180" alt="Poet Yang, the Goat"><br>羊 **Poet Yang**<br>dreamer |
 | <img src="public/opponents/underworld/monkey.webp" width="180" alt="Trickster Hou, the Monkey"><br>猴 **Trickster Hou**<br>prankster | <img src="public/opponents/underworld/rooster.webp" width="180" alt="Maestro Ji, the Rooster"><br>雞 **Maestro Ji**<br>vain performer | <img src="public/opponents/underworld/dog.webp" width="180" alt="Captain Gou, the Dog"><br>狗 **Captain Gou**<br>earnest guard | <img src="public/opponents/underworld/pig.webp" width="180" alt="Uncle Zhu, the Pig"><br>豬 **Uncle Zhu**<br>generous cook |
 
-They introduce themselves on the tablet once a round has been dealt, until you
-throw a tile or tap through. During a hand they remark on a claim, a kong or now
+As a round opens they talk among themselves on the tablet, until you throw a tile
+or tap through. During a hand they remark on a claim, a kong or now
 and then a discard, in a bubble by their rack and at the top of the phone; both
 screens say the same thing. The hand's result and the round's end each carry a
 last word. **Table talk** in either device's settings turns it off there.
 
 They differ in what they say and how they look, not in how they play: all twelve,
-upgraded or not, are the Normal computer, which is what the pass rates below were measured against. Who sits
-down and what they say are in [`src/game/opponents.ts`](src/game/opponents.ts),
-and when in [`src/game/banter.ts`](src/game/banter.ts).
+upgraded or not, are the Normal computer, which is what the pass rates below were measured against. What they
+say about the play is in [`src/game/opponents.ts`](src/game/opponents.ts), and
+when in [`src/game/banter.ts`](src/game/banter.ts).
 
 The pictures come in four styles, under Settings › Look › Opponents: Underworld
 (the default), Lacquer, Woodblock and Ink wash. Racks, scores and chat bubbles
@@ -106,48 +104,65 @@ After changing a drawing:
 node scripts/portraits/render.mjs
 ```
 
+### The stories
+
+Each run tells one of three stories over its six rounds, drawn from its seed. The
+opponents do all the talking; you never have a line and are never asked for one.
+A story turns twice on how you played, so each has four endings, twelve in all.
+(Spoilers: which way leads to which boss.)
+
+| Story | After round 2 | After round 5 | Bosses: yes‑yes, yes‑no, no‑yes, no‑no |
+| --- | --- | --- | --- |
+| **The Smith’s Bargain** | Did you win two hands or more? | Did you never throw a winning tile? | Old Niu, Uncle Zhu, Uncle Zhu, Old Niu |
+| **The Vermilion Stage** | Did you finish with 100 chips or more? | Did you win on a tile you drew yourself? | Poet Yang, Madam Shé, Poet Yang, Madam Shé |
+| **The Empty Throne** | Did you win two hands or more? | Did you win a hand as East? | Captain Gou, Prince Long, Captain Gou, Prince Long |
+
+Clear round 6 and the boss has the last word. The scenes are in
+[`src/game/story.ts`](src/game/story.ts).
+
 ### Objectives
 
-Drawn from the run's own seed, never two of a kind in a round. The targets are
-in [`src/game/objectives.ts`](src/game/objectives.ts), by round (the last holds
-from there on):
+Round 1 opens on three. Each later round starts from the last one's and either
+raises two, or adds a new one and raises another, a coin toss drawn from the
+run's own seed. There are never two of a kind. The steps are in
+[`src/game/objectives.ts`](src/game/objectives.ts), each with the first round that
+may ask it:
 
-| Objective | R1 | R2 | R3 | R4 | R5 | R6 | R7 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Win hands | 1 | 1 | 1 | 1 | 2 | 2 | 3 |
-| Win a hand of this many faan | – | 2 | 2 | 3 | 3 | 3 | 4 |
-| Win on tiles you drew | – | – | 1 | 1 | 1 | 1 | 2 |
-| Win while you are East | – | – | 1 | 1 | 1 | 1 | 2 |
-| Finish on this many chips | 80 | 90 | 90 | 95 | 100 | 105 | 115 |
-| Make sets from discards or kongs | 3 | 3 | 4 | 4 | 5 | 5 | 6 |
-| Throw at most this many winning tiles | – | 2 | 2 | 2 | 1 | 1 | 0 |
-| Finish in this place or better | 3 | 3 | 3 | 2 | 2 | 2 | 1 |
+| Objective | Steps (from round) |
+| --- | --- |
+| Win hands | 1 (R1), 2 (R4), 3 (R7) |
+| Win a hand of this many faan | 2 (R3), 3 (R6), 4 (R8) |
+| Win on tiles you drew | 1 (R5), 2 (R8) |
+| Win while you are East | 1 (R5), 2 (R8) |
+| Finish on this many chips | 70, 75 (R1), 80 (R2), then 5 more a round to 110 (R8) |
+| Make sets from discards or kongs | 2, 3 (R1), 4 (R2), 5 (R4), 6 (R6), 7 (R8) |
+| Throw at most this many winning tiles | 4 (R1), 3 (R2), 2 (R3), 1 (R5), 0 (R8) |
+| Finish in this place or better | 3 (R1), 2 (R5), 1 (R8) |
 
-Measured on 603 simulated rounds (5.5 hands each on average) with the Normal
-computer in the player's chair, which plays its hand and ignores the objectives
-(December 2026):
+A run has at most one of the two that lean hardest on luck, winning on your own
+draw and winning as East, until its story is over.
 
-| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Rounds cleared | 85.5% | 67.5% | 37.8% | 20.4% | 9.3% | 6.6% | 0.3% |
-
-Multiplied out, that is about a 4.5% chance of winning a four-round run.
-
-What the shop is worth, measured the same way: 210 runs played twice from the
-same seeds, once buying nothing and once spending on the cheapest upgrades it
-could afford, still without playing towards them. Every round was played whether
-or not the one before was cleared:
+Measured in December 2026 with the Normal computer in the player's chair, which
+plays its hand and ignores the objectives. 1,500 runs' objectives were checked
+against 640 simulated rounds (5.4 hands each on average) without the shop, and
+against 140 or so for each round spending on the cheapest upgrades it could
+afford:
 
 | Round | 1 | 2 | 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Cleared, buying nothing | 84.3% | 69.0% | 31.4% | 17.1% | 5.7% | 7.1% |
-| Cleared, with the shop | 84.3% | 69.5% | 34.8% | 27.6% | 8.6% | 11.4% |
-| Upgrades owned | 0 | 1.6 | 3.5 | 5.6 | 7.7 | 9.9 |
-| Faan a win, without → with | 1.88 → 1.88 | 1.83 → 2.05 | 1.86 → 2.41 | 1.79 → 2.90 | 1.98 → 3.65 | 1.88 → 4.33 |
+| Objectives, on average | 3 | 3.6 | 4.1 | 4.7 | 5.2 | 5.6 |
+| Cleared, buying nothing | 77.7% | 72.6% | 62.6% | 45.7% | 28.5% | 18.3% |
+| Cleared, with the shop | 74.2% | 71.1% | 71.1% | 50.9% | 30.4% | 26.1% |
+| Upgrades owned | 0 | 1.5 | 3.5 | 5.7 | 7.7 | 9.9 |
+| Faan a win, with the shop | 1.84 | 2.11 | 2.56 | 2.95 | 3.62 | 4.28 |
 
-All four rounds were cleared in 2.9% of the runs without the shop and 6.2% with
-it. A person who plays towards the objectives should do better; how much better has not
-been measured.
+Nothing is for sale before round 2, so the gap in round 1 is the noise in the
+smaller sample. Multiplied out, that is about a 1.1% chance of winning a six-round run without the
+shop and 1.9% with it. A person who plays towards the objectives should do
+better; how much better has not been measured.
+
+Of the rounds that were cleared, a story's first turn went the first way in
+54–58% without the shop and 57–72% with it, and its second in 45–54% and 42–50%.
 
 ## What is implemented
 
