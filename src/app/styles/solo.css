@@ -1,0 +1,66 @@
+/* ---------------------------------------- the table and the hand on one screen */
+
+/* The one page that is not turned on its side when held upright: near square,
+   it stacks its halves either way up, and each half is wider than it is tall. */
+.screen:has(> .solo) {
+  display: contents;
+  transform: none;
+}
+
+.solo {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* The hand gets what a phone held sideways has, and the table everything else. */
+  grid-template-rows: minmax(0, 1fr) clamp(322px, 40%, 380px);
+  gap: 2px;
+  background: var(--line-strong);
+}
+
+.solo > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--felt-dark, #0d3b2e);
+}
+
+.solo--setup {
+  display: flex;
+  overflow-y: auto;
+  padding: 16px;
+  background: none;
+}
+
+.solo__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, 100%);
+  margin: auto;
+}
+
+.solo__back {
+  align-self: center;
+  padding: 12px;
+  color: var(--ink-dim);
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+.solo__folded {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: #0d3b2e;
+}
+
+/* The table's half is short and wide, where a round's heading would squeeze the last word on it to a column. */
+.result-sheet__head > .quote {
+  min-width: 240px;
+}

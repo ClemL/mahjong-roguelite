@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { pane, screenDocument } from "./oneScreen";
 
 /** `lock` is missing from the DOM typings: only Chromium on Android honours it. */
 type LockableOrientation = ScreenOrientation & { lock?: (orientation: string) => Promise<void> };
@@ -26,23 +27,26 @@ export function useFullscreen(orientation?: "landscape"): FullscreenApi {
   const [active, setActive] = useState(false);
 
   useEffect(() => {
+    const doc = screenDocument();
     setSupported(
-      document.fullscreenEnabled === true &&
-        typeof document.documentElement.requestFullscreen === "function",
+      doc.fullscreenEnabled === true &&
+        typeof doc.documentElement.requestFullscreen === "function",
     );
-    const update = () => setActive(document.fullscreenElement !== null);
+    const update = () => setActive(doc.fullscreenElement !== null);
     update();
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
+    doc.addEventListener("fullscreenchange", update);
+    return () => doc.removeEventListener("fullscreenchange", update);
   }, []);
 
   const enter = useCallback(() => {
-    const root = document.documentElement;
-    if (document.fullscreenElement || typeof root.requestFullscreen !== "function") return;
+    const doc = screenDocument();
+    const root = doc.documentElement;
+    if (doc.fullscreenElement || typeof root.requestFullscreen !== "function") return;
     root
       .requestFullscreen({ navigationUI: "hide" })
       .then(() => {
-        if (orientation) return (screen.orientation as LockableOrientation).lock?.(orientation);
+        // One screen for both halves works either way up.
+        if (orientation && !pane()) return (screen.orientation as LockableOrientation).lock?.(orientation);
       })
       .catch(() => {
         // Refused, or no orientation lock on this device. Not an error.
@@ -50,8 +54,9 @@ export function useFullscreen(orientation?: "landscape"): FullscreenApi {
   }, [orientation]);
 
   const exit = useCallback(() => {
-    if (!document.fullscreenElement) return;
-    void document.exitFullscreen().catch(() => {
+    const doc = screenDocument();
+    if (!doc.fullscreenElement) return;
+    void doc.exitFullscreen().catch(() => {
       // Already on its way out.
     });
   }, []);

@@ -1,7 +1,8 @@
 # Mahjong Roguelite
 
 Hong Kong old-style mahjong as a solo run. A tablet is the table, your phone
-holds your hand, and three computer players fill the other seats. A run is a
+holds your hand, and three computer players fill the other seats; a foldable
+opened out, like a OnePlus Open, can be both at once. A run is a
 series of rounds; every round asks for more than the last, and missing an
 objective ends the run. Built with Next.js and deployed to Vercel.
 
@@ -18,6 +19,8 @@ there, and everything about playing with other people is gone.
 2. Scan it with your phone, type a name and sit down. One phone, one player: the
    code is spent, and a second phone is refused. **Change phone** on the tablet
    frees the seat and shows a new code; the hand waits as it is.
+   Or, on a foldable opened out or on a tablet, press **Play on this screen
+   alone**: no code and no second device ([One screen](#one-screen)).
 3. Start the run, from either screen.
 4. **You open every round as East, and the round ends when the deal comes back
    to you**: it has passed all four seats. A dealer who wins keeps the deal, so
@@ -380,8 +383,7 @@ tiles. **Pause** stops the hand where it stands; **Give up run** ends it.
 with the round's objectives above the hand while there is nothing to decide. The
 flag in its header counts how many are met and opens the full list.
 
-Neither works alone, and there is no upright layout: a device held upright turns
-its page on its side.
+There is no upright layout: a device held upright turns its page on its side.
 
 - **The table keeps the screen awake.** The lock is re-taken whenever the page
   becomes visible again, and the table says so when the browser cannot hold one.
@@ -391,6 +393,25 @@ its page on its side.
   page, returns each device to its table or its hand.
 - **Installable**, except on an iPhone used as the hand: an installed app there
   keeps its storage apart from Safari's and cannot open a scanned code.
+
+### One screen
+
+**Play on this screen alone** is on the start page of any screen at least 560 px
+on its short side, such as a OnePlus Open opened out. The table is the top half
+and your hand the bottom half, whichever way up the phone is held.
+
+- It is the same game: `/solo` holds the table's page and the hand's page in a
+  frame each, so rules, settings and what either may see are the ones above. A
+  throw below is on the table above at once.
+- The hand is dealt face up, since nobody else is at the screen. The eye in its
+  header still turns it down.
+- The shop, the parlor chat and the button to the next round are in the lower
+  half only; the upper one keeps the round's objectives, chips and chart.
+- Folded, the phone asks to be opened out, and the run waits where it was.
+- **Full screen**, in the table's corner menu, gives the discards more room than
+  the browser's bars leave them.
+- Its run is kept apart from the one a device has as a table or as a hand, so
+  the same phone can still sit down at a tablet.
 
 ## How it is kept
 

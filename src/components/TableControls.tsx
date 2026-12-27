@@ -14,6 +14,7 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { AppearanceApi } from "@/hooks/useAppearance";
 import type { FullscreenApi } from "@/hooks/useFullscreen";
 import type { TabletDisplay } from "@/hooks/useLocalSetting";
+import { pane } from "@/hooks/oneScreen";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { isLastHand } from "./TableResult";
@@ -95,7 +96,7 @@ export function TableActions({
           Give up run
         </button>
       ) : null}
-      {view.seated ? (
+      {view.seated && !pane() ? (
         <button
           type="button"
           className="btn btn--sm btn--ghost"

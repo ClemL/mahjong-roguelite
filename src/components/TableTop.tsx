@@ -22,6 +22,7 @@ import { useAppearance } from "@/hooks/useAppearance";
 import { useSendLook } from "@/hooks/useTableLook";
 import { useElementSize } from "@/hooks/useElementSize";
 import { useFullscreen } from "@/hooks/useFullscreen";
+import { pane } from "@/hooks/oneScreen";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { type TabletDensity, type TabletDisplay, useTabletDisplay } from "@/hooks/useLocalSetting";
 import { TileFace } from "./TileView";
@@ -773,7 +774,8 @@ export function Felt({
       Math.round(POND_CAPACITY * DENSITY[display.density].capacity),
       ...view.players.map((p) => p.discards.length + (p.taken?.length ?? 0)),
     ),
-    scale: DENSITY[display.density].rack,
+    // Over the hand the felt is short, and what the racks take comes off the discards.
+    scale: DENSITY[display.density].rack * (pane() ? 0.8 : 1),
     // A hand turned face up at the end needs room on its rack too.
     revealed: bySeatAtPosition((seat) => {
       const p = view.players[seat];
@@ -1063,7 +1065,8 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
     setHost(el);
   }, []);
   const size = useElementSize(root);
-  const split = splitTable(size.width, size.height);
+  // Above the hand the felt needs the whole width, and the hand has the objectives already.
+  const split = pane() ? null : splitTable(size.width, size.height);
 
   return (
     <div

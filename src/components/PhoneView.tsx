@@ -27,6 +27,7 @@ import { useHandOrder } from "@/hooks/useHandOrder";
 import { useFlip } from "@/hooks/useFlip";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useDealIn } from "@/hooks/useDealIn";
+import { pane } from "@/hooks/oneScreen";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useTableLook } from "@/hooks/useTableLook";
 import { HelperButton, HelperPanel, sacredWaits } from "./HelperPanel";
@@ -228,9 +229,9 @@ export function PhoneView({
   // Face down for when the phone is set on the table or someone is looking
   // over — and at every deal, so a hand is turned up by its owner, not
   // shown to whoever is next to the phone when the tiles arrive.
-  const [hidden, setHidden] = useState(true);
+  const [hidden, setHidden] = useState(() => pane() === null);
   useEffect(() => {
-    setHidden(true);
+    setHidden(pane() === null);
   }, [view.handNumber]);
   const rootRef = useRef<HTMLDivElement>(null);
   const dealIn = useDealIn(view, seat, rootRef, hidden);
@@ -968,7 +969,7 @@ export function PhoneView({
               onRename={(next) => api.act({ type: "rename", name: next })}
               busy={api.busy}
               error={api.error}
-              onLeave={() => void api.leave()}
+              onLeave={pane() ? undefined : () => void api.leave()}
             />
           </SettingsMenu>
         ) : null}
