@@ -593,11 +593,15 @@
 
 /* All eight rounds in one row, with the count beside them. */
 :is(.side__run, .phone-summary__run) .run-track {
+  flex: 1;
+  min-width: 0;
   gap: 4px;
 }
 
 :is(.side__run, .phone-summary__run) .run-track__round {
-  width: 24px;
+  /* Narrow enough to stay in the row beside a wide font's count, and wider where there is room. */
+  flex: 1 0 18px;
+  max-width: 28px;
   height: 26px;
 }
 

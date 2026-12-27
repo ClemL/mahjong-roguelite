@@ -117,10 +117,17 @@ for (const [round, chapter, seated, title] of [
       await meet.getByRole("button", { name: line < count ? "Next" : "Play" }).click();
     }
     await expect(meet).toBeHidden();
-    // Every round of the run on one line of the side panel.
-    const track = await page.getByRole("list", { name: "Rounds of this run" }).first().getByRole("listitem").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
-    expect(track).toHaveLength(8);
-    expect(new Set(track).size).toBe(1);
+    // Every round of the run on one line of the side panel, whatever the font and the text size make of the count beside it.
+    for (const scale of ["1", "1.3"]) {
+      const track = await page.getByRole("list", { name: "Rounds of this run" }).first().evaluate((list, value) => {
+        document.documentElement.style.setProperty("--text-scale", value);
+        const tops = [...list.children].map((el) => el.getBoundingClientRect().top);
+        document.documentElement.style.removeProperty("--text-scale");
+        return tops;
+      }, scale);
+      expect(track).toHaveLength(8);
+      expect(new Set(track).size, `text at ${scale}`).toBe(1);
+    }
     // What the round changed is said in words on both screens, and the phone keeps its hand clear of the longest list.
     await inRound(kris.page, chapter, [...seated]);
     for (const p of [page, kris.page]) {
