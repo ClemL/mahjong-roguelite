@@ -44,7 +44,8 @@ These apply to every request in this repo.
 A solo roguelite on Hong Kong old-style mahjong: a tablet acts as the table, one phone holds the
 player's hand, held sideways, and the computer plays the other three seats. A run is a series of
 rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
-Every round asks for one more objective; missing one ends the run, and clearing four wins it. Between
+Round 1 asks for three objectives; every later round raises two of them, or adds one and raises another.
+Missing one ends the run, and clearing six, the length of a story, wins it. Between
 rounds the chips a cleared round was finished with buy upgrades that last for the run; there are none on
 the account yet. Next.js App Router, deployed to Vercel.
 
@@ -84,7 +85,8 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   sound.ts         Web Audio cues, synthesised at runtime
   objectives.ts    What a round asks for, by round, and where each stands
   run.ts           A run: its rounds, how one is judged, its purse and shop, what is kept of it
-  opponents.ts     The twelve opponents, what each says, and who sits down when
+  opponents.ts     The twelve opponents and what each says about the play
+  story.ts         The storylines: who sits down each round, in what form, and what they say to each other
   banter.ts        What is said about a change at the table, from two views of it
   upgrades.ts      What the shop sells: each upgrade's price and when it adds faan
   room.ts          The table: the player's seat, draining, redaction (pure)
@@ -142,7 +144,7 @@ public/updates.txt Changelog, oldest first
 * **Devices hold sealed handles, never credentials.** `src/server/seal.ts` seals the database's address
   and token, the seat and the player's id. Neither those, the `start-redis` idempotency key nor a seed
   may reach a browser. The QR ticket rides in the URL fragment (`/play#t=…`).
-* **Objective targets need measured pass rates.** They are in `TARGETS` in `objectives.ts`; simulate a
+* **Objective targets need measured pass rates.** They are in `STEPS` in `objectives.ts`; simulate a
   few hundred rounds with the computer in the player's chair and state the rates in the PR and the README.
 * **An upgrade is one entry in `upgrades.ts`:** a price, words, and a pure function from the winning hand to
   the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
@@ -152,8 +154,12 @@ public/updates.txt Changelog, oldest first
   does not depend on who sits down. A line is at most 90 characters, never hurries the player, and says
   nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the
   tablet and the phone agree.
-* **Opponents change by round, in looks only.** `drawOpponents` gives each a `form`: none, `furnace`, `neon`, then `demon` for a boss who
-  was never upgraded in that run. A form is named in words in the introduction, and has one picture whatever the portrait style.
+* **The player is silent, and a story is data.** `story.ts` holds each story's scenes; the opponents talk to each
+  other, and nothing offers the player a line or a choice. A story turns on a `RoundRecord`, so where a run is in it is
+  worked out and never stored. The tests hold every path to the rules: six rounds, no table of three twice, no upgrade
+  undone, and a last boss who was never upgraded. Measure a new turn's split with and without the shop, or one side is never seen.
+* **Opponents change through the story, in looks only.** Each `Rival` has a `form`: none, `furnace`, `neon`, or `demon` for the boss.
+  A form is named in words in the introduction, and has one picture whatever the portrait style.
 * **Portraits are generated.** Change `scripts/portraits`, run `render.mjs`, look at the result (`--sheet out.png`
   puts them side by side, `--pixels out.png` the sprites) and commit `public/opponents`; never edit a picture. No two
   characters share a pose, a camera angle or a palette. `<Portrait>` names every

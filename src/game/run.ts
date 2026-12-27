@@ -5,8 +5,8 @@
  * and it ends when the deal comes back to them, so each of the four seats has
  * dealt once — more hands than four, since East winning keeps the deal. Each
  * round is an engine game of its own, one wind long: chips, hand numbers and
- * counts start afresh, and so do the objectives, one more than the round
- * before. Missing any ends the run.
+ * counts start afresh. The objectives do not: each round takes the last one's
+ * and raises two, or adds one and raises another. Missing any ends the run.
  *
  * The chips a cleared round is finished with go into the player's purse, to be
  * spent in the shop that is open until the next round is dealt. What it sells
@@ -15,12 +15,13 @@
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
+import { type Chapter, STORY_ROUNDS, chapterOf } from "./story";
 import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
 import { type Seat, WINDS } from "./tiles";
 import { UPGRADES, type UpgradeId, drawOffers } from "./upgrades";
 
-/** Clearing this many rounds wins the run. It can be carried on past that for as long as it lasts. */
-export const ROUNDS_TO_WIN = 4;
+/** Clearing this many rounds, a whole story, wins the run. It can be carried on past that for as long as it lasts. */
+export const ROUNDS_TO_WIN = STORY_ROUNDS;
 
 /**
  * `cleared` is between rounds, waiting for the next to be dealt. `lost` is an
@@ -37,6 +38,11 @@ export interface RoundRecord {
   wins: number;
   bestFaan: number;
   chips: number;
+  /** What the story turns on. Missing from rounds settled before there was one. */
+  selfDrawn?: number;
+  eastWins?: number;
+  /** Winning tiles thrown to somebody else. */
+  thrown?: number;
 }
 
 export interface Run {
@@ -67,6 +73,8 @@ export interface RunView {
   id: string;
   round: number;
   roundsToWin: number;
+  /** Where its story is, or null once it has been told. */
+  chapter: Chapter | null;
   status: RunStatus;
   /** All of the rounds it takes have been cleared, however the run ends after that. */
   won: boolean;
@@ -139,6 +147,9 @@ function record(run: Run, seat: Seat, state: GameState, stats: GameStats, cleare
     wins: wins.length,
     bestFaan: Math.max(0, ...wins.map((w) => w.faan)),
     chips: STARTING_CHIPS + state.scores[seat],
+    selfDrawn: wins.filter((w) => w.selfDrawn).length,
+    eastWins: state.history.filter((h) => h.dealer === seat).flatMap((h) => winsOf(h, seat)).length,
+    thrown: state.history.filter((h) => h.type === "win" && h.from === seat).length,
   };
 }
 
@@ -174,7 +185,7 @@ export function nextRound(run: Run): void {
   run.round += 1;
   run.status = "playing";
   run.offers = [];
-  run.objectives = drawObjectives(run.seed, run.round);
+  run.objectives = drawObjectives(run.seed, run.round, run.objectives);
 }
 
 export function abandonRun(run: Run, seat: Seat, state: GameState, stats: GameStats, now: number): void {
@@ -190,6 +201,7 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     id: run.id,
     round: run.round,
     roundsToWin: ROUNDS_TO_WIN,
+    chapter: chapterOf(run),
     status: run.status,
     won: runWon(run),
     objectives: settled?.objectives ?? progress(run, seat, state, stats, false),

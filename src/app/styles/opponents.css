@@ -293,6 +293,12 @@
   color: #cdbfb0;
 }
 
+.meet__story {
+  display: block;
+  font-weight: 700;
+  color: #fbf1dc;
+}
+
 /* ------------------------------------------------------- choosing a style -- */
 
 .portrait-choice {

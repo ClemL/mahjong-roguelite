@@ -91,8 +91,8 @@ export function StartPage() {
           <span>麻雀</span>Mahjong Roguelite
         </h1>
         <p className="bench__lead">
-          Hong Kong old-style mahjong, played alone as a run: clear four rounds, each with one more objective
-          than the last. A tablet in the middle is the table and your phone holds your hand. The computer plays
+          Hong Kong old-style mahjong, played alone as a run: clear six rounds, each asking more
+          than the last, while the other players’ story plays out around you. A tablet in the middle is the table and your phone holds your hand. The computer plays
           the other three seats.
         </p>
 

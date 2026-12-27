@@ -3,13 +3,15 @@ import { type GameState, type HandRecord, createGame } from "../engine";
 import { emptyStats } from "../gameStats";
 import {
   OBJECTIVE_KINDS,
+  OPENING_OBJECTIVES,
+  type Objective,
   type ObjectiveKind,
-  TARGETS,
+  STEPS,
   drawObjectives,
   measure,
-  objectiveCount,
+  objectiveShort,
   objectiveTitle,
-  targetFor,
+  raised,
   winsOf,
 } from "../objectives";
 import type { Seat } from "../tiles";
@@ -37,49 +39,78 @@ function round(history: HandRecord[] = [], scores = [0, 0, 0, 0]): GameState {
 const at = (kind: ObjectiveKind, target: number, state: GameState, over = false, stats = emptyStats()) =>
   measure({ kind, target }, 0, state, stats, over);
 
+/** The objectives of a run's first rounds, each drawn from the last. */
+function ladder(seed: number, rounds: number): Objective[][] {
+  const all = [drawObjectives(seed, 1)];
+  for (let round = 2; round <= rounds; round += 1) all.push(drawObjectives(seed, round, all[all.length - 1]));
+  return all;
+}
+
+const FEWER = new Set<ObjectiveKind>(["safeHands", "place"]);
+const harder = (kind: ObjectiveKind, from: number, to: number) => (FEWER.has(kind) ? to < from : to > from);
+
 describe("drawing a round's objectives", () => {
-  it("asks for one more each round, never two of a kind, until there are no more kinds", () => {
-    for (let seed = 1; seed <= 200; seed += 1) {
-      for (let round = 1; round <= 10; round += 1) {
-        const drawn = drawObjectives(seed, round);
-        expect(drawn).toHaveLength(Math.min(round, OBJECTIVE_KINDS.length));
-        expect(drawn).toHaveLength(objectiveCount(round));
-        expect(new Set(drawn.map((o) => o.kind)).size).toBe(drawn.length);
-        for (const o of drawn) expect(o.target).toBe(targetFor(o.kind, round));
+  it("opens on three, then raises two or adds one and raises another, for as long as a story lasts", () => {
+    const seen = { two: 0, added: 0 };
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const rounds = ladder(seed, 6);
+      expect(rounds[0]).toHaveLength(OPENING_OBJECTIVES);
+      expect(rounds[0].some((o) => o.change)).toBe(false);
+      for (let i = 1; i < rounds.length; i += 1) {
+        const [last, now] = [rounds[i - 1], rounds[i]];
+        const before = new Map(last.map((o) => [o.kind, o.target]));
+        const added = now.filter((o) => !before.has(o.kind));
+        const up = now.filter((o) => before.has(o.kind) && o.target !== before.get(o.kind));
+        expect(new Set(now.map((o) => o.kind)).size).toBe(now.length);
+        // Nothing is dropped, and nothing gets easier.
+        expect(now).toHaveLength(last.length + added.length);
+        for (const o of up) expect(harder(o.kind, before.get(o.kind)!, o.target)).toBe(true);
+        expect([added.length, up.length], `seed ${seed} round ${i + 1}`).toEqual(added.length ? [1, 1] : [0, 2]);
+        expect(now.filter((o) => o.change === "new")).toEqual(added);
+        expect(now.filter((o) => o.change === "up")).toEqual(up);
+        seen[added.length ? "added" : "two"] += 1;
       }
+    }
+    expect(seen.two).toBeGreaterThan(500);
+    expect(seen.added).toBeGreaterThan(500);
+  });
+
+  it("goes on past the story until there is nothing left to ask for", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const last = ladder(seed, 30)[29];
+      expect(last.map((o) => o.kind)).toEqual([...OBJECTIVE_KINDS]);
+      for (const o of last) expect(raised(o, 99)).toBeNull();
+      expect(last.some((o) => o.change)).toBe(false);
     }
   });
 
   it("asks the same of the same run, and other things of another", () => {
-    expect(drawObjectives(7, 3)).toEqual(drawObjectives(7, 3));
-    const asked = new Set(Array.from({ length: 40 }, (_, seed) => JSON.stringify(drawObjectives(seed, 3))));
-    expect(asked.size).toBeGreaterThan(5);
+    expect(ladder(7, 6)).toEqual(ladder(7, 6));
+    expect(new Set(Array.from({ length: 40 }, (_, seed) => JSON.stringify(ladder(seed, 1)))).size).toBeGreaterThan(5);
   });
 
-  it("asks for at most one of the two that come down to luck before round 5", () => {
-    for (let seed = 1; seed <= 300; seed += 1) {
-      for (let round = 1; round < 5; round += 1) {
-        const kinds = drawObjectives(seed, round).map((o) => o.kind);
-        expect(kinds.includes("selfDraw") && kinds.includes("eastWin")).toBe(false);
+  it("carries on from a run dealt before objectives carried over", () => {
+    const next = drawObjectives(3, 3, [{ kind: "chips", target: 80 }]);
+    expect(next).toHaveLength(2);
+    expect(next.find((o) => o.kind === "chips")!.target).toBe(85);
+  });
+
+  it("asks for at most one of the two that come down to luck before the story is over", () => {
+    for (let seed = 1; seed <= 300; seed += 1)
+      for (const round of ladder(seed, 6)) {
+        expect(round.filter((o) => o.kind === "selfDraw" || o.kind === "eastWin").length).toBeLessThan(2);
       }
-    }
   });
 
-  it("never asks for less in a later round", () => {
-    const easierWhenHigher = new Set<ObjectiveKind>(["safeHands", "place"]);
-    for (const kind of OBJECTIVE_KINDS) {
-      const targets = TARGETS[kind].filter((t): t is number => t !== null);
-      const sorted = [...targets].sort((a, b) => (easierWhenHigher.has(kind) ? b - a : a - b));
-      expect(targets, kind).toEqual(sorted);
-    }
-  });
-
-  it("puts every objective it can ask for in words", () => {
-    for (const kind of OBJECTIVE_KINDS) {
-      for (const target of TARGETS[kind]) {
-        if (target !== null) expect(objectiveTitle({ kind, target })).toMatch(/^[A-Z].*[a-z]$/);
-      }
-    }
+  it("has every step harder than the last and no sooner, and puts each in words", () => {
+    for (const kind of OBJECTIVE_KINDS)
+      STEPS[kind].forEach(([target, from], i) => {
+        expect(objectiveTitle({ kind, target })).toMatch(/^[A-Z].*[a-z]$/);
+        expect(objectiveShort({ kind, target }).length).toBeLessThanOrEqual(30);
+        if (i === 0) return;
+        expect(harder(kind, STEPS[kind][i - 1][0], target), kind).toBe(true);
+        expect(from, kind).toBeGreaterThanOrEqual(STEPS[kind][i - 1][1]);
+      });
   });
 });
 

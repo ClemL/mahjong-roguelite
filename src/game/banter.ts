@@ -9,6 +9,7 @@
 import type { LogEntry } from "./engine";
 import { type Form, type Moment, OPPONENTS, type Sign } from "./opponents";
 import type { RoomView } from "./room";
+import { type Line, type Scene, sceneOf } from "./story";
 import { type Seat, isHonor } from "./tiles";
 
 export interface Remark {
@@ -17,7 +18,8 @@ export interface Remark {
   seat: Seat;
   sign: Sign;
   form?: Form;
-  moment: Moment;
+  /** What it is about, or `story` for a line of the run's own. */
+  moment: Moment | "story";
   text: string;
 }
 
@@ -93,16 +95,34 @@ export function handRemark(view: RoomView): Remark | null {
     : say(view, anyone(view, about), "playerWin", about);
 }
 
-/** The best placed of the three has the last word on the round. A run given up gets none. */
+/** A line of the story, from whoever at the table has it. */
+function tell(view: RoomView, { sign, text }: Line, about: string | number): Remark[] {
+  const seat = RIVALS.find((s) => view.players[s].occupant.sign === sign);
+  if (seat === undefined || !view.run) return [];
+  const key = `${view.run.id}:${view.run.round}:story:${about}`;
+  return [{ key, seat, sign, form: view.players[seat].occupant.form, moment: "story", text }];
+}
+
+const sceneNow = (view: RoomView): Scene | null => (view.run?.chapter ? sceneOf(view.run.chapter) : null);
+
+/** The best placed of the three has the last word on the round, unless it was the last of a story. A run given up gets none. */
 export function roundRemark(view: RoomView): Remark | null {
   const { run } = view;
   if (!run || view.phase !== "gameOver" || (run.status !== "cleared" && run.status !== "lost")) return null;
+  const epilogue = run.status === "cleared" ? sceneNow(view)?.epilogue : undefined;
+  const [ending] = epilogue ? tell(view, epilogue, "epilogue") : [];
+  if (ending) return ending;
   const best = RIVALS.reduce((a, b) => (view.scores[b] > view.scores[a] ? b : a));
   return say(view, best, run.status === "cleared" ? "roundCleared" : "roundLost", "round");
 }
 
-/** The three introducing themselves, in the order they play after the player. */
-export function greetings(view: RoomView): Remark[] {
+/**
+ * What is said as a round opens: the story's next scene, between the three of
+ * them, or once it is told each introducing themselves in the order they play.
+ */
+export function openingLines(view: RoomView): Remark[] {
+  const scene = sceneNow(view);
+  if (scene) return scene.lines.flatMap((line, i) => tell(view, line, i));
   return RIVALS.flatMap((seat) => say(view, seat, "hello", "round") ?? []);
 }
 

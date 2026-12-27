@@ -31,6 +31,8 @@ export type ObjectiveKind = (typeof OBJECTIVE_KINDS)[number];
 export interface Objective {
   kind: ObjectiveKind;
   target: number;
+  /** What this round did to it: brought it in, or raised it. Neither, for one carried over as it was. */
+  change?: "new" | "up";
 }
 
 /** `open` can still go either way; `failed` cannot be put right this round. */
@@ -48,58 +50,78 @@ export interface ObjectiveProgress extends Objective {
   onTrack: boolean | null;
 }
 
+/** One step of an objective: what it asks, and the first round that may ask it. */
+type Step = readonly [target: number, from: number];
+
 /**
- * The target each kind sets, by round, staying on the last one past the end.
- * Null is a round it is not asked in: round 1 opens with something simple, and
- * the two that lean hardest on luck wait for round 3.
+ * Each kind, a step at a time. A run opens on three and raises them from round
+ * to round, so what a step waits for is what keeps a round from asking too much
+ * at once: the two that lean hardest on luck stay out until round 5.
  *
- * Balanced on 603 simulated rounds with the greedy computer in the player's
- * chair, which plays for nothing but its hand. It clears 86% of round 1s, then
- * the shares the README lists; someone playing towards the goals does better.
+ * Balanced on simulated rounds with the greedy computer in the player's chair,
+ * which plays for nothing but its hand. The README lists what it clears;
+ * someone playing towards the goals does better.
  */
-export const TARGETS: Record<ObjectiveKind, readonly (number | null)[]> = {
-  winHands: [1, 1, 1, 1, 2, 2, 3],
-  bigHand: [null, 2, 2, 3, 3, 3, 4],
-  selfDraw: [null, null, 1, 1, 1, 1, 2],
-  eastWin: [null, null, 1, 1, 1, 1, 2],
-  chips: [80, 90, 90, 95, 100, 105, 115],
-  claims: [3, 3, 4, 4, 5, 5, 6],
-  safeHands: [null, 2, 2, 2, 1, 1, 0],
-  place: [3, 3, 3, 2, 2, 2, 1],
+export const STEPS: Record<ObjectiveKind, readonly Step[]> = {
+  winHands: [[1, 1], [2, 4], [3, 7]],
+  bigHand: [[2, 3], [3, 6], [4, 8]],
+  selfDraw: [[1, 5], [2, 8]],
+  eastWin: [[1, 5], [2, 8]],
+  chips: [[70, 1], [75, 1], [80, 2], [85, 3], [90, 4], [95, 5], [100, 6], [105, 7], [110, 8]],
+  claims: [[2, 1], [3, 1], [4, 2], [5, 4], [6, 6], [7, 8]],
+  safeHands: [[4, 1], [3, 2], [2, 3], [1, 5], [0, 8]],
+  place: [[3, 1], [2, 5], [1, 8]],
 };
 
-/** Both come down to the luck of the draw, so a round asks for one of them until it has to ask for nearly everything. */
+/** Smaller is harder. */
+const FEWER: readonly ObjectiveKind[] = ["safeHands", "place"];
+
+/** Both come down to the luck of the draw, so a run has one of them until its story is over. */
 const LUCKY: readonly ObjectiveKind[] = ["selfDraw", "eastWin"];
-const LUCKY_TOGETHER_FROM = 5;
+const LUCKY_TOGETHER_FROM = 7;
 
-export function targetFor(kind: ObjectiveKind, round: number): number | null {
-  const steps = TARGETS[kind];
-  return steps[Math.min(Math.max(1, round), steps.length) - 1];
+/** How many objectives a run opens with. */
+export const OPENING_OBJECTIVES = 3;
+
+/** The next step up for an objective, or null if this round may not ask for more. */
+export function raised({ kind, target }: Objective, round: number): Objective | null {
+  const next = STEPS[kind].find(([t]) => (FEWER.includes(kind) ? t < target : t > target));
+  return next && next[1] <= round ? { kind, target: next[0], change: "up" } : null;
 }
 
-/** How many objectives a round sets: one more each round, until there are no more kinds to ask for. */
-export function objectiveCount(round: number): number {
-  return Math.min(Math.max(1, round), OBJECTIVE_KINDS.length);
-}
+// Listed in one order whatever order they were drawn in, so a round reads the same way each time.
+const inOrder = (list: Objective[]) =>
+  list.sort((a, b) => OBJECTIVE_KINDS.indexOf(a.kind) - OBJECTIVE_KINDS.indexOf(b.kind));
 
 /**
- * The objectives for a round of a run. Drawn from the run's own seed, so the
- * same run always asks the same things and another run asks others; never two
- * of a kind in one round.
+ * The objectives for a round of a run. Round 1 has three. Every later round
+ * takes the last one's and either raises two of them, or brings in a new one
+ * and raises another. Past the point where there is nothing left to raise or
+ * bring in, it does as much of that as it can.
+ *
+ * Drawn from the run's own seed, so the same run always asks the same things
+ * and another run asks others; never two of a kind in one round.
  */
-export function drawObjectives(seed: number, round: number): Objective[] {
+export function drawObjectives(seed: number, round: number, last: readonly Objective[] = []): Objective[] {
   const rng = createRng((seed ^ Math.imul(round, 0x9e3779b1)) >>> 0);
-  let pool = OBJECTIVE_KINDS.filter((kind) => targetFor(kind, round) !== null);
-  const drawn: Objective[] = [];
-  while (drawn.length < objectiveCount(round) && pool.length > 0) {
-    const kind = pool[Math.floor(rng.next() * pool.length)];
-    drawn.push({ kind, target: targetFor(kind, round)! });
-    pool = pool.filter(
-      (k) => k !== kind && !(round < LUCKY_TOGETHER_FROM && LUCKY.includes(kind) && LUCKY.includes(k)),
-    );
+  const take = <T>(from: T[]): T[] => from.splice(Math.floor(rng.next() * from.length), 1);
+  const has = (kind: ObjectiveKind) => last.some((o) => o.kind === kind);
+  const fresh = OBJECTIVE_KINDS.filter(
+    (kind) =>
+      !has(kind) &&
+      STEPS[kind][0][1] <= round &&
+      !(round < LUCKY_TOGETHER_FROM && LUCKY.includes(kind) && LUCKY.some(has)),
+  ).map((kind): Objective => ({ kind, target: STEPS[kind][0][0], change: "new" }));
+
+  if (last.length === 0) {
+    // Everything is new in round 1, so nothing needs to say so.
+    return inOrder(Array.from({ length: OPENING_OBJECTIVES }, () => take(fresh)[0]).map(({ kind, target }) => ({ kind, target })));
   }
-  // Listed in one order whatever order they were drawn in, so a round reads the same way each time.
-  return drawn.sort((a, b) => OBJECTIVE_KINDS.indexOf(a.kind) - OBJECTIVE_KINDS.indexOf(b.kind));
+  const higher = last.flatMap((o) => raised(o, round) ?? []);
+  const adds = fresh.length > 0 && (higher.length < 2 || rng.next() < 0.5);
+  const changed = [...(adds ? take(fresh) : take(higher)), ...take(higher)];
+  const kept = last.filter((o) => !changed.some((c) => c.kind === o.kind)).map(({ kind, target }) => ({ kind, target }));
+  return inOrder([...kept, ...changed]);
 }
 
 const PLACES = ["", "first", "first or second", "third or better"];
@@ -125,6 +147,28 @@ export function objectiveTitle({ kind, target }: Objective): string {
         : `Throw no more than ${target} winning tiles`;
     case "place":
       return `Finish the round ${PLACES[target] ?? `${target}th or better`} on chips`;
+  }
+}
+
+/** The same in a few words, for the strip over a phone's hand, where six of them have to fit. */
+export function objectiveShort({ kind, target }: Objective): string {
+  switch (kind) {
+    case "winHands":
+      return `Win ${target} hand${target === 1 ? "" : "s"}`;
+    case "bigHand":
+      return `Win with ${target}+ faan`;
+    case "selfDraw":
+      return target === 1 ? "Win on your own draw" : `${target} wins on your own draw`;
+    case "eastWin":
+      return target === 1 ? "Win as East" : `${target} wins as East`;
+    case "chips":
+      return `End on ${target}+ chips`;
+    case "claims":
+      return `Claim ${target} sets`;
+    case "safeHands":
+      return target === 0 ? "Throw no winning tile" : `Throw ${target} winning tile${target === 1 ? "" : "s"} at most`;
+    case "place":
+      return `End ${["", "1st", "1st or 2nd", "3rd or better"][target] ?? `${target}th or better`}`;
   }
 }
 

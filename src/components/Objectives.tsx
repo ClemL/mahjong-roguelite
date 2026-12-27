@@ -1,6 +1,6 @@
 "use client";
 
-import type { ObjectiveProgress } from "@/game/objectives";
+import { type ObjectiveProgress, objectiveShort } from "@/game/objectives";
 import type { RunView } from "@/game/run";
 import type { Progress } from "@/server/progress";
 import { objectivesMet } from "./runText";
@@ -10,6 +10,9 @@ const STATE: Record<ObjectiveProgress["status"], { mark: string; word: string }>
   failed: { mark: "✕", word: "Missed" },
   open: { mark: "", word: "To do" },
 };
+
+/** What the round did to one, said until it is settled. */
+const CHANGE = { new: "New", up: "Raised" };
 
 /** Settled at the end of the round, and good as things stand. */
 const holding = (o: ObjectiveProgress) => o.status === "open" && o.onTrack === true;
@@ -24,7 +27,7 @@ export function ObjectiveList({
   compact = false,
 }: {
   objectives: readonly ObjectiveProgress[];
-  /** One line each, for the space over a phone's hand. */
+  /** In a few words each, side by side, for the space over a phone's hand. */
   compact?: boolean;
 }) {
   return (
@@ -35,7 +38,10 @@ export function ObjectiveList({
             {STATE[o.status].mark}
           </span>
           <span className="objective__text">
-            <span className="objective__title">{o.title}</span>
+            <span className="objective__title">
+              {compact ? objectiveShort(o) : o.title}
+              {o.change && o.status === "open" ? <span className="objective__change">{CHANGE[o.change]}</span> : null}
+            </span>
             <span className="objective__progress">{o.progress}</span>
           </span>
           <span className="objective__state">{holding(o) ? "On track" : STATE[o.status].word}</span>

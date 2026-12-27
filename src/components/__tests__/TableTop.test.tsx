@@ -431,7 +431,7 @@ describe("TableTop", () => {
     expect(container.querySelector(".tabletop__bar")).toBeNull();
 
     const side = within(screen.getByRole("complementary", { name: /^The run/ }));
-    expect(side.getByText(`Round 1 of 4 · hand ${view.handNumber}`)).toBeTruthy();
+    expect(side.getByText(`Round 1 of 6 · hand ${view.handNumber}`)).toBeTruthy();
     expect(side.getByText(/East wind · Kris deals, 1 of 4/)).toBeTruthy();
     expect(side.getByText(new RegExp(`${view.wallCount} tiles left`))).toBeTruthy();
     // Every seat's chips, a place each, and the rules a win is paid under.

@@ -1,16 +1,13 @@
 /**
  * Who sits across the table: twelve opponents, one for each sign of the
- * zodiac, three to a round. A winning run is four rounds, so it meets every one
- * of them once.
+ * zodiac. Which three sit down in a round, and what has become of them by then,
+ * is in `story.ts`; what each says about the play is here.
  *
- * They change as a run goes on: a first mechanical upgrade, a second, and a
- * demon for a boss, who is always somebody who was given neither.
- *
- * They differ in what they say and how they look, not in how they play: the objectives' pass
- * rates were measured against three of the same computer. No line may hurry the
- * player, who is never on a clock, or let on anything the table cannot see.
+ * They differ in what they say and how they look, not in how they play: the
+ * objectives' pass rates were measured against three of the same computer. No
+ * line may hurry the player, who is never on a clock, or let on anything the
+ * table cannot see.
  */
-import { createRng, shuffle } from "./rng";
 
 /** In the order of the years. */
 export const SIGNS = [
@@ -40,7 +37,7 @@ export const FORM_LABELS: Record<Form, string> = {
   demon: "Boss · Demon",
 };
 
-/** Somebody at the table: who, and what they have become. Nothing, in the first round. */
+/** Somebody at the table: who, and what they have become. No form, as they were born. */
 export interface Rival {
   sign: Sign;
   form?: Form;
@@ -314,39 +311,3 @@ export const OPPONENTS: Record<Sign, Opponent> = {
     },
   },
 };
-
-/** Rounds it takes to have met everyone. */
-const CYCLE = SIGNS.length / 3;
-
-/** What those met in each of the first four rounds have been fitted with. */
-const UPGRADE_BY_ROUND: readonly (Form | undefined)[] = [undefined, "furnace", "neon", "neon"];
-
-/** Everyone in the order this stretch of the run meets them. The stream is its own, so it moves neither the deals nor the objectives. */
-function order(seed: number, cycle: number): Sign[] {
-  return shuffle([...SIGNS], createRng((seed ^ Math.imul(cycle + 1, 0x51ed270b)) >>> 0));
-}
-
-/**
- * The three at the table this round, for seats 1 to 3. Everyone is met once
- * before anyone is met again, however long the run is carried on.
- *
- * Round 1 is as they were, round 2 has the first upgrade and round 3 the
- * second. From round 4, the last of a winning run, two with the second upgrade
- * sit down with a boss, who speaks last.
- */
-export function drawOpponents(seed: number, round: number): [Rival, Rival, Rival] {
-  const cycle = Math.floor((round - 1) / CYCLE);
-  const at = (round - 1) % CYCLE;
-  const first = order(seed, 0);
-  if (cycle === 0) {
-    const [a, b, c] = first.slice(at * 3, at * 3 + 3);
-    const form = UPGRADE_BY_ROUND[at];
-    return [{ sign: a, form }, { sign: b, form }, { sign: c, form: at === CYCLE - 1 ? "demon" : form }];
-  }
-  // Four came through the first four rounds with no machinery in them: round 1's three and its boss. One boss a round.
-  const spared = [...first.slice(0, 3), first[first.length - 1]];
-  const again = order(seed, cycle);
-  const boss = again.filter((sign) => spared.includes(sign))[at];
-  const [a, b] = again.filter((sign) => !spared.includes(sign)).slice(at * 2, at * 2 + 2);
-  return [{ sign: a, form: "neon" }, { sign: b, form: "neon" }, { sign: boss, form: "demon" }];
-}

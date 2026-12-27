@@ -50,7 +50,7 @@ export function JoinCode({ view }: { view: DeviceView }) {
 
 const STEPS = [
   "A run is rounds of one wind each. You open every round as East, and it ends when the deal comes back to you.",
-  "Every round sets objectives, one more than the round before. Meet all of them to go on.",
+  "Round 1 sets three objectives. Every round after raises two, or adds one and raises another. Meet all of them to go on.",
   `Miss one and the run is over. Clear ${ROUNDS_TO_WIN} rounds to win it.`,
 ];
 

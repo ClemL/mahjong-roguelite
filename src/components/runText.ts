@@ -23,19 +23,19 @@ export function runHeadline(run: RunView): RunHeadline {
   const beyond = run.round > run.roundsToWin;
   if (run.status === "cleared") {
     if (run.round === run.roundsToWin) {
-      return { title: "Run won", detail: "All four rounds cleared. You can carry on for as long as you last, or stop here." };
+      return { title: "Run won", detail: "Every round cleared, and the story told. You can carry on for as long as you last, or stop here." };
     }
     return {
       title: `Round ${run.round} cleared`,
       detail: beyond
         ? "The run is already won. The next round asks for more."
-        : `${run.roundsToWin - run.round} to go. The next round has one more objective.`,
+        : `${run.roundsToWin - run.round} to go. The next round raises two objectives, or adds one and raises another.`,
     };
   }
   if (run.status === "abandoned") {
     return {
       title: run.won ? "Run won" : "Run given up",
-      detail: run.won ? "Stopped with all four rounds cleared." : `You stopped in round ${run.round}.`,
+      detail: run.won ? "Stopped with every round cleared." : `You stopped in round ${run.round}.`,
     };
   }
   return {

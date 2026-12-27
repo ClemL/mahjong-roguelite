@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chatter, greetings, handRemark } from "@/game/banter";
+import { chatter, handRemark, openingLines } from "@/game/banter";
 import { OPPONENTS } from "@/game/opponents";
 import { drain, nextMoveAt, play } from "@/game/room";
 import type { RoomView } from "@/game/room";
@@ -12,24 +12,32 @@ import { TableResult } from "../TableResult";
 import { NAMES, dealt, fakeApi, phoneView, playOut, sound, tableView } from "./fixtures";
 
 describe("meeting the opponents", () => {
-  it("introduces all three in turn, with their pictures, and leaves when the player is ready", () => {
+  it("tells the round's part of the story line by line, with each speaker's picture, and leaves when the player is ready", () => {
     const view = tableView(dealt());
     const { container } = render(<MeetOpponents view={view} on hidden={false} />);
-    const said = greetings(view);
+    const said = openingLines(view);
+    const sides = new Map<string, string>();
     said.forEach((r, i) => {
-      const dialog = within(screen.getByRole("dialog", { name: "Meet your opponents" }));
-      expect(dialog.getByText(NAMES[i + 1])).toBeTruthy();
+      const dialog = within(screen.getByRole("dialog", { name: /, part 1$/ }));
+      expect(dialog.getByText(OPPONENTS[r.sign].name)).toBeTruthy();
       expect(dialog.getByText(r.text)).toBeTruthy();
-      expect(container.querySelector(".meet__bust")!.getAttribute("data-sign")).toBe(r.sign);
-      fireEvent.click(dialog.getByRole("button", { name: i < 2 ? "Next" : "Play" }));
+      const bust = container.querySelector(".meet__bust")!;
+      expect(bust.getAttribute("data-sign")).toBe(r.sign);
+      // Nobody changes sides halfway through a conversation.
+      const side = bust.className.includes("--right") ? "right" : "left";
+      expect(sides.get(r.sign) ?? side).toBe(side);
+      sides.set(r.sign, side);
+      fireEvent.click(dialog.getByRole("button", { name: i < said.length - 1 ? "Next" : "Play" }));
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says what each has become, not only by color, and shows the rebuilt picture", () => {
     const room = dealt();
-    room.run!.round = 4;
+    room.run!.round = 7;
     const { container } = render(<MeetOpponents view={tableView(room)} on hidden={false} />);
+    // Past the story they introduce themselves.
+    expect(screen.getByRole("dialog", { name: "Meet your opponents" })).toBeTruthy();
     for (const [form, label, button] of [["neon", "Upgrade 2 · Neon", "Next"], ["neon", "Upgrade 2 · Neon", "Next"], ["demon", "Boss · Demon", "Play"]]) {
       expect(screen.getByText(label)).toBeTruthy();
       expect(container.querySelector(".meet__bust")!.getAttribute("style")).toContain(`/opponents/${form}/`);

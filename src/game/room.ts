@@ -49,7 +49,8 @@ import {
   runView,
   settleRound,
 } from "./run";
-import { OPPONENTS as CAST, type Form, type Sign, drawOpponents } from "./opponents";
+import { OPPONENTS as CAST, type Form, type Sign } from "./opponents";
+import { tableOf } from "./story";
 import { isUpgradeId } from "./upgrades";
 
 /** The player's chair: first to deal in every round, which is what makes them East. */
@@ -693,7 +694,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
   // Once a hand is settled every hand goes face up, as at a real table. A run
   // given up mid-hand has no result, and shows nothing it was not showing.
   const settled = (state.phase === "handOver" || state.phase === "gameOver") && state.result !== null;
-  const opponents = room.run ? drawOpponents(room.run.seed, room.run.round) : null;
+  const opponents = room.run ? tableOf(room.run) : null;
   const opponent = (seat: Seat): PublicPlayer["occupant"] => {
     const rival = opponents?.[seat - 1];
     // Until a run is dealt nobody has come to the table, and the seat goes by its wind.
