@@ -59,12 +59,25 @@ Three opponents a round, a different three each time: one for every sign of the
 zodiac, so a winning run meets all twelve once. Carried on past round 4, they
 come round again in another order.
 
-| | | |
-| --- | --- | --- |
-| 鼠 **Abacus Shu**, moneylender | 牛 **Old Niu**, smith of few words | 虎 **Marshal Hu**, boastful general |
-| 兔 **Lady Tu**, sweet and poisonous | 龍 **Prince Long**, bored royalty | 蛇 **Madam Shé**, keeper of secrets |
-| 馬 **Rider Ma**, reckless gambler | 羊 **Poet Yang**, dreamer | 猴 **Trickster Hou**, prankster |
-| 雞 **Maestro Ji**, vain performer | 狗 **Captain Gou**, earnest guard | 豬 **Uncle Zhu**, generous cook |
+They change as the run goes on:
+
+| Round | Who sits down |
+| :---: | --- |
+| 1 | Three as they are |
+| 2 | Three with the first upgrade, **Furnace** |
+| 3 | Three with the second, **Neon** |
+| 4 and on | Two in Neon and a boss, the **Demon** |
+
+The boss is always somebody the run never fitted with machinery: the fourth
+round's third opponent, and after that round 1's three and the same one again.
+
+| <img src="public/opponents/furnace/tiger.webp" width="180" alt="Marshal Hu with riveted iron arms, a lens for an eye and smokestacks"><br>**Furnace** | <img src="public/opponents/neon/monkey.webp" width="180" alt="Trickster Hou with a glowing visor, circuit arms and cables"><br>**Neon** | <img src="public/opponents/demon/ox.webp" width="180" alt="Old Niu cracked with fire, flames behind"><br>**Demon** |
+| :---: | :---: | :---: |
+
+| <img src="public/opponents/underworld/rat.webp" width="180" alt="Abacus Shu, the Rat"><br>鼠 **Abacus Shu**<br>moneylender | <img src="public/opponents/underworld/ox.webp" width="180" alt="Old Niu, the Ox"><br>牛 **Old Niu**<br>smith of few words | <img src="public/opponents/underworld/tiger.webp" width="180" alt="Marshal Hu, the Tiger"><br>虎 **Marshal Hu**<br>boastful general | <img src="public/opponents/underworld/rabbit.webp" width="180" alt="Lady Tu, the Rabbit"><br>兔 **Lady Tu**<br>sweet and poisonous |
+| :---: | :---: | :---: | :---: |
+| <img src="public/opponents/underworld/dragon.webp" width="180" alt="Prince Long, the Dragon"><br>龍 **Prince Long**<br>bored royalty | <img src="public/opponents/underworld/snake.webp" width="180" alt="Madam Shé, the Snake"><br>蛇 **Madam Shé**<br>keeper of secrets | <img src="public/opponents/underworld/horse.webp" width="180" alt="Rider Ma, the Horse"><br>馬 **Rider Ma**<br>reckless gambler | <img src="public/opponents/underworld/goat.webp" width="180" alt="Poet Yang, the Goat"><br>羊 **Poet Yang**<br>dreamer |
+| <img src="public/opponents/underworld/monkey.webp" width="180" alt="Trickster Hou, the Monkey"><br>猴 **Trickster Hou**<br>prankster | <img src="public/opponents/underworld/rooster.webp" width="180" alt="Maestro Ji, the Rooster"><br>雞 **Maestro Ji**<br>vain performer | <img src="public/opponents/underworld/dog.webp" width="180" alt="Captain Gou, the Dog"><br>狗 **Captain Gou**<br>earnest guard | <img src="public/opponents/underworld/pig.webp" width="180" alt="Uncle Zhu, the Pig"><br>豬 **Uncle Zhu**<br>generous cook |
 
 They introduce themselves on the tablet once a round has been dealt, until you
 throw a tile or tap through. During a hand they remark on a claim, a kong or now
@@ -72,15 +85,22 @@ and then a discard, in a bubble by their rack and at the top of the phone; both
 screens say the same thing. The hand's result and the round's end each carry a
 last word. **Table talk** in either device's settings turns it off there.
 
-They differ in what they say, not in how they play: all twelve are the Normal
-computer, which is what the pass rates below were measured against. Who sits
+They differ in what they say and how they look, not in how they play: all twelve,
+upgraded or not, are the Normal computer, which is what the pass rates below were measured against. Who sits
 down and what they say are in [`src/game/opponents.ts`](src/game/opponents.ts),
 and when in [`src/game/banter.ts`](src/game/banter.ts).
 
 The pictures come in four styles, under Settings › Look › Opponents: Underworld
-(the default), Lacquer, Woodblock and Ink wash. They are drawn by code in
-`scripts/portraits`, one drawing per character printed four ways, and committed
-to `public/opponents`. After changing a drawing:
+(the default), Lacquer, Woodblock and Ink wash. Racks, scores and chat bubbles
+use a pixel sprite instead, forty pixels square with a second frame to blink. All
+of them are drawn by code in `scripts/portraits`, one drawing per character
+printed five ways, and committed to `public/opponents`. The upgrades and the
+boss look the same in every style.
+
+| <img src="public/opponents/underworld/tiger.webp" width="180" alt="Marshal Hu in the Underworld style"><br>**Underworld** | <img src="public/opponents/lacquer/tiger.webp" width="180" alt="Marshal Hu in the Lacquer style"><br>**Lacquer** | <img src="public/opponents/woodblock/tiger.webp" width="180" alt="Marshal Hu in the Woodblock style"><br>**Woodblock** | <img src="public/opponents/inkwash/tiger.webp" width="180" alt="Marshal Hu in the Ink wash style"><br>**Ink wash** |
+| :---: | :---: | :---: | :---: |
+
+After changing a drawing:
 
 ```bash
 node scripts/portraits/render.mjs

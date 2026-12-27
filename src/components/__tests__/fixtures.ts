@@ -19,7 +19,7 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 
 /** Everyone at the first round of `dealt()`, the player first. */
-export const NAMES = ["Kris", ...drawOpponents(42, 1).map((sign) => OPPONENTS[sign].name)];
+export const NAMES = ["Kris", ...drawOpponents(42, 1).map(({ sign }) => OPPONENTS[sign].name)];
 
 export const MEMORY = { source: "memory", label: "memory", expires: null } as const;
 

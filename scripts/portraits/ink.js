@@ -9,6 +9,7 @@ let g; // the canvas being drawn on
 let S; // the style
 let K; // the character
 let seed = 1;
+let W = null; // how the head is turned, while one is being drawn
 /** Towards the light, in canvas space: high and to the right. */
 const LIGHT = [0.62, -0.78];
 
@@ -30,6 +31,8 @@ const alpha = (c, a) => `rgba(${rgb(c).join()},${a})`;
 // ------------------------------------------------------------------- curves --
 /** A smooth line through the points; a third value of 1 makes a point a corner. */
 function curve(pts, closed) {
+  if (W) pts = pts.map(W);
+  const T = S.tension ?? 1;
   const n = pts.length, out = [];
   const at = (i) => pts[(i + n) % n];
   const dir = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
@@ -42,7 +45,7 @@ function curve(pts, closed) {
     for (let s = 0; s < steps; s++) {
       const t = s / steps, t2 = t * t, t3 = t2 * t;
       const h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
-      out.push([0, 1].map((k) => h1 * a[k] + h2 * len * ta[k] + h3 * b[k] + h4 * len * tb[k]));
+      out.push([0, 1].map((k) => h1 * a[k] + h2 * T * len * ta[k] + h3 * b[k] + h4 * T * len * tb[k]));
     }
   }
   if (!closed) out.push(pts[n - 1].slice(0, 2));
@@ -60,9 +63,32 @@ const move = (pts, x, y, s = 1, r = 0) => {
 };
 const mirror = (pts, cx = 0) => pts.map(([x, y, k]) => [2 * cx - x, y, k]).reverse();
 /** Work in a space of its own: a head, a hand. */
-function at(x, y, s, r, draw) {
-  g.save(); g.translate(x, y); g.rotate(r); g.scale(s, s); draw(); g.restore();
+function at(x, y, s, r, draw, flip) {
+  // Something small on a turned head moves with it, and is flat enough not to turn itself.
+  const turned = W;
+  if (W) [x, y] = W([x, y]);
+  W = null;
+  g.save(); g.translate(x, y); g.rotate(r); g.scale(flip ? -s : s, s); draw(); g.restore();
+  W = turned;
 }
+/**
+ * A head drawn face on, seen from somewhere else: its points are laid over an
+ * egg with a muzzle on it, the egg is turned, and what is nearer comes out larger.
+ */
+function turning({ yaw = 0, pitch = 0, muzzle = [0, 100, 90, 80, 90], R = 200 }) {
+  if (!yaw && !pitch) return null;
+  const [ca, sa, cb, sb] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+  const [mx, my, mw, mh, out] = muzzle;
+  return ([x, y, k]) => {
+    const q = Math.max(0, 1 - (x / R) ** 2 - (y / (R * 1.15)) ** 2);
+    const z = R * 0.95 * Math.pow(q, 0.75) + out * Math.exp(-(((x - mx) / mw) ** 2) - ((y - my) / mh) ** 2);
+    const x1 = x * ca + z * sa, z1 = z * ca - x * sa, y1 = y * cb + z1 * sb, z2 = z1 * cb - y * sb;
+    const f = 1 / (1 - z2 / 1500);
+    return [x1 * f, y1 * f, k];
+  };
+}
+/** Where a point of the head is now, for marks made without a curve. */
+const on = (x, y) => (W ? W([x, y]).slice(0, 2) : [x, y]);
 /** The light as this space sees it, however it has been turned. */
 function light() {
   const m = g.getTransform(), l = Math.hypot(m.a, m.b) || 1;
@@ -114,10 +140,13 @@ const stripe = (pts, w, color) => {
  * round from behind.
  */
 function part(pts, color, o = {}) {
-  const l = o.raw ? pts : curve(pts, true);
+  const l = o.raw ? (W ? pts.map(W) : pts) : curve(pts, true);
   const p = pathOf(l), n = normals(l, true), [lx, ly] = light();
   const d = o.depth ?? 26;
-  const cast = (k, clip) => { const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000); h.addPath(pathOf(l.map(([x, y]) => [x + lx * k, y + ly * k]))); clip(h); };
+  const all = new Path2D(); all.rect(-3000, -3000, 6000, 6000);
+  // A folded outline crosses itself, and even-odd would light the overlap: rub the moved shape out of a full sheet instead.
+  const beyond = (dx, dy, clip) => layer(() => clip(all), () => { g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fill(pathOf(l.map(([x, y]) => [x + dx, y + dy]))); g.globalCompositeOperation = "source-over"; });
+  const cast = (k, clip) => { if (o.fold) return beyond(lx * k, ly * k, clip); const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000); h.addPath(pathOf(l.map(([x, y]) => [x + lx * k, y + ly * k]))); clip(h); };
   g.save();
   g.translate(S.slip, S.slip * 0.7);
   g.fillStyle = S.paint(color); g.fill(p);
@@ -131,9 +160,12 @@ function part(pts, color, o = {}) {
   if (o.under) o.under();
   if (!o.flat) {
     if (S.shade) cast(d, (h) => { g.fillStyle = S.shade(color); g.fill(h, "evenodd"); });
+    // A second step, narrower and hotter, so a big form turns in facets.
+    if (S.core) cast(d * 0.62, (h) => { g.fillStyle = S.core(color); g.fill(h, "evenodd"); });
     if (S.light && !o.dull) {
       // The lit edge, broken where the form turns.
       cast(-d * 0.42, (h) => { g.fillStyle = S.light(color); g.fill(h, "evenodd"); });
+      if (S.glint && d > 14) cast(-d * 0.15, (h) => { g.fillStyle = S.glint(color); g.fill(h, "evenodd"); });
     }
     const b = (o.black ?? 0.42) * d * S.black;
     if (b > 0) {
@@ -144,9 +176,12 @@ function part(pts, color, o = {}) {
   if (o.on) o.on();
   if (S.rim && !o.flat && !o.norim) {
     // From behind and below, on the side the light does not reach.
-    const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000);
-    h.addPath(pathOf(l.map(([x, y]) => [x + S.rimWidth, y + S.rimWidth * 0.25])));
-    g.fillStyle = S.rim(); g.fill(h, "evenodd");
+    if (o.fold) beyond(S.rimWidth, S.rimWidth * 0.25, (h) => { g.fillStyle = S.rim(); g.fill(h); });
+    else {
+      const h = new Path2D(); h.rect(-3000, -3000, 6000, 6000);
+      h.addPath(pathOf(l.map(([x, y]) => [x + S.rimWidth, y + S.rimWidth * 0.25])));
+      g.fillStyle = S.rim(); g.fill(h, "evenodd");
+    }
   }
   g.restore();
   if (o.line === 0) return;
@@ -182,6 +217,7 @@ function drop(pts, much = 1) {
 
 /** An outline broken into tufts: swept points for fur and feathers, round ones for wool. */
 function tufts(pts, size, step, o = {}) {
+  const turned = W; W = null; // the piece is turned when it is drawn
   const l = curve(pts, true), n = normals(l, true), out = [];
   let run = 0, k = 0;
   for (let i = 0; i < l.length; i++) {
@@ -194,6 +230,7 @@ function tufts(pts, size, step, o = {}) {
     if (o.round) out.push(k % 2 ? [l[i][0] + nx * a, l[i][1] + ny * a] : [l[i][0], l[i][1], 1]);
     else out.push(k % 2 ? [l[i][0] + nx * a - ny * a * sw, l[i][1] + ny * a + nx * a * sw, 1] : [l[i][0], l[i][1]]);
   }
+  W = turned;
   return out;
 }
 const oval = (x, y, rx, ry, r = 0) => move(Array.from({ length: 10 }, (_, i) => [rx * Math.cos((i * Math.PI) / 5), ry * Math.sin((i * Math.PI) / 5)]), x, y, 1, r);
@@ -204,10 +241,18 @@ const lock = (x, y, w, len, r, bend = 0.3) => move([[-w / 2, 0], [-w * 0.45 + le
 const wisp = (x, y, w, len, r, bend = 0.3) => move([[-w * 0.5, 8], [-w * 0.52 + len * bend * 0.16, -len * 0.32], [-w * 0.16 + len * bend * 0.62, -len * 0.68], [len * bend * 0.55, -len, 1], [w * 0.3 + len * bend * 0.92, -len * 0.62], [w * 0.52 + len * bend * 0.42, -len * 0.26], [w * 0.5, 8]], x, y, 1, r);
 const wisps = (list, o = {}) => list.forEach(([x, y, w, len, r, bend, c]) => part(wisp(x, y, w, len, r, bend), c, { depth: 16, line: 7, ...o, on: () => line(wisp(x, y, w, len, r, bend).slice(1, 4).map(([a, b]) => [a + w * 0.3 * Math.cos(r), b + w * 0.3 * Math.sin(r)]), 5, { fine: true }) }));
 
+/** Where on the canvas a point of the head comes out. */
+const eyeAt = (x, y) => { const [a, b] = on(x, y), m = g.getTransform(); return [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]; };
 /** An eye under a heavy lid. `tilt` lowers the inner corner; `side` is -1 for the one on the left. */
 function eye(x, y, w, h, side, o = {}) {
+  S.seen?.push([x, y, w, h, side]);
+  if (S.evil && !S.eyes && S.evil.eye(x, y, w, h, side, o)) return;
+  if (S.eyes) return void S.eyes.push([...eyeAt(x, y), side, o.iris ?? K.acc]);
   const r = (o.tilt ?? 0.25) * -side;
+  // The far eye is narrower.
+  const wide = W ? Math.max(0.5, Math.min(1.1, (W([x + 12, y])[0] - W([x - 12, y])[0]) / 24)) : 1;
   at(x, y, 1, r, () => {
+    g.scale(wide, 1);
     const almond = [[-w, h * 0.1, 1], [-w * 0.45, -h * 0.8], [w * 0.2, -h * 0.85], [w, 0, 1], [w * 0.35, h * 0.75], [-w * 0.4, h * 0.7]];
     // The socket goes in first, black, and does most of the work.
     g.fillStyle = S.pool; g.fill(pathOf(curve(almond.map(([a, b, k]) => [a * 1.32, b * (b < 0 ? 1.75 : 1.35), k]), true)));

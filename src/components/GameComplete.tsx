@@ -76,7 +76,7 @@ export function GameComplete({
             <h2 className="result-sheet__title">{headline.title}</h2>
             <p className="result-sheet__subtitle">{headline.detail}</p>
           </div>
-          <Quote remark={remark} bust />
+          <Quote remark={remark} />
           <div className="result-sheet__head-actions">
             <button type="button" className="btn btn--ghost" onClick={onHide}>
               See the table

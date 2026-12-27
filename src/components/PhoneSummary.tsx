@@ -114,7 +114,7 @@ export function PhoneSummary({
                         {tileGlyph(seatWind(seat, view.dealer))}
                       </span>{" "}
                       {view.players[seat].occupant.sign ? (
-                        <Portrait sign={view.players[seat].occupant.sign} size="mini" className="phone-summary__face" />
+                        <Portrait sign={view.players[seat].occupant.sign} form={view.players[seat].occupant.form} size="pixel" className="phone-summary__face" />
                       ) : null}
                       {seat === you ? "You" : nameOf(seat)}
                     </th>

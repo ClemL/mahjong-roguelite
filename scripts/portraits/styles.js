@@ -3,17 +3,13 @@ const PAPER = "#ecdcb9";
 const STYLES = {
   // Saturated flats, hard shade, spotted blacks and a burning rim.
   underworld: {
-    line: 1.2, wobble: 0.18, black: 1.35, plane: 0.8, sink: 0.8, feather: true, rimWidth: 9, slip: 0,
+    line: 1.15, wobble: 0.22, black: 1.25, plane: 0.88, sink: 0.55, tension: 0.62, feather: true, rimWidth: 10, slip: 0,
     ink: "#0d0710", mark: "#120912", pool: "#140a16", poolHex: "#140a16",
     paint: (c) => c,
-    shade: (c) => mix(mix(c, K.shade, 0.5), "#1a0a20", 0.24),
-    light: (c) => mix(c, "#fff0c8", 0.34),
+    shade: (c) => mix(c, K.shade, 0.46),
+    core: (c) => mix(mix(c, K.shade, 0.7), "#12061a", 0.42),
+    light: (c) => mix(c, "#fff0c8", 0.3), glint: (c) => mix(c, "#fffdf0", 0.72),
     rim: () => K.rim, glow: (c) => c,
-    backdrop() {
-      const f = g.createRadialGradient(500, 470, 40, 500, 470, 470);
-      f.addColorStop(0, mix(K.bg, "#ffffff", 0.18)); f.addColorStop(0.62, K.bg); f.addColorStop(1, mix(K.bg, "#0d0710", 0.55));
-      disc(f, "#0d0710"); rays(alpha("#0d0710", 0.26)); flames(K.rim, "#0d0710");
-    },
   },
   // Black and vermilion lacquer, everything drawn in gold leaf.
   lacquer: {

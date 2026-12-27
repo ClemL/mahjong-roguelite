@@ -23,9 +23,33 @@
   --portrait: var(--portrait-inkwash);
 }
 
-.portrait--mini {
-  width: 38px;
+/* Forty pixels square, so it is shown at a multiple of that wherever there is room. */
+.portrait--pixel {
+  width: 40px;
   aspect-ratio: 1;
+  background: var(--sprite) 0 0 / 200% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: sprite-blink 4.6s steps(1) infinite;
+}
+
+/* Not all at once. */
+.portrait--pixel:is([data-sign="ox"], [data-sign="dragon"], [data-sign="goat"], [data-sign="dog"]) {
+  animation-duration: 5.9s;
+}
+
+.portrait--pixel:is([data-sign="tiger"], [data-sign="snake"], [data-sign="monkey"], [data-sign="pig"]) {
+  animation-duration: 7.1s;
+}
+
+@keyframes sprite-blink {
+  0%,
+  97%,
+  100% {
+    background-position: 0 0;
+  }
+  94% {
+    background-position: 100% 0;
+  }
 }
 
 .portrait--bust {
@@ -33,17 +57,18 @@
   aspect-ratio: 5 / 6;
 }
 
-.rack > .portrait--mini {
-  width: 44px;
-  margin-inline: -2px -4px;
+.rack > .portrait--pixel {
+  margin-inline: 0 -2px;
 }
 
-.side__who > .portrait--mini,
-.phone-summary__face.portrait--mini {
-  width: 24px;
+/* Under its own size a sprite is smoothed: dropping rows of pixels would cost it an eye. */
+.side__who > .portrait--pixel,
+.phone-summary__face.portrait--pixel {
+  width: 30px;
+  image-rendering: auto;
 }
 
-.phone-summary__face.portrait--mini {
+.phone-summary__face.portrait--pixel {
   margin-right: 4px;
   vertical-align: middle;
 }
@@ -66,8 +91,26 @@
   animation: toast-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
-.chat > .portrait--mini {
-  width: 46px;
+/* The speaker stands on the bubble's bottom edge, taller than it, and bobs while they talk. */
+.chat > .portrait--pixel {
+  width: 80px;
+  align-self: flex-end;
+  margin: -34px 0 -5px;
+  animation:
+    sprite-blink 3.1s steps(1) infinite,
+    sprite-talk 360ms steps(1) 5;
+}
+
+@keyframes sprite-talk {
+  50% {
+    translate: 0 2px;
+  }
+}
+
+/* On the phone the bubble hangs from the top edge, with nothing above it to stand up into. */
+.toasts .chat > .portrait--pixel {
+  width: 60px;
+  margin-top: 0;
 }
 
 .chat__text {
@@ -104,17 +147,8 @@
   max-width: 420px;
 }
 
-.quote > .portrait--mini {
-  width: 54px;
-}
-
-/* The head and shoulders, cut from the bust. */
-.quote > .portrait--bust {
-  width: 104px;
-  aspect-ratio: 1;
-  border-radius: 14px;
-  background-size: 134% auto;
-  background-position: 50% 30%;
+.quote > .portrait--pixel {
+  width: 80px;
 }
 
 /* --------------------------------------------------------- introductions -- */
@@ -130,9 +164,9 @@
 
 .meet__bust.portrait {
   position: absolute;
-  bottom: 13%;
+  bottom: 17%;
   width: auto;
-  height: 84%;
+  height: 82%;
 }
 
 .meet__bust--left {
@@ -169,7 +203,7 @@
   padding: 14px 20px 12px;
   border-radius: 4px 18px 4px 18px;
   background: rgba(16, 9, 20, 0.95);
-  border: 2px solid var(--gold);
+  border: 2px solid var(--form);
   box-shadow: 0 0 0 5px rgba(16, 9, 20, 0.95), 0 14px 40px rgba(0, 0, 0, 0.6);
   color: #fbf1dc;
   pointer-events: auto;
@@ -203,6 +237,34 @@
 .meet__title {
   font-size: calc(13px * var(--text-scale, 1));
   color: #cdbfb0;
+}
+
+/* What has been done to them, in words as well as in the frame. */
+.meet {
+  --form: var(--gold);
+}
+
+.meet[data-form="furnace"] {
+  --form: #ff8a3a;
+}
+
+.meet[data-form="neon"] {
+  --form: #ff6ee0;
+}
+
+.meet[data-form="demon"] {
+  --form: #ff6a4a;
+}
+
+.meet__form {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--form);
+  border-radius: 999px;
+  color: var(--form);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .meet__line {
@@ -245,6 +307,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .chat,
+  .chat > .portrait--pixel,
+  .portrait--pixel,
   .meet__bust {
     animation: none;
   }

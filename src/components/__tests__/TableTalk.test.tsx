@@ -26,6 +26,17 @@ describe("meeting the opponents", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("says what each has become, not only by color, and shows the rebuilt picture", () => {
+    const room = dealt();
+    room.run!.round = 4;
+    const { container } = render(<MeetOpponents view={tableView(room)} on hidden={false} />);
+    for (const [form, label, button] of [["neon", "Upgrade 2 · Neon", "Next"], ["neon", "Upgrade 2 · Neon", "Next"], ["demon", "Boss · Demon", "Play"]]) {
+      expect(screen.getByText(label)).toBeTruthy();
+      expect(container.querySelector(".meet__bust")!.getAttribute("style")).toContain(`/opponents/${form}/`);
+      fireEvent.click(screen.getByRole("button", { name: button }));
+    }
+  });
+
   it("can be skipped, gives way to the first tile thrown, comes back for a new round, and can be switched off", () => {
     const room = dealt();
     const view = tableView(room);
