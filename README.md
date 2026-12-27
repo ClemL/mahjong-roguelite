@@ -236,6 +236,10 @@ Of the rounds that were cleared, a story's first turn went the first way in
 a run and in its settings during one. It has four pages: how a run goes and what a
 round may ask, the rules with every pattern's faan, every upgrade at the price and
 odds this player gets, and the twelve characters. It gives away nothing of a story.
+An upgrade is written up once the player has bought it, and a character once they have sat
+down at a table with them, in any run; until then there is a price or an outline. Each run's
+saved summary lists both, so runs saved before that was kept count for nothing here. A tablet
+does not know who is playing until the run starts.
 Prices, targets and rules are read from the code that uses them; the words are in
 [`src/game/codex.ts`](src/game/codex.ts).
 

@@ -14,6 +14,9 @@ test("the codex opens on both screens, every page of it scrolls to its end, and 
     for (const name of TABS) {
       await codex.getByRole("tab", { name }).click();
       const body = codex.getByRole("tabpanel", { name });
+      // One round in: the three at the table are written up, and nothing has been bought.
+      if (name === "Characters") await expect(body.getByText("Not met yet")).toHaveCount(9);
+      if (name === "Upgrades") await expect(body.getByText(/^You have bought 0 of the/)).toBeVisible();
       await expect(body).toBeInViewport({ ratio: 0.95 });
       await expectNoSidewaysScroll(page);
       expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth), name).toBeLessThanOrEqual(1);
@@ -38,5 +41,13 @@ test("the codex opens on both screens, every page of it scrolls to its end, and 
   }
   // Back closed the codex alone: the settings it was opened from are still there.
   await expect(kris.page.getByRole("switch", { name: "Keep awake" })).toBeVisible();
+
+  // The start page knows the phone's player, and nobody on a tablet that is only ever the table.
+  for (const { page } of [table, kris]) {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Codex" }).click();
+    await page.getByRole("tab", { name: "Characters" }).click();
+    await expect(page.getByText("Not met yet")).toHaveCount(page === kris.page ? 9 : 12);
+  }
   await finish(table, kris);
 });

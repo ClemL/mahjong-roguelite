@@ -148,3 +148,4 @@
 2026-12-27T06:54:00Z - A run that starts with chips from achievements now opens on the shop, before round 1 is dealt, if they would buy anything in it
 2026-12-27T06:55:00Z - A run is now eight rounds. Each story has a new third round and another chapter further on, its two turns come after rounds 3 and 7, and the boss waits in round 8. Objectives are spaced out to match, and there is more to overhear in the parlor
 2026-12-27T06:56:00Z - A codex on both screens: how a run goes, the rules and what every hand is worth, every upgrade, and who the twelve characters are
+2026-12-27T07:19:00Z - The codex now fills in as you play: an upgrade is written up once you have bought it, and a character once you have sat down with them

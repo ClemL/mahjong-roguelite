@@ -1,9 +1,10 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { SEAT_HANDLE, TABLE_HANDLE, recall, remember } from "@/hooks/device";
+import { SEAT_HANDLE, TABLE_HANDLE, hasProfile, recall, remember } from "@/hooks/device";
 import { type AppearanceApi, useAppearance } from "@/hooks/useAppearance";
 import { type PhoneLayout, usePhoneLayout } from "@/hooks/usePhoneLayout";
+import { useProgress } from "@/hooks/useProgress";
 import { SUIT_PALETTES, THEMES, TILE_BACKS, TILE_BODIES, TILE_STYLES } from "@/game/appearance";
 import type { TileCode } from "@/game/tiles";
 import { Choice } from "./Choice";
@@ -38,7 +39,8 @@ export function StartPage() {
   const appearance = useAppearance();
   const [film, setFilm] = useState(false);
   // What this device was last doing, read once the page is in the browser.
-  const [held, setHeld] = useState({ table: false, seat: false });
+  const [held, setHeld] = useState({ table: false, seat: false, player: false });
+  const progress = useProgress(held.player);
   // Null until hydration is over: which tab opens depends on the screen and on
   // storage, and the phone layout is read from storage too, none of which the
   // server can see.
@@ -47,7 +49,7 @@ export function StartPage() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
-    setHeld({ table: recall(TABLE_HANDLE) !== null, seat: recall(SEAT_HANDLE) !== null });
+    setHeld({ table: recall(TABLE_HANDLE) !== null, seat: recall(SEAT_HANDLE) !== null, player: hasProfile() });
     let storedTab: string | null = null;
     try {
       storedTab = window.localStorage.getItem(TAB_KEY);
@@ -131,7 +133,7 @@ export function StartPage() {
             </svg>
             How to play
           </button>
-          <CodexButton className="bench__film" />
+          <CodexButton className="bench__film" found={progress?.past.found} />
         </div>
 
         <BuildFooter />

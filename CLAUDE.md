@@ -161,7 +161,8 @@ public/updates.txt Changelog, oldest first
   `opening`, nothing is dealt, and the view says `started: false`, so both screens are on their waiting pages. Ask
   `shopIsOpen` or `isUnderWay`, not for a status by name.
 * **The codex reads its numbers from the code.** A new rule, objective, upgrade or mechanic shows up in it, or gets a line in
-  `codex.ts`. It never says who is upgraded in a story or who the boss is.
+  `codex.ts`. It never says who is upgraded in a story or who the boss is. Upgrades and characters stay hidden until bought or met:
+  each run's summary lists them (`found`), and `RunView.found` adds them up.
 * **An achievement unlocks something small and never touches the table.** Starting chips go in the purse, since every
   round is scored from `STARTING_CHIPS` and the objectives read it. A new kind of unlock is a field of `Perks`; measure
   the pass rates with every achievement as well as with none.

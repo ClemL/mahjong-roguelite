@@ -147,7 +147,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
       <section className="phone-join__form">
         <div className="phone-join__bar">
           <h1 className="phone-join__title">{run ? "Before round 1" : `Seated as ${name}`}</h1>
-          <CodexButton config={view.config} run={view.run} />
+          <CodexButton config={view.config} run={view.run} found={progress?.past.found} />
           <SettingsMenu>
             <PhoneSettings
               sound={sound}

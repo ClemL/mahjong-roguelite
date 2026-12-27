@@ -42,6 +42,11 @@ function uuid(): string {
 
 let unsaved: string | null = null;
 
+/** Whether anybody has played on this device. Asking makes nobody up, so a tablet that is only ever the table stays nobody. */
+export function hasProfile(): boolean {
+  return (recall(PROFILE) ?? unsaved) !== null;
+}
+
 /** This phone's player, made up the first time it is asked for. */
 export function profileId(): string {
   const stored = recall(PROFILE) ?? unsaved;

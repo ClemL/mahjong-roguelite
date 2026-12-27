@@ -212,7 +212,10 @@ describe("the player's progress", () => {
     const { phone } = await seated(profile);
     await act(phone, { type: "start" });
     await act(phone, { type: "giveUp" });
-    expect((await readProgress(profile)).recent).toMatchObject([{ outcome: "abandoned", roundsCleared: 0 }]);
+    const after = await readProgress(profile);
+    expect(after.recent).toMatchObject([{ outcome: "abandoned", roundsCleared: 0 }]);
+    // Whoever sat down is met, however soon the run was given up.
+    expect(after.past.found).toMatchObject({ met: [expect.any(String), expect.any(String), expect.any(String)], bought: [] });
   });
 
   it("never holds the table up when it cannot be saved, and is saved with the next step", async () => {

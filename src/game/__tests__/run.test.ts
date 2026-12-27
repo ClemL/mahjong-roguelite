@@ -21,6 +21,7 @@ import {
   summarize,
   totals,
 } from "../run";
+import { tableOf } from "../story";
 import { type Seat, seatWind } from "../tiles";
 import { UPGRADES } from "../upgrades";
 
@@ -292,11 +293,50 @@ describe("what achievements give a run", () => {
 
   it("counts what older runs show they did, though nothing was kept of it then", () => {
     const base = summarize(newRun(1, null, 0));
-    const { achievements: _, ...before } = { ...base, handsWon: 12, bestFaan: 8, roundsCleared: 4 };
-    expect(pastOf([])).toEqual(past());
-    expect(pastOf([before])).toEqual({ earned: ["offTheMark", "bigFish", "whale", "halfway"], roundsCleared: 4, handsWon: 12 });
+    const { achievements: _, found: __, ...before } = { ...base, handsWon: 12, bestFaan: 8, roundsCleared: 4 };
+    expect(pastOf([])).toEqual({ ...past(), found: { met: [], bought: [] } });
+    expect(pastOf([before])).toEqual({ earned: ["offTheMark", "bigFish", "whale", "halfway"], roundsCleared: 4, handsWon: 12, found: { met: [], bought: [] } });
     expect(pastOf([before, { ...base, achievements: ["kongGong"] }, { ...before, id: "c" }, { ...before, id: "d" }]).earned).toEqual([
       "offTheMark", "bigFish", "kongGong", "whale", "halfway", "regular",
     ]);
+  });
+});
+
+describe("what a player has come across", () => {
+  const view = (run: Run) => runView(run, 0, createRound(run, 0), emptyStats(), 0);
+  const signs = (run: Run, round: number) => tableOf({ ...run, round }).map((r) => r.sign);
+
+  it("is everybody who has sat down so far, and nobody still to come", () => {
+    const run = newRun(5, "p", 0);
+    expect(new Set(view(run).found.met)).toEqual(new Set(signs(run, 1)));
+    clear(run);
+    expect(view(run).found.met).toHaveLength(3);
+    nextRound(run);
+    expect(new Set(view(run).found.met)).toEqual(new Set([...signs(run, 1), ...signs(run, 2)]));
+    expect(summarize(run).found).toEqual(view(run).found);
+  });
+
+  it("is nobody while the opening shop is open, even if the run ends there, but what it sold counts", () => {
+    const run = newRun(5, "p", 0, { earned: ["storysEnd"], roundsCleared: 0, handsWon: 0 });
+    expect(openShop(run, 0)).toBe(true);
+    const id = run.offers.find((o) => buyRefusal(run, o) === null)!;
+    buyUpgrade(run, id);
+    expect(view(run).found).toEqual({ met: [], bought: [id] });
+    abandonRun(run, 0, createRound(run, 0), emptyStats(), 0);
+    expect(summarize(run).found).toEqual({ met: [], bought: [id] });
+  });
+
+  it("adds up over runs, each once, and carries into the next", () => {
+    const base = summarize(newRun(1, null, 0));
+    const past = pastOf([
+      { ...base, found: { met: ["pig", "ox"], bought: ["pearl"] } },
+      { ...base, id: "b", found: { met: ["ox"], bought: ["moon", "pearl"] } },
+    ]);
+    expect(past.found!.met).toEqual(["ox", "pig"]);
+    expect([...past.found!.bought].sort()).toEqual(["moon", "pearl"]);
+    const run = newRun(5, "p", 0, past);
+    expect(new Set(view(run).found.met)).toEqual(new Set(["ox", "pig", ...signs(run, 1)]));
+    // A run begun before any of this was kept still says what it has seen itself.
+    expect(view(newRun(5, "p", 0, { earned: [], roundsCleared: 0, handsWon: 0 })).found.met).toHaveLength(3);
   });
 });

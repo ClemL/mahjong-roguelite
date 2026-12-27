@@ -13,12 +13,13 @@ import {
   SET_NOTES,
   upgradeShelves,
 } from "@/game/codex";
+import type { Found } from "@/game/achievements";
 import { FORMS, FORM_LABELS, OPPONENTS, SIGNS } from "@/game/opponents";
 import { NO_PERKS } from "@/game/perks";
 import { DEFAULT_RULES, type RuleConfig, ruleNotes } from "@/game/rules";
 import type { RunView } from "@/game/run";
 import type { TileCode } from "@/game/tiles";
-import { UPGRADES } from "@/game/upgrades";
+import { UPGRADES, UPGRADE_IDS } from "@/game/upgrades";
 import { Modal } from "./Modal";
 import { Portrait } from "./Portrait";
 import { FaanTable, NoteList } from "./SidePanels";
@@ -110,7 +111,23 @@ function RulesTab({ config }: { config: RuleConfig }) {
   );
 }
 
-function UpgradesTab({ run }: { run: RunView | null }) {
+/** How much of a page is written up, and what fills in the rest. */
+function Tally({ of, known, all, unread }: { of: "met" | "bought"; known: number | null; all: number; unread: boolean }) {
+  const what = of === "met" ? "characters" : "upgrades";
+  const how = of === "met" ? "sat down with them" : "bought them";
+  return (
+    <p className="codex__lead">
+      {known === null
+        ? `The ${what} are written up here once you have ${how}. Those you have ${of} so far show once your run has started.`
+        : known === all
+          ? `You have ${of} all ${all}.`
+          : `You have ${of} ${known} of the ${all}. The rest are written up once you have ${how}.`}
+      {unread ? " Your record could not be read, so this counts only this run." : ""}
+    </p>
+  );
+}
+
+function UpgradesTab({ run, found }: { run: RunView | null; found: Found | null }) {
   const perks = run?.perks ?? NO_PERKS;
   return (
     <>
@@ -118,18 +135,18 @@ function UpgradesTab({ run }: { run: RunView | null }) {
         The shop sells these with the chips in your purse. Each adds faan to a win that meets its condition, for the
         rest of the run. An upgrade never wins a hand for you: the hand has to be complete without it.
       </p>
+      <Tally of="bought" known={found && found.bought.length} all={UPGRADE_IDS.length} unread={run?.pastUnread ?? false} />
       {upgradeShelves(perks).map(({ rarity, odds, upgrades }) => (
         <Section key={rarity} title={`${RARITY_NAMES[rarity]} · ${odds}% of what the shop puts out`}>
           <ul className="codex__list codex__list--two">
             {upgrades.map(({ id, price }) => {
               const { name, chinese, detail } = UPGRADES[id];
+              const known = found?.bought.includes(id);
               return (
-                <li key={id} className="codex__item">
-                  <strong>
-                    {name} {chinese}
-                  </strong>
+                <li key={id} className={known ? "codex__item" : "codex__item codex__item--unknown"}>
+                  <strong>{known ? `${name} ${chinese}` : "Not bought yet"}</strong>
                   <span className="codex__price">{run?.upgrades.includes(id) ? "✓ Yours" : `${price} chips`}</span>
-                  <span className="codex__about">{detail}</span>
+                  {known ? <span className="codex__about">{detail}</span> : null}
                 </li>
               );
             })}
@@ -144,22 +161,22 @@ function UpgradesTab({ run }: { run: RunView | null }) {
   );
 }
 
-function CharactersTab() {
+function CharactersTab({ run, found }: { run: RunView | null; found: Found | null }) {
   return (
     <>
       <NoteList notes={CAST_NOTES} />
+      <Tally of="met" known={found && found.met.length} all={SIGNS.length} unread={run?.pastUnread ?? false} />
       <Section title="The twelve">
         <ul className="codex__list codex__list--two">
           {SIGNS.map((sign) => {
             const { name, chinese, title } = OPPONENTS[sign];
+            const known = found?.met.includes(sign);
             return (
-              <li key={sign} className="codex__item codex__item--face">
+              <li key={sign} className={`codex__item codex__item--face${known ? "" : " codex__item--unknown"}`}>
                 <Portrait sign={sign} size="bust" />
-                <strong>
-                  {name} {chinese}
-                </strong>
-                <span className="codex__title">{title}</span>
-                <span className="codex__about">{CHARACTER_NOTES[sign]}</span>
+                <strong>{known ? `${name} ${chinese}` : "Not met yet"}</strong>
+                {known ? <span className="codex__title">{title}</span> : null}
+                {known ? <span className="codex__about">{CHARACTER_NOTES[sign]}</span> : null}
               </li>
             );
           })}
@@ -179,8 +196,16 @@ function CharactersTab() {
   );
 }
 
+interface CodexProps {
+  config?: RuleConfig;
+  run?: RunView | null;
+  /** What the player has come across, for a page with no run to ask. */
+  found?: Found;
+}
+
 /** Everything there is to look up, behind one button: how a run goes, the rules, the upgrades and the characters. */
-export function CodexDialog({ config = RUN_RULES, run = null, onClose }: { config?: RuleConfig; run?: RunView | null; onClose: () => void }) {
+export function CodexDialog({ config = RUN_RULES, run = null, found, onClose }: CodexProps & { onClose: () => void }) {
+  const known = run?.found ?? found ?? null;
   const [tab, setTab] = useState<Tab>("run");
   const ids = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -225,15 +250,15 @@ export function CodexDialog({ config = RUN_RULES, run = null, onClose }: { confi
       <div ref={page} className="codex__page" role="tabpanel" id={`${ids}-page`} aria-labelledby={`${ids}-${tab}`} tabIndex={0}>
         {tab === "run" ? <RunTab /> : null}
         {tab === "rules" ? <RulesTab config={config} /> : null}
-        {tab === "upgrades" ? <UpgradesTab run={run} /> : null}
-        {tab === "characters" ? <CharactersTab /> : null}
+        {tab === "upgrades" ? <UpgradesTab run={run} found={known} /> : null}
+        {tab === "characters" ? <CharactersTab run={run} found={known} /> : null}
       </div>
     </Modal>
   );
 }
 
 /** The button, with the codex behind it. */
-export function CodexButton({ className = "btn btn--sm btn--ghost", ...codex }: { className?: string; config?: RuleConfig; run?: RunView | null }) {
+export function CodexButton({ className = "btn btn--sm btn--ghost", ...codex }: CodexProps & { className?: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (

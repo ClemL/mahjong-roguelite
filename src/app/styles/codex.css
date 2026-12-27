@@ -127,6 +127,19 @@
   width: 88px;
 }
 
+/* Told apart by its words as well: a dashed edge, and only the outline of whoever it is. */
+.codex__item--unknown {
+  border-style: dashed;
+}
+
+.codex__item--unknown > strong {
+  color: var(--ink-dim);
+}
+
+.codex__item--unknown > .portrait--bust {
+  filter: brightness(0) invert(0.42);
+}
+
 .codex__title {
   color: var(--gold);
   font-size: calc(13px * var(--text-scale, 1));
