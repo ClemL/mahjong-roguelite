@@ -36,6 +36,7 @@ import { TileBack, TileButton, TileFace } from "./TileView";
 import { MeldRow, bonusClass } from "./MeldRow";
 import { ChipStack, Confetti, chipsOf, confettiCount } from "./TableEffects";
 import type { SoundToggle } from "@/hooks/useRoomSound";
+import { CodexButton } from "./Codex";
 import { SettingsMenu } from "./SettingsMenu";
 import { PhoneSettings } from "./PhoneSettings";
 import { PlayLog } from "./PlayLog";
@@ -952,7 +953,7 @@ export function PhoneView({
           <EyeIcon open={hidden} />
         </button>
         {sound ? (
-          <SettingsMenu>
+          <SettingsMenu codex={<CodexButton className="btn btn--sm" config={view.config} run={view.run} />}>
             <PhoneSettings
               sound={sound}
               config={view.config}

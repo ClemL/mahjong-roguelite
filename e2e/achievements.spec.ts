@@ -12,7 +12,7 @@ test("a phone lists every achievement, what it unlocks and what the next run sta
   await page.reload();
   const progress = page.getByRole("region", { name: "Your progress" });
   await expect(progress.getByText("5 of 16")).toBeVisible();
-  await expect(progress.getByText("40 chips in your purse for the first shop")).toBeVisible();
+  await expect(progress.getByText("40 chips in your purse from the start")).toBeVisible();
   const board = page.getByRole("region", { name: "Achievements" });
   await expect(board.getByRole("listitem")).toHaveCount(16);
   // Earned is ringed as well as ticked.

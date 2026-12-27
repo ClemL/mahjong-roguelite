@@ -379,7 +379,7 @@ describe("a phone's hand result", () => {
     expect(summary.getByText("44 chips · −56")).toBeTruthy();
     expect(await summary.findByText("7 faan")).toBeTruthy();
     expect(summary.getByText("2 of 16")).toBeTruthy();
-    expect(summary.getByText("10 chips in your purse for the first shop")).toBeTruthy();
+    expect(summary.getByText("10 chips in your purse from the start")).toBeTruthy();
     expect(summary.getByText("Shop odds: 20% rare, 5% legendary")).toBeTruthy();
     fireEvent.click(summary.getByRole("button", { name: "Start round 3" }));
     expect(api.act).toHaveBeenLastCalledWith({ type: "advance" });

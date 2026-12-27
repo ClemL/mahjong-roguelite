@@ -91,8 +91,8 @@ async function inRound(page: Page, chapter: { story: string; round: number; firs
 
 // One round halfway down a branch, with somebody still as they were, and one with a boss.
 for (const [round, chapter, seated, title] of [
-  ["round 4", { story: "smith", round: 4, first: true, second: false }, [{ sign: "tiger", form: "neon" }, { sign: "rat", form: "furnace" }, { sign: "dog" }], "The Smith’s Bargain, part 4"],
-  ["the last round", { story: "throne", round: 6, first: false, second: true }, [{ sign: "snake", form: "neon" }, { sign: "tiger", form: "neon" }, { sign: "dog", form: "demon" }], "The Empty Throne, part 6"],
+  ["round 5", { story: "smith", round: 5, first: true, second: false }, [{ sign: "tiger", form: "neon" }, { sign: "rat", form: "furnace" }, { sign: "dog" }], "The Smith’s Bargain, part 5"],
+  ["the last round", { story: "throne", round: 8, first: false, second: true }, [{ sign: "snake", form: "neon" }, { sign: "tiger", form: "neon" }, { sign: "dog", form: "demon" }], "The Empty Throne, part 8"],
 ] as const) {
   test(`the story of ${round} is told by whoever is there, rebuilt as far as they have been`, async ({ browser }) => {
     const { table, kris } = await gather(browser, {
@@ -117,6 +117,17 @@ for (const [round, chapter, seated, title] of [
       await meet.getByRole("button", { name: line < count ? "Next" : "Play" }).click();
     }
     await expect(meet).toBeHidden();
+    // Every round of the run on one line of the side panel, whatever the font and the text size make of the count beside it.
+    for (const scale of ["1", "1.3"]) {
+      const track = await page.getByRole("list", { name: "Rounds of this run" }).first().evaluate((list, value) => {
+        document.documentElement.style.setProperty("--text-scale", value);
+        const tops = [...list.children].map((el) => el.getBoundingClientRect().top);
+        document.documentElement.style.removeProperty("--text-scale");
+        return tops;
+      }, scale);
+      expect(track).toHaveLength(8);
+      expect(new Set(track).size, `text at ${scale}`).toBe(1);
+    }
     // What the round changed is said in words on both screens, and the phone keeps its hand clear of the longest list.
     await inRound(kris.page, chapter, [...seated]);
     for (const p of [page, kris.page]) {

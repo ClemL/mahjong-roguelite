@@ -110,7 +110,7 @@ export const LINES: Line[] = [
   { at: 255.6, text: "Three computer opponents play the other seats." },
   { at: 259.2, text: "Your phone holds your hand." },
   { at: 262.6, text: "Scan the code on the tablet to sit down as East." },
-  { at: 267.6, text: "Clear six rounds, each asking more than the last." },
+  { at: 267.6, text: "Clear eight rounds, each asking more than the last." },
   { at: 272.6, text: "Take a seat." },
 ];
 

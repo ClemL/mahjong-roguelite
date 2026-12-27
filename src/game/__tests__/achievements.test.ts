@@ -108,8 +108,8 @@ describe("achievements", () => {
   const earns = (change: Partial<RunSoFar>, state = game()) => ids(newlyEarned(state, emptyStats(), [], KRIS, run(change)));
 
   it("are earned for how far a run has got and what it has bought", () => {
-    expect(earns({ rounds: cleared(2) })).toEqual([]);
-    expect(earns({ rounds: cleared(3) })).toEqual(["halfway"]);
+    expect(earns({ rounds: cleared(3) })).toEqual([]);
+    expect(earns({ rounds: cleared(4) })).toEqual(["halfway"]);
     expect(earns({ won: true })).toEqual(["storysEnd"]);
     expect(earns({ upgrades: ["redDragon", "kong", "dots"] })).toEqual([]);
     expect(earns({ upgrades: ["redDragon", "kong", "dots", "east"] })).toEqual(["goodCustomer"]);
@@ -121,7 +121,7 @@ describe("achievements", () => {
 
   it("add this run to every one before it, the hand just won included and no round twice", () => {
     expect(earns({ past: { ...NO_PAST, roundsCleared: REGULAR_ROUNDS - 2 }, rounds: cleared(1) })).toEqual([]);
-    expect(earns({ past: { ...NO_PAST, roundsCleared: REGULAR_ROUNDS - 2 }, rounds: cleared(2) })).toEqual(["regular"]);
+    expect(earns({ past: { ...NO_PAST, roundsCleared: REGULAR_ROUNDS - 2 }, rounds: cleared(3) })).toEqual(["regular"]);
     const state = game();
     state.history = [won(0, 1)];
     const past = { ...NO_PAST, handsWon: OLD_HAND_WINS - 3 };

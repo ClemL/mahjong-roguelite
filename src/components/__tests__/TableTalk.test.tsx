@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STORY_ROUNDS } from "@/game/story";
 import { chatter, handRemark, openingLines } from "@/game/banter";
 import { OPPONENTS } from "@/game/opponents";
 import { drain, nextMoveAt, play } from "@/game/room";
@@ -34,7 +35,7 @@ describe("meeting the opponents", () => {
 
   it("says what each has become, not only by color, and shows the rebuilt picture", () => {
     const room = dealt();
-    room.run!.round = 7;
+    room.run!.round = STORY_ROUNDS + 1;
     const { container } = render(<MeetOpponents view={tableView(room)} on hidden={false} />);
     // Past the story they introduce themselves.
     expect(screen.getByRole("dialog", { name: "Meet your opponents" })).toBeTruthy();

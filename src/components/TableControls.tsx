@@ -6,6 +6,7 @@
  * different buttons.
  */
 
+import { isUnderWay } from "@/game/run";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicPlayer, RoomView } from "@/game/room";
 import { SEAT_NAMES, roundName } from "@/game/tiles";
@@ -16,6 +17,7 @@ import type { TabletDisplay } from "@/hooks/useLocalSetting";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { isLastHand } from "./TableResult";
+import { CodexButton } from "./Codex";
 import { SettingsMenu } from "./SettingsMenu";
 import { TableSettings } from "./TableSettings";
 import { nextStep, roundLabel } from "./runText";
@@ -51,7 +53,7 @@ export function TableActions({
   sheet: { aside: boolean; show: () => void };
 }) {
   const live = view.started && (view.phase === "action" || view.phase === "claiming");
-  const running = view.run?.status === "playing" || view.run?.status === "cleared";
+  const running = view.run !== null && isUnderWay(view.run);
   return (
     <>
       {live ? (
@@ -134,6 +136,7 @@ export function TableMenu({
           Full screen
         </button>
       ) : null}
+      <CodexButton config={view.config} run={view.run} />
       <SettingsMenu
         sheet={{
           title: "Table settings",

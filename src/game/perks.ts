@@ -7,7 +7,7 @@
  * since a round is scored from an equal stake and the chip objectives read it.
  */
 export interface Perks {
-  /** In the purse when a run starts, for its first shop. */
+  /** In the purse when a run starts, to spend before round 1 if they would buy anything. */
   chips: number;
   /** Steps up the shop's odds of something rare; see `rarityOdds`. */
   luck: number;

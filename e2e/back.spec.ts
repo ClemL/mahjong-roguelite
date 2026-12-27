@@ -36,7 +36,7 @@ test("Back closes the start page's changelog, tile sheet and film, and leaves th
   await backCloses(start.page, "Changelog");
   await start.page.getByRole("button", { name: "Show every tile" }).click();
   await backCloses(start.page, "Every tile");
-  await start.page.locator(".bench__film").click();
+  await start.page.getByRole("button", { name: "How to play" }).click();
   await backCloses(start.page, "How mahjong works");
   // Closed with its own button instead, a dialog gives its history entry back.
   await start.page.locator(".build-info__latest").click();

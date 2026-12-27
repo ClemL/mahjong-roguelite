@@ -53,7 +53,7 @@ describe("drawing a round's objectives", () => {
   it("opens on three, then raises two or adds one and raises another, for as long as a story lasts", () => {
     const seen = { two: 0, added: 0 };
     for (let seed = 1; seed <= 400; seed += 1) {
-      const rounds = ladder(seed, 6);
+      const rounds = ladder(seed, 8);
       expect(rounds[0]).toHaveLength(OPENING_OBJECTIVES);
       expect(rounds[0].some((o) => o.change)).toBe(false);
       for (let i = 1; i < rounds.length; i += 1) {
@@ -85,7 +85,7 @@ describe("drawing a round's objectives", () => {
   });
 
   it("asks the same of the same run, and other things of another", () => {
-    expect(ladder(7, 6)).toEqual(ladder(7, 6));
+    expect(ladder(7, 8)).toEqual(ladder(7, 8));
     expect(new Set(Array.from({ length: 40 }, (_, seed) => JSON.stringify(ladder(seed, 1)))).size).toBeGreaterThan(5);
   });
 
@@ -97,7 +97,7 @@ describe("drawing a round's objectives", () => {
 
   it("asks for at most one of the two that come down to luck before the story is over", () => {
     for (let seed = 1; seed <= 300; seed += 1)
-      for (const round of ladder(seed, 6)) {
+      for (const round of ladder(seed, 8)) {
         expect(round.filter((o) => o.kind === "selfDraw" || o.kind === "eastWin").length).toBeLessThan(2);
       }
   });

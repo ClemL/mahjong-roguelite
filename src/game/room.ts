@@ -42,9 +42,12 @@ import {
   abandonRun,
   buyRefusal,
   buyUpgrade,
+  beginRounds,
   createRound,
   newRun,
+  isUnderWay,
   nextRound,
+  openShop,
   roundIsLost,
   runView,
   runWon,
@@ -379,15 +382,27 @@ function dealRound(room: Room, now: number): void {
   beginHand(room, now);
 }
 
-/** Start a run from round 1, dropping whatever run was over. */
+/** Tiles have been dealt in this run. Before that there is a table, and perhaps a shop, but no hand. */
+function isDealt({ run }: Room): boolean {
+  return run !== null && run.status !== "opening";
+}
+
+/** Start a run from round 1, or from the shop before it for a player with chips to spend, dropping whatever run was over. */
 export function startRun(room: Room, seed: number, now: number, past?: Past | null): void {
   if (!room.player) throw new RoomError("Scan the code with your phone to sit down first");
-  if (room.run && (room.run.status === "playing" || room.run.status === "cleared")) {
+  if (room.run && isUnderWay(room.run)) {
     throw new RoomError("This run is still going. Give it up first to start another.");
   }
   room.run = newRun(seed, room.player.profile, now, past);
   room.achievements = [];
-  dealRound(room, now);
+  if (!openShop(room.run, now)) return dealRound(room, now);
+  // Nothing is dealt while it is open, and nothing is left on the table of the run before.
+  room.state = createGame({ seed, humanSeat: PLAYER_SEAT, deal: false });
+  room.stats = emptyStats();
+  room.claimAnswer = null;
+  room.takeBack = null;
+  room.lastPlayed = null;
+  room.paused = null;
 }
 
 /**
@@ -398,6 +413,11 @@ export function advance(room: Room, now: number): void {
   const { run, state } = room;
   if (!room.player) throw new RoomError("Scan the code with your phone to carry on");
   if (!run) throw new RoomError("Start a run first");
+  if (run.status === "opening") {
+    beginRounds(run);
+    dealRound(room, now);
+    return;
+  }
   if (state.phase === "handOver") {
     // An objective that can no longer be met ends the round where it stands:
     // there is nothing left to play it for.
@@ -434,7 +454,7 @@ export function buy(room: Room, id: unknown): void {
 
 /** Give the run up where it stands. The rounds already cleared still count. */
 export function giveUp(room: Room, now: number): void {
-  if (!room.run || (room.run.status !== "playing" && room.run.status !== "cleared")) {
+  if (!room.run || !isUnderWay(room.run)) {
     throw new RoomError("There is no run to give up");
   }
   abandonRun(room.run, PLAYER_SEAT, room.state, room.stats, now);
@@ -507,7 +527,7 @@ export function play(room: Room, action: PlayerAction, now: number): void {
     if (!takesBack(room)) room.takeBack = null;
     return;
   }
-  if (!room.run) throw new RoomError("Nothing has been dealt yet");
+  if (!isDealt(room)) throw new RoomError("Nothing has been dealt yet");
   if (room.paused) throw new RoomError("The table is paused");
 
   if (action.type === "claim") {
@@ -578,7 +598,7 @@ function noteGame(room: Room): boolean {
 /** Nothing moves on its own: no run, no player, a pause, or a hand already settled. */
 function standsStill(room: Room): boolean {
   const { phase } = room.state;
-  return !room.run || !room.player || room.paused !== null || phase === "handOver" || phase === "gameOver";
+  return !isDealt(room) || !room.player || room.paused !== null || phase === "handOver" || phase === "gameOver";
 }
 
 /**
@@ -725,7 +745,7 @@ export function viewFor(room: Room, viewer: Viewer, now: number): RoomView {
     roomId: room.id,
     version: room.version,
     viewer,
-    started: room.run !== null,
+    started: isDealt(room),
     seated: room.player !== null,
     run: room.run ? runView(room.run, PLAYER_SEAT, state, room.stats, now) : null,
     phase: state.phase,
@@ -780,7 +800,7 @@ function takesBack(room: Room): boolean {
 export function pauseTable(room: Room, now: number): void {
   if (room.paused) throw new RoomError("The table is already paused");
   const { phase } = room.state;
-  if (!room.run || (phase !== "action" && phase !== "claiming")) throw new RoomError("There is no hand in play to pause");
+  if (!isDealt(room) || (phase !== "action" && phase !== "claiming")) throw new RoomError("There is no hand in play to pause");
   room.paused = { at: now };
 }
 

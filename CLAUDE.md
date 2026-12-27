@@ -45,7 +45,7 @@ A solo roguelite on Hong Kong old-style mahjong: a tablet acts as the table, one
 player's hand, held sideways, and the computer plays the other three seats. A run is a series of
 rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
 Round 1 asks for three objectives; every later round raises two of them, or adds one and raises another.
-Missing one ends the run, and clearing six, the length of a story, wins it. Between
+Missing one ends the run, and clearing eight, the length of a story, wins it. Between
 rounds the chips a cleared round was finished with buy upgrades that last for the run. Achievements unlock small
 bonuses for good, which every later run starts with. Next.js App Router, deployed to Vercel.
 
@@ -91,6 +91,7 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   banter.ts        What is said about a change at the table, from two views of it
   upgrades.ts      What the shop sells: each upgrade's rarity, price and when it adds faan
   achievements.ts  What can be earned, how, and what each unlocks for good
+  codex.ts         What the codex says of a run, the objectives, the upgrades and the characters
   perks.ts         The kinds of thing an achievement unlocks, and adding them up
   room.ts          The table: the player's seat, draining, redaction (pure)
   rng.ts           Seeded PRNG (mulberry32) for reproducible games
@@ -156,6 +157,11 @@ public/updates.txt Changelog, oldest first
 * **What a player has earned is worked out, never stored.** Each run's summary lists what it earned; `pastOf` in
   `run.ts` adds those up, with what older runs' figures show. `startRun` is given the result, and `run.perks` is
   settled there: nothing earned changes the run it was earned in. A record that cannot be read must not stop a run.
+* **The shop may open before round 1.** `openShop` in `run.ts` does it only when something on sale is affordable; the run is
+  `opening`, nothing is dealt, and the view says `started: false`, so both screens are on their waiting pages. Ask
+  `shopIsOpen` or `isUnderWay`, not for a status by name.
+* **The codex reads its numbers from the code.** A new rule, objective, upgrade or mechanic shows up in it, or gets a line in
+  `codex.ts`. It never says who is upgraded in a story or who the boss is.
 * **An achievement unlocks something small and never touches the table.** Starting chips go in the purse, since every
   round is scored from `STARTING_CHIPS` and the objectives read it. A new kind of unlock is a field of `Perks`; measure
   the pass rates with every achievement as well as with none.
@@ -165,7 +171,7 @@ public/updates.txt Changelog, oldest first
   tablet and the phone agree.
 * **The player is silent, and a story is data.** `story.ts` holds each story's scenes; the opponents talk to each
   other, and nothing offers the player a line or a choice. A story turns on a `RoundRecord`, so where a run is in it is
-  worked out and never stored. The tests hold every path to the rules: six rounds, no table of three twice, no upgrade
+  worked out and never stored. The tests hold every path to the rules: eight rounds, no table of three twice, no upgrade
   undone, and a last boss who was never upgraded. Measure a new turn's split with and without the shop, or one side is never seen.
 * **The parlor chat is worked out from the clock.** The server sends which exchanges and how long the shop has been open
   (`RunView.parlor`); `parlorAt` turns that into lines, so nothing about it is stored but `shopOpenedAt`. Add exchanges at the

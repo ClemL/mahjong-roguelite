@@ -11,7 +11,7 @@ import type { RunView } from "@/game/run";
 export function useParlorClock(run: RunView | null): number | null {
   const opened = useRef<{ shop: string; at: number } | null>(null);
   if (!run?.parlor) return null;
-  const shop = `${run.id}:${run.round}`;
+  const shop = `${run.id}:${run.round}:${run.status}`;
   if (opened.current?.shop !== shop) opened.current = { shop, at: Date.now() - run.parlor.openFor };
   return opened.current.at;
 }

@@ -8,6 +8,11 @@ export function roundLabel(run: RunView | null): string {
   return run.round <= run.roundsToWin ? `Round ${run.round} of ${run.roundsToWin}` : `Round ${run.round}`;
 }
 
+/** Why there is a shop before anything has been played. */
+export function givenLine(run: RunView): string {
+  return `Your achievements gave you ${run.perks.chips} chips to start with.`;
+}
+
 export function objectivesMet(run: RunView): number {
   return run.objectives.filter((o) => o.status === "met").length;
 }

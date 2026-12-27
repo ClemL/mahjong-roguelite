@@ -1,14 +1,14 @@
 "use client";
 
-import type { RunView } from "@/game/run";
+import { type RunView, shopIsOpen } from "@/game/run";
 import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
 
 /**
- * The shop between rounds: what it has put out, what each does and costs, and
+ * The shop between rounds, and before the first: what it has put out, what each does and costs, and
  * the chips there are to spend. The same on both screens, and either may buy.
  */
 export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy: (id: UpgradeId) => void }) {
-  if (run.status !== "cleared" || run.offers.length === 0) return null;
+  if (!shopIsOpen(run) || run.offers.length === 0) return null;
   return (
     <section className="shop" aria-labelledby="shop-title">
       <div className="shop__head">
@@ -52,8 +52,9 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
         })}
       </ul>
       <p className="shop__note">
-        You keep the chips you finish a cleared round with. Upgrades last for the rest of the run, and the next round still
-        opens on 100 chips each.
+        {run.status === "opening"
+          ? "What you do not spend is kept for the next shop. Upgrades last for the whole run, and every round opens on 100 chips each."
+          : "You keep the chips you finish a cleared round with. Upgrades last for the rest of the run, and the next round still opens on 100 chips each."}
       </p>
     </section>
   );

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 // @ts-expect-error — a plain script, shared with the browser tests.
 import { startMockUpstash } from "../../../scripts/mock-upstash.mjs";
 import type { RunSummary } from "@/game/run";
+import { UPGRADES } from "@/game/upgrades";
 import { readProgress, saveRun, validProfile } from "../progress";
 import { type DeviceView, act, control, createTable, joinTable, readTable } from "../runs";
 import { open } from "../seal";
@@ -245,6 +246,15 @@ describe("the player's progress", () => {
     const next = full(await control(table, { type: "start" }));
     expect(next.run).toMatchObject({ purse: 10, perks: { chips: 10 }, past: { earned: ["kongGong"] } });
     expect(JSON.stringify(next)).not.toContain(profile);
+    // Ten chips buy nothing, so it went straight to the deal; fifty more open the shop first.
+    expect(next.started).toBe(true);
+    await saveRun(profile, { ...summary, id: "won", outcome: "won" });
+    await act(phone, { type: "giveUp" });
+    const shop = (await act(phone, { type: "start" }))!;
+    expect(shop).toMatchObject({ started: false, run: { status: "opening" } });
+    const affordable = shop.run!.offers.find((o) => UPGRADES[o].price <= shop.run!.purse)!;
+    expect((await control(table, { type: "buy", upgrade: affordable })).run!.upgrades).toEqual([affordable]);
+    expect((await act(phone, { type: "advance" }))!).toMatchObject({ started: true, run: { status: "playing" } });
   });
 
   it("starts a run without them when they cannot be read, and saves the last run before it is replaced", async () => {

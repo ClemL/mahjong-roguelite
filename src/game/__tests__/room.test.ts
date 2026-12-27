@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MEMORY, claimable, dealt, empty, lobby, phoneView, playOut, playRound, runOn, sit, tableView } from "@/components/__tests__/fixtures";
-import { claimTurn } from "../engine";
+import { claimTurn, createGame } from "../engine";
+import { ACHIEVEMENTS } from "../achievements";
 import { STARTING_CHIPS } from "../rules";
 import {
   CLAIM_BEAT_MS,
@@ -28,6 +29,8 @@ import {
 } from "../room";
 
 const T0 = 1_000_000;
+/** Somebody with everything achievements give. */
+const RICH = { earned: ACHIEVEMENTS.map((a) => a.id), roundsCleared: 90, handsWon: 90 };
 
 /** Throw the player's first tile. */
 function throwOne(room: Room, now: number): string {
@@ -80,6 +83,38 @@ describe("the run at the table", () => {
     startRun(room, 1, T0);
     expect(tableView(room)).toMatchObject({ started: true, dealer: PLAYER_SEAT, turn: PLAYER_SEAT, handNumber: 1 });
     expect(tableView(room).players.map((p) => p.handCount)).toEqual([14, 13, 13, 13]);
+  });
+
+  it("opens the shop before anything is dealt for a player with chips to spend, and deals round 1 after it", () => {
+    const room = lobby(1);
+    startRun(room, 1, T0, RICH);
+    const before = room.gameId;
+    expect(tableView(room)).toMatchObject({ started: false, run: { status: "opening", round: 1, purse: 170 } });
+    expect(tableView(room).run!.offers).toHaveLength(4);
+    expect(tableView(room).run!.objectives).toHaveLength(3);
+    expect(room.state.players.every((p) => p.hand.length === 0)).toBe(true);
+    // Nothing moves, nothing can be played, and it is a run all the same.
+    expect(drain(room, T0 + 600_000)).toBe(false);
+    expect(() => play(room, { type: "win" }, T0)).toThrow(/Nothing has been dealt/);
+    expect(() => pauseTable(room, T0)).toThrow(RoomError);
+    expect(() => startRun(room, 2, T0)).toThrow(/still going/);
+    const [first] = room.run!.offers;
+    buy(room, first);
+    advance(room, T0 + 1000);
+    expect(room.run).toMatchObject({ status: "playing", round: 1, offers: [], upgrades: [first] });
+    expect(room.gameId).toBeGreaterThan(before);
+    expect(room.state.players[0].hand).toHaveLength(14);
+    expect(room.state.upgrades).toEqual([first]);
+    expect(tableView(room)).toMatchObject({ started: true, scores: [0, 0, 0, 0] });
+  });
+
+  it("clears the last run off the table for it, and can be given up in it", () => {
+    const room = dealt(1, T0);
+    giveUp(room, T0);
+    startRun(room, 2, T0, RICH);
+    expect(tableView(room)).toMatchObject({ started: false, history: [], phase: createGame({ seed: 2, deal: false }).phase });
+    giveUp(room, T0);
+    expect(room.run).toMatchObject({ status: "abandoned", rounds: [] });
   });
 
   it("refuses another run while one is being played or waiting for its next round", () => {

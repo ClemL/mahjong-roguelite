@@ -126,7 +126,7 @@ test("the phone stretches its hand, takes a tile back and is paused, and the run
   // Another run deals the same two devices back in at round 1.
   await table.page.setViewportSize(TABLET);
   await again.click();
-  await expect(table.page.getByRole("region", { name: "Round", exact: true })).toContainText("Round 1 of 6 · hand 1");
+  await expect(table.page.getByRole("region", { name: "Round", exact: true })).toContainText("Round 1 of 8 · hand 1");
   await expect(kris.page.locator(".phone__hand")).toBeVisible();
   await finish(table, kris);
 });
