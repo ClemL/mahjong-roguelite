@@ -40,7 +40,7 @@ export function AchievementBoard({ past, notes }: { past: Past; notes?: Readonly
 export function PerkList({ perks, title }: { perks: Perks; title: string }) {
   const { rare, legendary } = rarityOdds(perks.luck);
   const lines = [
-    perks.chips ? `${perks.chips} chips in your purse for the first shop` : null,
+    perks.chips ? `${perks.chips} chips in your purse from the start` : null,
     perks.offers ? `${perks.offers} more upgrade in every shop` : null,
     perks.discount ? `${perks.discount}% off in the shop` : null,
     perks.luck ? `Shop odds: ${rare}% rare, ${legendary}% legendary` : null,

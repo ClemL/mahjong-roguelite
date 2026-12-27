@@ -6,6 +6,7 @@
  * different buttons.
  */
 
+import { isUnderWay } from "@/game/run";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicPlayer, RoomView } from "@/game/room";
 import { SEAT_NAMES, roundName } from "@/game/tiles";
@@ -51,7 +52,7 @@ export function TableActions({
   sheet: { aside: boolean; show: () => void };
 }) {
   const live = view.started && (view.phase === "action" || view.phase === "claiming");
-  const running = view.run?.status === "playing" || view.run?.status === "cleared";
+  const running = view.run !== null && isUnderWay(view.run);
   return (
     <>
       {live ? (

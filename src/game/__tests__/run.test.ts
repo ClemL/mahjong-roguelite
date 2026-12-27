@@ -8,11 +8,13 @@ import {
   ROUNDS_TO_WIN,
   type Run,
   abandonRun,
+  beginRounds,
   buyRefusal,
   buyUpgrade,
   createRound,
   newRun,
   nextRound,
+  openShop,
   pastOf,
   runView,
   settleRound,
@@ -246,6 +248,35 @@ describe("what achievements give a run", () => {
     const [first] = run.offers;
     buyUpgrade(run, first);
     expect(run.purse).toBe(120 - Math.round(UPGRADES[first].price * 0.9));
+  });
+
+  it("opens the shop before round 1 only when they would buy something there", () => {
+    let shut = 0;
+    for (let seed = 0; seed < 100; seed += 1) {
+      const poor = newRun(seed, null, 0);
+      expect(openShop(poor, 5)).toBe(false);
+      expect(poor).toMatchObject({ status: "playing", offers: [] });
+      // Forty chips buy the cheapest there is, when it is on sale.
+      const run = newRun(seed, "p", 0, past("topOfTheTable", "regular"));
+      const open = openShop(run, 5);
+      expect(run.status).toBe(open ? "opening" : "playing");
+      if (open) expect(run.offers.some((id) => buyRefusal(run, id) === null)).toBe(true);
+      else shut += 1;
+    }
+    expect(shut).toBeGreaterThan(0);
+    expect(shut).toBeLessThan(100);
+  });
+
+  it("leaves the shop after round 1 with the stock it would have had", () => {
+    const [with_, without] = [0, 1].map(() => newRun(5, "p", 0, past("storysEnd")));
+    expect(openShop(with_, 0)).toBe(true);
+    expect(runView(with_, 0, createRound(with_, 0), emptyStats(), 0).parlor!.talk.length).toBeGreaterThan(0);
+    expect(summarize(with_).outcome).toBe("playing");
+    beginRounds(with_);
+    expect(with_).toMatchObject({ status: "playing", offers: [], purse: 50 });
+    clear(with_);
+    clear(without);
+    expect(with_.offers).toEqual(without.offers);
   });
 
   it("is nothing for a run whose record could not be read, which says so, or one begun before there was any", () => {

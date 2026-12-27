@@ -8,6 +8,9 @@
  * counts start afresh. The objectives do not: each round takes the last one's
  * and raises two, or adds one and raises another. Missing any ends the run.
  *
+ * A run that starts with chips from achievements opens on the shop, if they
+ * would buy anything in it, before the first round is dealt.
+ *
  * The chips a cleared round is finished with go into the player's purse, to be
  * spent in the shop that is open until the next round is dealt. What it sells
  * lasts as long as the run.
@@ -24,7 +27,7 @@ import {
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, drawObjectives, measure, winsOf } from "./objectives";
-import { type ParlorView, drawTalk, rebuiltBy } from "./parlor";
+import { type ParlorView, drawTalk, openingTalk, rebuiltBy } from "./parlor";
 import { NO_PERKS, type Perks } from "./perks";
 import { type Chapter, STORY_ROUNDS, chapterOf } from "./story";
 import { DEFAULT_RULES, STARTING_CHIPS } from "./rules";
@@ -35,10 +38,11 @@ import { type UpgradeId, drawOffers, priceOf } from "./upgrades";
 export const ROUNDS_TO_WIN = STORY_ROUNDS;
 
 /**
- * `cleared` is between rounds, waiting for the next to be dealt. `lost` is an
- * objective missed; `abandoned` is a run given up.
+ * `opening` is the shop before round 1, with nothing dealt yet. `cleared` is
+ * between rounds, waiting for the next to be dealt. `lost` is an objective
+ * missed; `abandoned` is a run given up.
  */
-export type RunStatus = "playing" | "cleared" | "lost" | "abandoned";
+export type RunStatus = "opening" | "playing" | "cleared" | "lost" | "abandoned";
 
 /** One finished round, as the run keeps it. */
 export interface RoundRecord {
@@ -77,7 +81,7 @@ export interface Run {
   upgrades: UpgradeId[];
   /** What the shop has put out, bought or not. Empty while a round is being played. */
   offers: UpgradeId[];
-  /** When the last cleared round was settled, and the shop opened. Missing from runs begun before it was kept. */
+  /** When the shop last opened: with the run, or once a round was cleared. Missing from runs begun before it was kept. */
   shopOpenedAt?: number;
   /**
    * What the player had done before this run, as it was read when it started.
@@ -199,9 +203,39 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
   run.offers = drawOffers(run.seed, run.round, run.upgrades, run.perks);
 }
 
+/** The shop is open: between rounds, or before the first. */
+export function shopIsOpen({ status }: Pick<Run, "status">): boolean {
+  return status === "cleared" || status === "opening";
+}
+
+/** Still going, whether or not a round is being played. */
+export function isUnderWay(run: Pick<Run, "status">): boolean {
+  return run.status === "playing" || shopIsOpen(run);
+}
+
+/**
+ * Open the shop before round 1, if there is anything in it the run's starting
+ * chips would buy. If not it stays shut, and they wait for the first round's.
+ */
+export function openShop(run: Run, now: number): boolean {
+  // Round 0's stock, so what round 1's shop has does not depend on this one.
+  const offers = drawOffers(run.seed, 0, run.upgrades, run.perks);
+  if (!offers.some((id) => priceOf(id, run.perks?.discount) <= run.purse)) return false;
+  run.status = "opening";
+  run.offers = offers;
+  run.shopOpenedAt = now;
+  return true;
+}
+
+/** Shut the opening shop, for round 1 to be dealt. */
+export function beginRounds(run: Run): void {
+  run.status = "playing";
+  run.offers = [];
+}
+
 /** Why this upgrade cannot be bought right now, or null if it can. */
 export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse" | "perks">, id: UpgradeId): string | null {
-  if (run.status !== "cleared") return "The shop is only open between rounds";
+  if (!shopIsOpen(run)) return "The shop is only open between rounds";
   if (run.upgrades.includes(id)) return "You already have that";
   if (!run.offers.includes(id)) return "The shop does not have that";
   return run.purse < priceOf(id, run.perks?.discount) ? "You do not have enough chips for that" : null;
@@ -241,11 +275,14 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     rounds: run.rounds,
     purse: run.purse,
     upgrades: run.upgrades,
-    offers: run.status === "cleared" ? run.offers : [],
-    parlor:
-      run.status === "cleared"
-        ? { talk: drawTalk(run), rebuilt: rebuiltBy(run), openFor: Math.max(0, now - (run.shopOpenedAt ?? now)) }
-        : null,
+    offers: shopIsOpen(run) ? run.offers : [],
+    parlor: shopIsOpen(run)
+      ? {
+          talk: run.status === "opening" ? openingTalk(run) : drawTalk(run),
+          rebuilt: rebuiltBy(run, run.status === "opening" ? 0 : run.round),
+          openFor: Math.max(0, now - (run.shopOpenedAt ?? now)),
+        }
+      : null,
     perks: run.perks ?? NO_PERKS,
     past: run.past ?? null,
     pastUnread: run.past === null,

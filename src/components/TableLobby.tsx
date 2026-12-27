@@ -5,11 +5,17 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useTabletDisplay } from "@/hooks/useLocalSetting";
+import { useParlorClock } from "@/hooks/useParlorClock";
 import { useSendLook } from "@/hooks/useTableLook";
 import type { DeviceView } from "@/server/runs";
 import { ROUNDS_TO_WIN } from "@/game/run";
+import { AchievementToasts } from "./AchievementToasts";
+import { ObjectiveList } from "./Objectives";
+import { Parlor } from "./Parlor";
 import { QrCode } from "./QrCode";
+import { givenLine } from "./runText";
 import { SettingsMenu } from "./SettingsMenu";
+import { Shop } from "./Shop";
 import { SkipLink, SkipTarget } from "./SkipLink";
 import { TableSettings } from "./TableSettings";
 
@@ -54,32 +60,51 @@ const STEPS = [
   `Miss one and the run is over. Clear ${ROUNDS_TO_WIN} rounds to win it.`,
 ];
 
-/** Before the first run: the code that seats the phone, how a run goes, and the button that starts one. */
+/**
+ * Before anything is dealt: the code that seats the phone, how a run goes, and
+ * the button that starts one. For a player whose achievements gave them chips
+ * to spend, that button opens the shop here first.
+ */
 export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceView; sound: SoundToggle }) {
   const appearance = useAppearance();
   const display = useTabletDisplay();
   useSendLook(view, api, appearance.appearance);
   const name = view.players[0].occupant.name;
+  const run = view.run?.status === "opening" ? view.run : null;
+  const openedAt = useParlorClock(run);
   return (
-    <div className="gather">
+    <div className={run ? "gather gather--shop" : "gather"}>
       <SkipLink />
-      <section className="gather__join" aria-labelledby="join-title">
-        <h2 className="gather__join-title" id="join-title">
-          {view.seated ? `${name} is seated` : "Scan with your phone"}
-        </h2>
-        {view.seated ? (
-          <span className="gather__seated" aria-hidden>
-            ✓
-          </span>
-        ) : (
-          <Code view={view} />
-        )}
-        <p className="gather__note" role="status">
-          {view.seated
-            ? "Your hand is on your phone. This tablet goes in the middle."
-            : "Your phone holds your hand. One phone, one player: the other three seats are the computer’s."}
-        </p>
-      </section>
+      <AchievementToasts view={view} />
+      {run && view.seated ? (
+        <div className="gather__round">
+          <section className="result-sheet__panel" aria-labelledby="round-1">
+            <h2 className="result-sheet__heading" id="round-1">
+              Round 1 asks for
+            </h2>
+            <ObjectiveList objectives={run.objectives} />
+          </section>
+          <Parlor run={run} openedAt={display.tableTalk === "on" ? openedAt : null} keep={6} />
+        </div>
+      ) : (
+        <section className="gather__join" aria-labelledby="join-title">
+          <h2 className="gather__join-title" id="join-title">
+            {view.seated ? `${name} is seated` : "Scan with your phone"}
+          </h2>
+          {view.seated ? (
+            <span className="gather__seated" aria-hidden>
+              ✓
+            </span>
+          ) : (
+            <Code view={view} />
+          )}
+          <p className="gather__note" role="status">
+            {view.seated
+              ? "Your hand is on your phone. This tablet goes in the middle."
+              : "Your phone holds your hand. One phone, one player: the other three seats are the computer’s."}
+          </p>
+        </section>
+      )}
 
       <div className="gather__side">
         <header className="gather__head">
@@ -92,12 +117,26 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           </SettingsMenu>
         </header>
         <SkipTarget />
-        <h1 className="gather__title">A new run</h1>
-        <ol className="gather__steps">
-          {STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        {run ? (
+          <>
+            <h1 className="gather__title">Before round 1</h1>
+            <p className="gather__given">{givenLine(run)}</p>
+            <Shop
+              run={run}
+              busy={api.busy || !view.seated}
+              onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
+            />
+          </>
+        ) : (
+          <>
+            <h1 className="gather__title">A new run</h1>
+            <ol className="gather__steps">
+              {STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          </>
+        )}
         <footer className="gather__foot">
           <span className="gather__count" id="start-note">
             {view.seated ? null : "Opens once your phone has scanned the code"}
@@ -117,9 +156,9 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
             className="btn btn--primary btn--deal"
             disabled={api.busy || !view.seated}
             aria-describedby={view.seated ? undefined : "start-note"}
-            onClick={() => void api.control({ type: "start" })}
+            onClick={() => void api.control({ type: run ? "advance" : "start" })}
           >
-            Start the run
+            {run ? "Start round 1" : "Start the run"}
           </button>
         </footer>
         {view.db ? (

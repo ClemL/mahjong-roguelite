@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dealt, playRound } from "../../components/__tests__/fixtures";
 import { SIGNS, type Sign } from "../opponents";
-import { EXCHANGES, FRESH, drawTalk, parlorAt, rebuiltBy } from "../parlor";
+import { EXCHANGES, FRESH, drawTalk, openingTalk, parlorAt, rebuiltBy } from "../parlor";
 import { advance, viewFor } from "../room";
 import type { RoundRecord } from "../run";
 import { tableOf } from "../story";
@@ -50,6 +50,14 @@ describe("the talk at a shop", () => {
         }
         expect(fresh.filter((i) => EXCHANGES[i].rebuilt).length).toBeLessThanOrEqual(2);
       }
+    }
+  });
+
+  it("before round 1 is of nobody's machinery, and nothing the first shops will open on", () => {
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const fresh = openingTalk({ seed }).slice(0, FRESH);
+      expect(fresh.some((i) => EXCHANGES[i].rebuilt)).toBe(false);
+      for (const round of [1, 2]) expect(drawTalk(after(seed, round)).slice(0, FRESH).some((i) => fresh.includes(i))).toBe(false);
     }
   });
 

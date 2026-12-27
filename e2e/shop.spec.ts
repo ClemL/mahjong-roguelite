@@ -95,3 +95,39 @@ test("the fullest shop a player can unlock fits both screens, rare ones named", 
   }
   await finish(table, kris);
 });
+
+test("a player with chips to start with shops before round 1, then plays it", async ({ browser }) => {
+  const { table, kris } = await gather(browser);
+  const opened = Date.now();
+  // Earning the chips takes runs, so the run each screen is told of is one that has them; what is sent back is real.
+  for (const { page } of [table, kris])
+    await page.route("**/api/runs/state*", async (route) => {
+      const url = new URL(route.request().url());
+      url.search = "";
+      const real = await (await route.fetch({ url: url.href })).json();
+      if (!real.run) return route.fulfill({ json: real });
+      const run = {
+        ...real.run,
+        status: "opening",
+        purse: 170,
+        offers: ["redDragon", "oneSuit", "pearl", "kong"],
+        perks: { chips: 170, luck: 4, offers: 1, discount: 10 },
+        parlor: { talk: [0, 1, 2], rebuilt: {}, openFor: 12_000 + Date.now() - opened },
+      };
+      await route.fulfill({ json: { ...real, started: false, version: real.version + 1000, run } });
+    });
+  await table.page.getByRole("button", { name: "Start the run" }).click();
+  // The answer to the press shows the real table; from here each screen hears of the shop.
+  for (const { page } of [table, kris]) await page.reload();
+  for (const { page } of [table, kris]) {
+    await expect(page.getByRole("heading", { name: "Before round 1" })).toBeVisible();
+    const shop = page.getByRole("region", { name: "Shop" });
+    await expect(shop.getByRole("status")).toHaveText("170 chips to spend");
+    for (const offer of await shop.getByRole("button").all()) await expect(offer).toBeInViewport({ ratio: 0.9 });
+    await expect(page.getByRole("button", { name: "Start round 1" })).toBeInViewport({ ratio: 0.9 });
+    await expect(page.getByRole("log", { name: /Around the parlor/ })).toBeInViewport({ ratio: 0.8 });
+    await expectNoSidewaysScroll(page);
+    if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-opening-${page === kris.page ? "phone" : "tablet"}.png` });
+  }
+  await finish(table, kris);
+});

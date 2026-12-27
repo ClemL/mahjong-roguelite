@@ -245,6 +245,16 @@ export function drawTalk(run: Told): number[] {
   }
 }
 
+/**
+ * The exchanges before round 1, when nobody has been rebuilt: the run's own
+ * order from its far end, which the shops after it are the last to get to.
+ */
+export function openingTalk(run: Pick<Told, "seed">): number[] {
+  return drawTalk({ seed: run.seed, round: 1, rounds: [] })
+    .filter((i) => fits(EXCHANGES[i], {}))
+    .reverse();
+}
+
 /** The parlor as a screen is told of it. */
 export interface ParlorView {
   talk: number[];

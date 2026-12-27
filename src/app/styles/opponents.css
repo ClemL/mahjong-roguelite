@@ -401,21 +401,21 @@
 }
 
 /* The phone has it under the way on, in a narrow column. */
-.phone-result__table > .parlor {
+:is(.phone-result__table, .phone-join__beside) > .parlor {
   height: 196px;
   gap: 2px;
   padding: 6px 8px;
 }
 
-.phone-result__table > .parlor .parlor__title {
+:is(.phone-result__table, .phone-join__beside) > .parlor .parlor__title {
   font-size: calc(13px * var(--text-scale, 1));
 }
 
-.phone-result__table > .parlor .chat__name {
+:is(.phone-result__table, .phone-join__beside) > .parlor .chat__name {
   font-size: calc(11px * var(--text-scale, 1));
 }
 
-.phone-result__table > .parlor .chat__line {
+:is(.phone-result__table, .phone-join__beside) > .parlor .chat__line {
   font-size: calc(12.5px * var(--text-scale, 1));
 }
 

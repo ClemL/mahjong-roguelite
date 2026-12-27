@@ -8,6 +8,7 @@ import { PLAYER_NAME, SEAT_HANDLE, profileId, recall, remember } from "@/hooks/d
 import { useAppearance } from "@/hooks/useAppearance";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { usePhoneDisplay } from "@/hooks/useLocalSetting";
+import { useParlorClock } from "@/hooks/useParlorClock";
 import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useProgress } from "@/hooks/useProgress";
 import type { RoomApi } from "@/hooks/useRoom";
@@ -16,10 +17,13 @@ import { useTableLook } from "@/hooks/useTableLook";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import type { Progress } from "@/server/progress";
 import type { DeviceView } from "@/server/runs";
-import { AchievementBoard } from "./Achievements";
-import { ProgressTotals } from "./Objectives";
+import { AchievementBoard, PerkList } from "./Achievements";
+import { AchievementToasts } from "./AchievementToasts";
+import { ObjectiveList, ProgressTotals } from "./Objectives";
+import { Parlor } from "./Parlor";
 import { PhoneSettings } from "./PhoneSettings";
 import { SettingsMenu } from "./SettingsMenu";
+import { Shop } from "./Shop";
 
 /** Every achievement and what it unlocks, across the page under everything else. */
 function Achievements({ progress }: { progress: Progress | null }) {
@@ -121,7 +125,10 @@ export function PhoneJoin({
   );
 }
 
-/** Seated, with no run dealt yet: either screen can start one. */
+/**
+ * Seated, with nothing dealt yet: either screen can start a run, and shop
+ * before its first round if there are chips to spend.
+ */
 export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceView; sound: SoundToggle }) {
   const appearance = useAppearance();
   const layout = usePhoneLayout();
@@ -131,11 +138,14 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
   const wakeLock = useWakeLock(display.keepAwake === "on");
   const progress = useProgress(true);
   useTableLook(view, appearance);
+  const run = view.run?.status === "opening" ? view.run : null;
+  const openedAt = useParlorClock(run);
   return (
-    <div className="phone-join">
+    <div className={run ? "phone-join phone-join--shop" : "phone-join"}>
+      <AchievementToasts view={view} />
       <section className="phone-join__form">
         <div className="phone-join__bar">
-          <h1 className="phone-join__title">Seated as {name}</h1>
+          <h1 className="phone-join__title">{run ? "Before round 1" : `Seated as ${name}`}</h1>
           <SettingsMenu>
             <PhoneSettings
               sound={sound}
@@ -154,25 +164,50 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
             />
           </SettingsMenu>
         </div>
-        <p className="notice__text">
-          You are East. Set the tablet in the middle, hold this phone sideways, and start when you are ready.
-        </p>
-        <button
-          type="button"
-          className="btn btn--primary btn--deal"
-          disabled={api.busy}
-          onClick={() => void api.act({ type: "start" })}
-        >
-          Start the run
-        </button>
+        {run ? (
+          <Shop run={run} busy={api.busy} onBuy={(upgrade) => void api.act({ type: "buy", upgrade })} />
+        ) : (
+          <>
+            <p className="notice__text">
+              You are East. Set the tablet in the middle, hold this phone sideways, and start when you are ready.
+            </p>
+            <button
+              type="button"
+              className="btn btn--primary btn--deal"
+              disabled={api.busy}
+              onClick={() => void api.act({ type: "start" })}
+            >
+              Start the run
+            </button>
+          </>
+        )}
       </section>
-      <section className="phone-join__progress" aria-labelledby="waiting-progress">
-        <h2 className="phone-join__heading" id="waiting-progress">
-          Your progress
-        </h2>
-        <ProgressTotals progress={progress} />
-      </section>
-      <Achievements progress={progress} />
+      {run ? (
+        <section className="phone-join__beside">
+          <button
+            type="button"
+            className="btn btn--primary btn--deal"
+            disabled={api.busy}
+            onClick={() => void api.act({ type: "advance" })}
+          >
+            Start round 1
+          </button>
+          <Parlor run={run} openedAt={display.tableTalk === "on" ? openedAt : null} keep={4} />
+          <h2 className="phone-join__heading">Round 1 asks for</h2>
+          <ObjectiveList objectives={run.objectives} />
+          <PerkList perks={run.perks} title="Your achievements gave you" />
+        </section>
+      ) : (
+        <>
+          <section className="phone-join__progress" aria-labelledby="waiting-progress">
+            <h2 className="phone-join__heading" id="waiting-progress">
+              Your progress
+            </h2>
+            <ProgressTotals progress={progress} />
+          </section>
+          <Achievements progress={progress} />
+        </>
+      )}
     </div>
   );
 }
