@@ -25,13 +25,22 @@ export const UPGRADE_IDS = [
   "concealed",
   "flowers",
   "east",
+  "middles",
+  "openHouse",
+  "bare",
+  "ladder",
+  "thanks",
+  "threeSuits",
   "dragons",
   "stones",
   "oneSuit",
   "bloom",
+  "twins",
+  "chairs",
   "pearl",
   "moon",
   "throne",
+  "mountain",
 ] as const;
 
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
@@ -45,6 +54,10 @@ export interface UpgradeHand {
   sets: { type: "chow" | "pung" | "kong"; codes: TileCode[] }[];
   /** Nothing in it was claimed. */
   concealed: boolean;
+  /** Sets claimed from discards, or added to into kongs. */
+  claimed: number;
+  /** Players knocked out before it was won. */
+  knockedOut: number;
   selfDrawn: boolean;
   flowers: number;
   east: boolean;
@@ -74,6 +87,13 @@ const once = (when: (hand: UpgradeHand) => boolean) => (hand: UpgradeHand) => (w
 const twice = (when: (hand: UpgradeHand) => boolean) => (hand: UpgradeHand) => (when(hand) ? 2 : 0);
 const setOf = (suit: Suit) => once((hand) => hand.sets.some((s) => suitOf(s.codes[0]) === suit));
 
+/** Each chow as its lowest tile, which is all that tells it from another. */
+const chowsOf = (hand: UpgradeHand) => hand.sets.filter((s) => s.type === "chow").map((s) => [...s.codes].sort()[0]);
+const startsAt = (hand: UpgradeHand, rank: string) => chowsOf(hand).some((code) => code[1] === rank);
+
+/** Claimed sets that Open House asks for. */
+export const OPEN_HOUSE_SETS = 3;
+
 /** Flowers and seasons, together, that Flower Basket asks for. */
 export const BASKET_FLOWERS = 2;
 
@@ -95,13 +115,22 @@ export const UPGRADES: Record<UpgradeId, Upgrade> = Object.fromEntries(
       { id: "concealed", chinese: "門前清", name: "Closed Fan", rarity: "common", price: 60, detail: "+1 faan when you have claimed no set", faan: once((h) => h.concealed) },
       { id: "flowers", chinese: "花", name: "Flower Basket", rarity: "common", price: 60, detail: `+1 faan with ${BASKET_FLOWERS} or more flowers or seasons`, faan: once((h) => h.flowers >= BASKET_FLOWERS) },
       { id: "east", chinese: "莊家", name: "Morning Sun", rarity: "common", price: 50, detail: "+1 faan while you are East", faan: once((h) => h.east) },
+      { id: "middles", chinese: "中張", name: "Middle Path", rarity: "common", price: 50, detail: "+1 faan for each pung or kong of 4s, 5s or 6s", ...perTriplet((c) => suitOf(c) !== null && "456".includes(c[1])) },
+      { id: "openHouse", chinese: "開門", name: "Open House", rarity: "common", price: 50, detail: `+1 faan when you have claimed ${OPEN_HOUSE_SETS} or more sets`, faan: once((h) => h.claimed >= OPEN_HOUSE_SETS) },
+      { id: "bare", chinese: "無花", name: "Bare Branch", rarity: "common", price: 50, detail: "+1 faan with no flowers or seasons", faan: once((h) => h.flowers === 0) },
+      { id: "ladder", chinese: "老少", name: "Both Ends", rarity: "common", price: 40, detail: "+1 faan with a chow of 1-2-3 and a chow of 7-8-9, in any suits", faan: once((h) => startsAt(h, "1") && startsAt(h, "7")) },
+      { id: "thanks", chinese: "多謝", name: "Much Obliged", rarity: "common", price: 80, detail: "+1 faan when you win on somebody’s discard", faan: once((h) => !h.selfDrawn) },
+      { id: "threeSuits", chinese: "三國", name: "Three Kingdoms", rarity: "common", price: 60, detail: "+1 faan with a set of Characters, a set of Dots and a set of Bamboo", faan: once((h) => new Set(h.sets.map((s) => suitOf(s.codes[0])).filter(Boolean)).size === 3) },
       { id: "dragons", chinese: "三元", name: "Lantern Festival", rarity: "rare", price: 100, detail: "+1 faan for each set of Dragons, whichever dragon it is", ...perTriplet((c) => DRAGONS.includes(c)) },
       { id: "stones", chinese: "碰碰", name: "Stone Garden", rarity: "rare", price: 100, detail: "+2 faan when all four sets are pungs or kongs", faan: twice((h) => h.sets.length === 4 && h.sets.every((s) => s.type !== "chow")) },
       { id: "oneSuit", chinese: "一色", name: "Single Ink", rarity: "rare", price: 110, detail: "+2 faan when every set of a suit is of the same suit", faan: twice((h) => new Set(h.sets.map((s) => suitOf(s.codes[0])).filter(Boolean)).size === 1) },
       { id: "bloom", chinese: "百花", name: "Hundred Flowers", rarity: "rare", price: 110, detail: "+1 faan for every two flowers or seasons", faan: (h) => Math.floor(h.flowers / 2) },
+      { id: "twins", chinese: "雙龍", name: "Twin Dragons", rarity: "rare", price: 100, detail: "+2 faan with two chows exactly alike", faan: twice((h) => new Set(chowsOf(h)).size < chowsOf(h).length) },
+      { id: "chairs", chinese: "空櫈", name: "Empty Chairs", rarity: "rare", price: 100, detail: "+2 faan for each opponent knocked out of the hand", faan: (h) => 2 * h.knockedOut },
       { id: "pearl", chinese: "龍珠", name: "Dragon’s Pearl", rarity: "legendary", price: 150, detail: "+1 faan on every win", faan: once(() => true) },
       { id: "moon", chinese: "撈月", name: "Moon from the Sea", rarity: "legendary", price: 150, detail: "+2 faan when you draw the winning tile yourself", faan: twice((h) => h.selfDrawn) },
       { id: "throne", chinese: "龍椅", name: "Dragon Throne", rarity: "legendary", price: 150, detail: "+2 faan while you are East", faan: twice((h) => h.east) },
+      { id: "mountain", chinese: "玉山", name: "Jade Mountain", rarity: "legendary", price: 150, detail: "+1 faan for each pung or kong, whatever it is of", ...perTriplet(() => true) },
     ] satisfies Upgrade[]
   ).map((u) => [u.id, u]),
 ) as Record<UpgradeId, Upgrade>;

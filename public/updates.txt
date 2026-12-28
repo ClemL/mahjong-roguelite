@@ -153,3 +153,8 @@
 2026-12-27T10:00:00Z - On one screen the discards are larger, and Share of the screen in the settings gives the table or your hand the bigger half; several claims at once fit a short screen
 2026-12-27T16:32:00Z - Gems: two at the start of every round, and each turns one opponent’s win away. Choose one of three perks before round 1. The computer players need 2 faan to win
 2026-12-27T17:04:00Z - Every objective can be met before the round is over, and meeting them all wins you the hands that are left. A hand pays at most 3 faan, then 5 from round 4 and 7 from round 7. When the wall runs out, the opponent with the most tiles face up is knocked out and their tiles go back into it
+2026-12-28T01:14:00Z - The computer players now play at Fast from the start, 0.8 seconds a turn. The other speeds are still in Settings
+2026-12-28T02:14:00Z - A mini wall: 56 tiles to draw once everyone is dealt in, so it runs out and somebody is knocked out about once a round
+2026-12-28T02:14:00Z - A short tutorial on objectives, perks, gems and the shop before your first run. Skip it at any point, or open it again from the lobby
+2026-12-28T02:14:00Z - More variety: six new perks, nine new upgrades, two new objectives and a fourth story
+2026-12-28T02:23:00Z - Animations: every perk and upgrade has its own moving picture, tiles cross the table for gems, knockouts, trades and stolen flowers, and each upgrade lights up as it pays on a win

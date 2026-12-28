@@ -42,6 +42,10 @@ A hand is paid for at most **3 faan in rounds 1 to 3, 5 in rounds 4 to 6, and 7 
 round 7** (8, 24 and 48 chips from each payer). A hand worth more still counts in full
 for an objective or an achievement.
 
+The wall is a **mini wall**: once everyone has been dealt in, 56 tiles are left to draw
+and the rest are set aside, unseen, until the next deal. A gem or the Second Draw can
+still take its tile from those when the wall itself has none.
+
 When the wall runs out, the hand does not end. **The computer player with the most
 tiles face up**, flowers included, is **knocked out**: their hand and everything in
 front of them but their discards is shuffled into a new wall, and play goes on past
@@ -63,15 +67,21 @@ the wall and another, drawn at random, takes its place:
 * **They were robbing a kong:** the kong is not made, and its owner plays on with
   the new tile.
 
-The new tile can win too, and then you are asked again. With no gem, or no tile
-left in the wall, the win simply stands. Both screens see who is about to win, on
+The new tile can win too, and then you are asked again. With no gem, the win
+simply stands. Both screens see who is about to win, on
 what and for how much; nobody sees a tile that went into a hand.
 
 The computer players need **2 faan** to win. You need 1.
 
+### The tutorial
+
+Before a first run the phone opens four short pages: objectives, perks, gems and the
+shop. **Skip tutorial**, or Back, closes it at any point, and it does not come back on
+its own. **Tutorial** in the phone’s or the tablet’s lobby opens it again.
+
 ### Perks
 
-Before round 1 you are offered three of these seven, drawn from the run's seed.
+Before round 1 you are offered three of these thirteen, drawn from the run's seed.
 The one you choose lasts for the run, and you can change your mind until the first
 deal. They are in [`src/game/charms.ts`](src/game/charms.ts), where they are called
 charms, because the code calls what an achievement unlocks a perk.
@@ -85,6 +95,29 @@ charms, because the code calls what an achievement unlocks a perk.
 | Long Reach 長手 | Chow from any player's discard, not only the one before you |
 | Host’s Bouquet 迎春 | Every hand you deal opens with a flower or season of yours, if the wall has one |
 | Red Envelope 利是 | +30 chips in your purse for every round you clear |
+| Haggler 講價 | 25% off everything in the shop between rounds, on top of what achievements take off |
+| Keen Eye 慧眼 | One more upgrade in the shop between rounds, with better odds of rare ones |
+| Gem Cutter 玉匠 | When you clear a round, every gem you still hold pays 10 chips, and you keep the gem |
+| Spoils 戰利 | +1 gem for every opponent knocked out, once the hand is over |
+| Paper Umbrella 紙傘 | You pay half when an opponent wins on their own draw |
+| Dragon’s Whisker 龍鬚 | Every hand you deal starts with a pair of dragons, if the wall has one |
+
+Measured over 31 to 50 runs each, on the same seeds and with the shop, the Normal computer
+cleared 46% of its rounds with the Red Envelope, which changes nothing in play. With the
+Haggler, Keen Eye and Gem Cutter it was 45%, Spoils and Paper Umbrella 49%, Jewel Box 57%
+and Dragon’s Whisker 65%. Each is good to about 9 points. The computer buys whatever costs
+most, so the perks for the shop should be worth more to a person than these say.
+
+### Seeing them work
+
+Every perk and upgrade has a small picture that moves once, when it is chosen or bought.
+During a hand a badge on both screens says what just happened, and the tiles cross the
+felt between the racks and the wall: a win turned away with a gem, a player knocked out,
+a set traded, a flower stolen, a tile drawn again. Tiles nobody has shown cross face down.
+An objective says so as it is met. On a win, each upgrade that paid lights up its line of
+the breakdown in turn, and the shop shows what the Haggler, Keen Eye, Gem Cutter and Red
+Envelope did for it. Play never waits for any of this. With reduced motion the badges
+still come up, and nothing moves.
 
 ### The shop
 
@@ -107,17 +140,26 @@ against and the perks above it. Anyone else only chooses a perk.
 | Bookends 幺九 | +1 faan for each pung or kong of 1s or 9s | 50 |
 | Long River 平糊 | +1 faan when all four sets are chows | 50 |
 | Morning Sun 莊家 | +1 faan while you are East | 50 |
+| Middle Path 中張 | +1 faan for each pung or kong of 4s, 5s or 6s | 50 |
+| Open House 開門 | +1 faan when you have claimed three or more sets | 50 |
+| Bare Branch 無花 | +1 faan with no flowers or seasons | 50 |
+| Both Ends 老少 | +1 faan with a chow of 1-2-3 and a chow of 7-8-9, in any suits | 40 |
+| Three Kingdoms 三國 | +1 faan with a set of each suit | 60 |
 | Lucky Fingers 自摸 | +1 faan when you draw the winning tile | 60 |
 | Closed Fan 門前清 | +1 faan when you have claimed no set | 60 |
 | Flower Basket 花 | +1 faan with two or more flowers or seasons | 60 |
+| Much Obliged 多謝 | +1 faan when you win on somebody’s discard | 80 |
 | Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 80 |
 | **Rare** · Lantern Festival 三元 | +1 faan for each set of Dragons, whichever dragon | 100 |
 | **Rare** · Stone Garden 碰碰 | +2 faan when all four sets are pungs or kongs | 100 |
 | **Rare** · Single Ink 一色 | +2 faan when every set of a suit is of the same suit | 110 |
 | **Rare** · Hundred Flowers 百花 | +1 faan for every two flowers or seasons | 110 |
+| **Rare** · Twin Dragons 雙龍 | +2 faan with two chows exactly alike | 100 |
+| **Rare** · Empty Chairs 空櫈 | +2 faan for each opponent knocked out of the hand | 100 |
 | **Legendary** · Dragon’s Pearl 龍珠 | +1 faan on every win | 150 |
 | **Legendary** · Moon from the Sea 撈月 | +2 faan when you draw the winning tile | 150 |
 | **Legendary** · Dragon Throne 龍椅 | +2 faan while you are East | 150 |
+| **Legendary** · Jade Mountain 玉山 | +1 faan for each pung or kong, whatever it is of | 150 |
 
 The first place in the shop is always a common upgrade. Each of the others is
 rare 15% of the time and legendary 3%, and more often with the right
@@ -221,9 +263,9 @@ node scripts/portraits/render.mjs
 
 ### The stories
 
-Each run tells one of three stories over its eight rounds, drawn from its seed. The
+Each run tells one of four stories over its eight rounds, drawn from its seed. The
 opponents do all the talking; you never have a line and are never asked for one.
-A story turns twice on how you played, so each has four endings, twelve in all.
+A story turns twice on how you played, so each has four endings, sixteen in all.
 (Spoilers: which way leads to which boss.)
 
 | Story | After round 3 | After round 7 | Bosses: yes‑yes, yes‑no, no‑yes, no‑no |
@@ -231,6 +273,7 @@ A story turns twice on how you played, so each has four endings, twelve in all.
 | **The Smith’s Bargain** | Did you win three hands or more? | Did you never throw a winning tile? | Old Niu, Uncle Zhu, Uncle Zhu, Old Niu |
 | **The Vermilion Stage** | Did you play your way to 120 chips or more? | Did you win on a tile you drew yourself? | Poet Yang, Madam Shé, Poet Yang, Madam Shé |
 | **The Empty Throne** | Did you win three hands or more? | Did you win two hands or more as East? | Captain Gou, Prince Long, Captain Gou, Prince Long |
+| **The Borrowed Moon** | Did you play your way to 120 chips or more? | Did you never throw a winning tile? | Lady Tu, Maestro Ji, Abacus Shu, Lady Tu |
 
 Clear round 8 and the boss has the last word. The scenes are in
 [`src/game/story.ts`](src/game/story.ts).
@@ -251,6 +294,8 @@ may ask it:
 | Win while you are East | 1 (R8), 2 (R11) |
 | Reach this many chips after any hand | 104 (R1), 108 (R2), 112 (R3), 120 (R4), 130 (R5), 140 (R6), 150 (R7), 160 (R8) |
 | Make sets from discards or kongs | 2, 3 (R1), 4 (R3), 5 (R5), 6 (R7), 7 (R9) |
+| Claim chows | 1 (R3), 2 (R4), 3 (R6), 4 (R9) |
+| Claim pungs, or make kongs | 1 (R4), 2 (R5), 3 (R8) |
 | Make pungs or kongs of Winds or Dragons | 1 (R1), 2 (R6), 3 (R11) |
 | Finish hands without throwing the winning tile | 1 (R1), 2 (R2), 3 (R4) |
 
@@ -260,27 +305,29 @@ draw and winning as East, until its story is over.
 Measured in December 2026 with the Normal computer in the player's chair, which
 plays its hand and ignores the objectives. It chose the first perk offered, spent a
 gem on every win it could, and bought the dearest upgrades it could afford. Every
-round was simulated whether or not the one before was cleared: 223 runs with the shop,
-125 with every achievement as well, and 87 without the shop:
+round was simulated whether or not the one before was cleared: 245 runs with the shop,
+122 with every achievement as well, and 104 without the shop:
 
 | Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Objectives, on average | 3.0 | 3.6 | 4.3 | 4.9 | 5.4 | 5.7 | 5.8 | 6.3 |
-| Cleared, buying nothing | 69% | 70% | 51% | 44% | 32% | 23% | 21% | 9% |
-| Cleared, with the shop | 72% | 69% | 65% | 61% | 63% | 46% | 39% | 33% |
-| Cleared, with every achievement too | 71% | 74% | 64% | 62% | 64% | 48% | 42% | 38% |
-| Met early, with the shop | 65% | 61% | 57% | 54% | 56% | 35% | 31% | 23% |
+| Objectives, on average | 3.0 | 3.7 | 4.3 | 4.9 | 5.4 | 5.9 | 6.4 | 6.9 |
+| Cleared, buying nothing | 73% | 67% | 63% | 55% | 40% | 24% | 24% | 16% |
+| Cleared, with the shop | 76% | 73% | 68% | 67% | 59% | 46% | 38% | 41% |
+| Cleared, with every achievement too | 73% | 71% | 70% | 72% | 64% | 39% | 45% | 39% |
+| Met early, with the shop | 69% | 67% | 62% | 51% | 47% | 35% | 28% | 29% |
 
 Each figure is good to about 6 points with the shop, 9 with every achievement and 10
-without the shop. Multiplied out, that is about a 0.02% chance of winning an eight-round
-run without the shop, 0.7% with it and 1.0% with every achievement, much as it was before
-there were gems and perks. A person who plays towards the objectives should do better; how
+without the shop. Multiplied out, that is about a 0.07% chance of winning an eight-round
+run without the shop, 1.1% with it and 1.2% with every achievement, much as it was with
+the whole wall. A person who plays towards the objectives should do better; how
 much better has not been measured.
 
-Somebody was knocked out in about one hand in 170, so most runs see it once or never.
+Somebody is knocked out about once a round, 0.9 to 1.3 on average, in about one hand in
+six. Half to six in ten rounds see at least one. With the whole wall it was one hand in 170.
 
-Of the rounds that were cleared, a story's first turn went the first way in 36–45%
-without the shop and 30–61% with it, and its second in 61–72% and 55–67%.
+Of the rounds that were cleared, a story's first turn went the first way in 38–48%
+without the shop and 35–56% with it, and its second in 49–71% with it. Too few cleared round 7
+without the shop, 25, to say more than that both ways are seen.
 
 ### The codex
 

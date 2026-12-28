@@ -58,6 +58,7 @@ import { ChatBubble } from "./TableTalk";
 import { useRemarks } from "@/hooks/useRemarks";
 import { useRoomyScreen } from "@/hooks/useRoomyScreen";
 import { Gems } from "./Charms";
+import { EffectBadges, useEffects } from "./SpecialEffects";
 import { ThreatChoice, threatText } from "./ThreatChoice";
 import { SkipLink, SkipTarget } from "./SkipLink";
 
@@ -639,6 +640,7 @@ export function PhoneView({
   const winners = winnersOf(result);
   const yourWin = over ? (winners.find((w) => w.winner === seat && w.score)?.score ?? null) : null;
   const nameOf = (s: Seat) => view.players[s].occupant.name ?? SEAT_NAMES[s];
+  const effects = useEffects(view, nameOf);
   const winText =
     winners.length > 1
       ? `${joinNames(youFirst(winners, seat).map((w) => (w.winner === seat ? "You" : nameOf(w.winner))))} win on the same tile.`
@@ -1247,6 +1249,7 @@ export function PhoneView({
         />
       ) : null}
       <AchievementToasts view={view}>
+        <EffectBadges effects={effects} />
         {remark ? <ChatBubble key={remark.key} remark={remark} /> : null}
       </AchievementToasts>
       {forming && !forming.landed ? (

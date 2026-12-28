@@ -74,7 +74,7 @@ export async function open(
     for (const [key, value] of Object.entries(settings)) {
       if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value);
     }
-  }, { "hk-mahjong.muted": "1", ...stored });
+  }, { "hk-mahjong.muted": "1", "hk-mahjong.tutorial": "yes", ...stored });
   return { context, page, errors: watchErrors(page) };
 }
 

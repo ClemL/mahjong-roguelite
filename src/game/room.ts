@@ -54,6 +54,7 @@ import {
   beginRounds,
   charmDue,
   charmRefusal,
+  takeSpoils,
   createRound,
   newRun,
   isUnderWay,
@@ -144,7 +145,7 @@ export interface RoomSettings {
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
-  speed: 3,
+  speed: 4,
   rotation: 0,
   takeBack: true,
   achievements: true,
@@ -456,6 +457,7 @@ export function advance(room: Room, now: number): void {
   }
   if (state.phase === "handOver") {
     countPlays(room.stats, state.log);
+    takeSpoils(run, state);
     room.state = roundIsWon(run, PLAYER_SEAT, state, room.stats) ? winTheRest(state, PLAYER_SEAT) : nextHand(state);
     if (room.state.phase === "gameOver") {
       settleRound(run, PLAYER_SEAT, room.state, room.stats, now);

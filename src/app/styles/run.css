@@ -819,6 +819,11 @@
   font-size: calc(20px * var(--text-scale, 1));
 }
 
+/* Five to choose from take the room of the two small lines, which the tablet is showing as well. */
+.phone-result__you:has(> .shop li:nth-child(5)) > :is(.phone-result__kicker, .phone-result__why) {
+  display: none;
+}
+
 :is(.phone-result__you, .phone-join__form) > .shop {
   gap: 5px;
   margin-block: 4px;
@@ -936,4 +941,82 @@
   color: var(--gold);
   font-size: calc(13px * var(--text-scale, 1));
   font-weight: 700;
+}
+
+/* ---- the tutorial before a first run ---- */
+
+/* The page scrolls if it must, so the buttons are always in reach. */
+.modal.tutorial {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: 100%;
+}
+
+.tutorial > * {
+  flex: none;
+}
+
+.tutorial > .tutorial__page {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.tutorial__picture {
+  display: grid;
+  align-content: center;
+  /* The tallest of the four, so the buttons stay put from page to page. */
+  min-height: 112px;
+}
+
+.tutorial__card {
+  cursor: default;
+}
+
+.tutorial__swap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: calc(24px * var(--text-scale, 1));
+}
+
+.tutorial__swap > .gems {
+  font-size: calc(34px * var(--text-scale, 1));
+}
+
+.tutorial__text {
+  margin: 0;
+  min-height: 5.8em;
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+
+.tutorial__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Half of an opened-out phone, or a small one: the picture goes beside the words. */
+@media (max-height: 360px), (orientation: portrait) and (max-width: 360px) {
+  .modal.tutorial {
+    width: min(760px, 100%);
+    padding: 12px 16px;
+  }
+
+  .tutorial > .tutorial__page {
+    grid-template-columns: 2fr 3fr;
+    align-items: center;
+    gap: 20px;
+  }
+}
+
+.tutorial__at {
+  margin-right: auto;
+  color: var(--ink-dim);
+  font-size: calc(13px * var(--text-scale, 1));
 }

@@ -57,7 +57,7 @@ function aboutPlay(view: RoomView, entry: LogEntry): Remark | null {
   if (play.kind === "out") return entry.seat === null ? null : say(view, entry.seat, "out", entry.id);
   if (play.kind === "swap") return play.denied === undefined ? null : say(view, play.denied, "denied", entry.id);
   // A perk at work is told by the table, and a flower or a chow gone is not worth a word.
-  if (play.kind === "trade" || play.kind === "flower") return null;
+  if (play.kind === "trade" || play.kind === "flower" || play.kind === "redraw") return null;
   const theirs = seat !== 0;
   const moment: Moment | null =
     play.kind === "discard"

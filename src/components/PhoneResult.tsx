@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { RoomView } from "@/game/room";
+import { LineEmblem } from "./Emblem";
 import { type Seat, tileName } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { WinningHand, isLastHand, joinNames, signed, winnersOf, winningTile, youFirst } from "./TableResult";
@@ -197,6 +198,7 @@ export function PhoneResult({
             <ul className="phone-result__patterns" aria-label="Faan breakdown">
               {shown.score.patterns.map((p, i) => (
                 <li key={i} className="phone-result__pattern">
+                  <LineEmblem pattern={p.key} row={i} />
                   {p.name} <strong>{p.faan}</strong>
                 </li>
               ))}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Remark } from "@/game/banter";
+import { LineEmblem } from "./Emblem";
 import { Quote } from "./TableTalk";
 import type { CSSProperties, ReactNode } from "react";
 import type { HandResult } from "@/game/engine";
@@ -214,6 +215,7 @@ export function FaanLedger({
         {score.patterns.map((p, i) => (
           <li key={i} className="faan-ledger__row">
             <span className="faan-ledger__name">
+              <LineEmblem pattern={p.key} row={i} />
               {p.name} <span className="faan-ledger__zh">{p.chinese}</span>
             </span>
             {shown[i] ? (

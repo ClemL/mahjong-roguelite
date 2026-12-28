@@ -79,7 +79,7 @@ describe("what achievements unlock", () => {
 
   it("shows in the shop as a lower price, with what is rare said in words", () => {
     const base = phoneView(dealt()).run!;
-    const run = { ...base, status: "cleared" as const, purse: 100, offers: ["redDragon", "pearl"] as const, perks: { ...base.perks, discount: 10 } };
+    const run = { ...base, status: "cleared" as const, purse: 100, offers: ["redDragon", "pearl"] as const, terms: { ...base.terms, discount: 10 } };
     render(<Shop run={{ ...run, offers: [...run.offers] }} busy={false} onBuy={() => {}} />);
     expect(screen.getByRole("button", { name: "Buy Red Lantern for 36 chips" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /for 135 chips, 35 more/ })).toHaveProperty("disabled", true);

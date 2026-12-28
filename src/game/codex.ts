@@ -12,11 +12,11 @@ import { OBJECTIVE_KINDS, OPENING_OBJECTIVES, type ObjectiveKind, STEPS, objecti
 import type { Form, Sign } from "./opponents";
 import type { Perks } from "./perks";
 import { MEET_AGAIN_EVERY, STORY_IDS, STORY_ROUNDS } from "./story";
-import { DEFAULT_RULES, GEMS_PER_ROUND, type RuleNote, STARTING_CHIPS, limitFaanFor, minFaanFor } from "./rules";
+import { DEFAULT_RULES, GEMS_PER_ROUND, MINI_WALL, type RuleNote, STARTING_CHIPS, limitFaanFor, minFaanFor } from "./rules";
 import type { TileCode } from "./tiles";
 import { type Rarity, SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, priceOf, rarityOdds } from "./upgrades";
 
-const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
 const inWords = (n: number) => NUMBERS[n] ?? String(n);
 
 /** How a run goes, from the first deal to the last. */
@@ -47,6 +47,11 @@ export const RUN_NOTES: readonly RuleNote[] = [
       `${inWords(limitFaanFor(1))[0].toUpperCase()}${inWords(limitFaanFor(1)).slice(1)} faan in rounds 1 to 3, ` +
       `${inWords(limitFaanFor(4))} in rounds 4 to 6, and ${inWords(limitFaanFor(7))} from round 7. A hand worth more still ` +
       "counts in full for an objective or an achievement; it is only paid no more.",
+  },
+  {
+    title: "The mini wall",
+    body:
+      `Once everyone has been dealt in, only ${MINI_WALL} tiles are left to draw. The rest are set aside, unseen, until the next deal.`,
   },
   {
     title: "Knocked out",
@@ -116,6 +121,8 @@ export const OBJECTIVE_NOTES: readonly { kind: ObjectiveKind; first: string; las
         eastWin: "You are East for the first hand, and again for as long as you keep the deal. Once it passes on, it is missed.",
         chips: `You open on ${STARTING_CHIPS}. Have this many at the end of any hand and it stays met, whatever you lose after.`,
         claims: "Chows and pungs you claim, and every kong, concealed ones included.",
+        chows: "Claimed from the player before you. One you draw into your own hand does not count.",
+        pungs: "Pungs you claim and every kong, concealed ones included. Three alike in your own hand do not count until claimed or konged.",
         honors: "Pungs you claim and every kong, concealed ones included. Any Wind will do, not only yours.",
         safeHands: "Any hand that does not end with somebody winning on your discard, a washout included. They need not be in a row.",
       }[kind],

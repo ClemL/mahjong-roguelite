@@ -142,7 +142,7 @@ function Tally({ of, known, all, unread }: { of: "met" | "bought"; known: number
 }
 
 function UpgradesTab({ run, found }: { run: RunView | null; found: Found | null }) {
-  const perks = run?.perks ?? NO_PERKS;
+  const perks = run?.terms ?? NO_PERKS;
   return (
     <>
       <p className="codex__lead">
@@ -169,7 +169,7 @@ function UpgradesTab({ run, found }: { run: RunView | null; found: Found | null 
       ))}
       <p className="codex__lead">
         The first upgrade in every shop is a common one, and those odds are for the rest.
-        {perks.luck > 0 || perks.discount > 0 ? " Odds and prices here are yours, with what your achievements unlocked." : ""}
+        {perks.luck > 0 || perks.discount > 0 ? " Odds and prices here are yours, with what your achievements and your perk do to them." : ""}
       </p>
     </>
   );

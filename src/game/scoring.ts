@@ -64,6 +64,8 @@ export interface WinContext {
   earthly?: boolean;
   /** Upgrades this seat has bought on its run. */
   upgrades?: readonly UpgradeId[];
+  /** Players knocked out of the hand so far. */
+  knockedOut?: number;
   config: RuleConfig;
 }
 
@@ -293,6 +295,8 @@ function upgradeHits(ctx: WinContext, sets: UpgradeHand["sets"]): PatternHit[] {
   const hand: UpgradeHand = {
     sets,
     concealed: ctx.melds.every((m) => m.concealed),
+    claimed: ctx.melds.filter((m) => !m.concealed).length,
+    knockedOut: ctx.knockedOut ?? 0,
     selfDrawn: ctx.selfDrawn,
     flowers: ctx.flowers.length,
     east: windPosition(ctx.seat, ctx.dealer ?? 0) === 0,

@@ -93,6 +93,11 @@ export interface RuleConfig {
    */
   playOutWall: boolean;
   /**
+   * How many tiles are left to draw once everyone has been dealt in; the rest
+   * are set aside unseen for the hand. Missing, the whole wall is played.
+   */
+  miniWall?: number;
+  /**
    * 現打 / sacred discard: a player may not win off a discard (or a robbed
    * kong) of a tile they have thrown themselves this hand. Self-draw is still
    * open to them. Hong Kong does not play it; some houses do.
@@ -166,6 +171,9 @@ export const DEFAULT_RULES: RuleConfig = {
   sevenPairs: false,
   faan: DEFAULT_FAAN,
 };
+
+/** The wall a run is played with: short enough that it runs out, and somebody is knocked out, about once a round. */
+export const MINI_WALL = 56;
 
 /** Gems the player is given as each round starts. One turns a computer's win away. */
 export const GEMS_PER_ROUND = 2;

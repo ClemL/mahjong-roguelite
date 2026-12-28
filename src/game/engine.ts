@@ -43,7 +43,7 @@ import {
   roundsInGame,
 } from "./rules";
 import type { CharmId } from "./charms";
-import { createRng, shuffle } from "./rng";
+import { type Rng, createRng, shuffle } from "./rng";
 import type { UpgradeId } from "./upgrades";
 
 export type Phase = "action" | "claiming" | "handOver" | "gameOver";
@@ -125,9 +125,10 @@ export interface PlayNote {
   /**
    * `swap` is a win turned away with a gem, `trade` a chow exchanged for
    * another player's set, and `flower` a bonus tile that a perk brought. `out`
-   * is a player knocked out when the wall ran out.
+   * is a player knocked out when the wall ran out, and `redraw` a tile sent
+   * back unseen for another.
    */
-  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower" | "out";
+  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower" | "out" | "redraw";
   /**
    * The discard, the completed set, the winning tile, the set or flower that
    * changed hands, or the tile swapped away and what lies in the pond instead.
@@ -169,6 +170,8 @@ export interface GameState {
   rngSeed: number;
   players: PlayerState[];
   wall: Tile[];
+  /** What a mini wall leaves out of the hand. Nobody is told what is in it. Missing where there is none. */
+  aside?: Tile[];
   dealer: Seat;
   roundWind: TileCode;
   /** Dealerships completed in this round, 0–3. */
@@ -394,6 +397,22 @@ export function createGame(options: GameOptions = {}): GameState {
   return options.deal === false ? state : startHand(state);
 }
 
+/** The Dragon’s Whisker: a hand with no pair of dragons is given one, for tiles that go into the wall in their place. */
+function dealDragons(state: GameState, p: PlayerState, rng: Rng): void {
+  const held = (code: TileCode) => p.hand.filter((t) => t.code === code).length;
+  if (DRAGONS.some((code) => held(code) >= 2)) return;
+  const [dragon] = shuffle(DRAGONS.filter((code) => state.wall.filter((t) => t.code === code).length + held(code) >= 2), rng);
+  if (!dragon) return;
+  while (held(dragon) < 2) {
+    const at = state.wall.findIndex((t) => t.code === dragon);
+    const spare = p.hand.filter((t) => t.code !== dragon);
+    const given = spare[Math.floor(rng.next() * spare.length)];
+    p.hand = p.hand.map((t) => (t.id === given.id ? state.wall[at] : t));
+    state.wall[at] = given;
+  }
+  sortHand(p);
+}
+
 /** Deal a fresh hand with the current dealer and round wind. */
 export function startHand(previous: GameState): GameState {
   const state = clone(previous);
@@ -412,6 +431,7 @@ export function startHand(previous: GameState): GameState {
   state.result = null;
   state.turn = state.dealer;
   if (state.charm) state.charm = freshCharm(state.charm.id);
+  state.aside = [];
 
   for (const p of state.players) {
     p.hand = [];
@@ -447,6 +467,9 @@ export function startHand(previous: GameState): GameState {
       });
     }
   }
+
+  if (hasCharm(state, state.dealer, "whisker")) dealDragons(state, state.players[state.dealer], rng);
+  if (state.config.miniWall !== undefined) state.aside = state.wall.splice(state.config.miniWall);
 
   log(
     state,
@@ -567,6 +590,7 @@ function buildWinContext(
     onLastTile: state.lastTileInPlay,
     ...(selfDrawn ? openingWin(state, seat, null) : {}),
     upgrades: upgradesOf(state, seat),
+    knockedOut: state.players.filter((p) => p.out).length,
     config: state.config,
   };
 }
@@ -684,17 +708,19 @@ function stealFlower(state: GameState, seat: Seat): void {
 }
 
 /** The wall has a tile to give for another. A bonus tile will not do: it cannot stand in a hand or a pond. */
-export function canSwap(state: Pick<GameState, "wall">): boolean {
-  return state.wall.some((t) => !isFlower(t.code));
+export function canSwap(state: Pick<GameState, "wall" | "aside">): boolean {
+  return [...state.wall, ...(state.aside ?? [])].some((t) => !isFlower(t.code));
 }
 
 /** Put `tile` into the wall at random, and return the one it took the place of. */
 function swapIntoWall(state: GameState, tile: Tile): Tile {
-  const places = state.wall.flatMap((t, i) => (isFlower(t.code) ? [] : [i]));
+  // With the wall down to nothing that will do, a mini wall still has what was set aside.
+  const from = state.wall.some((t) => !isFlower(t.code)) ? state.wall : (state.aside ?? []);
+  const places = from.flatMap((t, i) => (isFlower(t.code) ? [] : [i]));
   // Of the state alone, as the deal is, so the engine stays a function of what it is given. The log has moved on by the next.
   const rng = createRng((state.rngSeed ^ Math.imul(state.logSeq + 1, 0x9e3779b9)) >>> 0);
   const at = places[Math.floor(rng.next() * places.length)];
-  const [drawn] = state.wall.splice(at, 1, tile);
+  const [drawn] = from.splice(at, 1, tile);
   return drawn;
 }
 
@@ -771,7 +797,7 @@ export function redraw(previous: GameState, seat: Seat): GameState {
   const state = clone(previous);
   swapHeld(state, seat, player(state, seat).hand.find((t) => t.id === state.drawnTileId)!);
   state.charm!.used = true;
-  log(state, seat, `${windName(seat, state.dealer)} sends a tile back and draws again`);
+  log(state, seat, `${windName(seat, state.dealer)} sends a tile back and draws again`, { kind: "redraw", tiles: [] });
   return state;
 }
 
@@ -952,6 +978,7 @@ function winOptionFor(
     onLastTile: state.lastTileInPlay,
     ...openingWin(state, seat, from),
     upgrades: upgradesOf(state, seat),
+    knockedOut: state.players.filter((p) => p.out).length,
     config: state.config,
   };
   const score = scoreHand(ctx);
@@ -1236,6 +1263,7 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
       // Read before the tile leaves the pond, which is what makes it the first discard.
       ...openingWin(state, seat, discarder),
       upgrades: upgradesOf(state, seat),
+      knockedOut: state.players.filter((p) => p.out).length,
       config: state.config,
     });
     if (score) wins.push({ winner: seat, score });
@@ -1324,6 +1352,13 @@ function settleWin(
         }
       }
     }
+  }
+
+  const sheltered = selfDrawn ? state.players.find((p) => p.seat !== winner && hasCharm(state, p.seat, "umbrella")) : undefined;
+  if (sheltered) {
+    const spared = Math.floor(-payments[sheltered.seat] / 2);
+    payments[sheltered.seat] += spared;
+    payments[winner] -= spared;
   }
 
   for (let i = 0; i < 4; i++) state.scores[i] += payments[i];
