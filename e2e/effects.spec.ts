@@ -40,6 +40,11 @@ const withPerk = (charm: string): Change => (view) => ({ run: { ...view.run, cha
 
 test("gems, knockouts and perks are shown on both screens as they happen, and clear away", async ({ browser }) => {
   const { table, kris } = await gather(browser);
+  // The tests run muted; this one listens. The switch is read as a page opens, and a page may sound once it has been touched.
+  for (const { page } of [table, kris]) {
+    await page.evaluate(() => localStorage.setItem("hk-mahjong.muted", "0"));
+    await page.reload();
+  }
   await startRun(table.page, kris.page);
   await table.page.getByRole("button", { name: "Skip", exact: true }).click();
   const tell = await script([table.page, kris.page]);
@@ -50,7 +55,19 @@ test("gems, knockouts and perks are shown on both screens as they happen, and cl
     ["out", play(1, { kind: "out", tiles: [] }), /Knocked out.* are the new wall/, 1],
     ["trade", play(0, { kind: "trade", tiles: ["dr", "dr", "dr"], given: ["m1", "m2", "m3"], from: 3 }), /Trading Post.*Your chow/, 2],
   ];
+  // Which notes were right is for the unit tests; this is that a browser let any of them sound.
+  for (const { page } of [table, kris])
+    await page.evaluate(() => {
+      const { start } = OscillatorNode.prototype;
+      Object.assign(window, { tones: 0 });
+      OscillatorNode.prototype.start = function (...at) {
+        if (this.context.state === "running") (window as unknown as { tones: number }).tones += 1;
+        return start.apply(this, at);
+      };
+    });
+  const tones = (page: Page) => page.evaluate(() => (window as unknown as { tones: number }).tones);
   for (const [name, move, words, flights] of moves) {
+    const before = [await tones(table.page), await tones(kris.page)];
     await tell(move);
     for (const { page } of [table, kris]) {
       const badge = page.locator(`.effect:has([data-emblem="${name}"])`);
@@ -58,6 +75,7 @@ test("gems, knockouts and perks are shown on both screens as they happen, and cl
       await expect(badge).toBeInViewport({ ratio: 1 });
       await expectNoSidewaysScroll(page);
     }
+    for (const [i, { page }] of [table, kris].entries()) await expect.poll(() => tones(page), name).toBeGreaterThan(before[i]);
     // Only the table has racks for tiles to cross between.
     await expect(table.page.locator(".flight")).toHaveCount(flights);
     if (shots) await table.page.screenshot({ path: `${shots}-${name}-tablet.png` });

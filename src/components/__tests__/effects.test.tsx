@@ -6,10 +6,11 @@ import type { PlayNote } from "@/game/engine";
 import type { RoomView } from "@/game/room";
 import type { Seat } from "@/game/tiles";
 import { UPGRADE_IDS } from "@/game/upgrades";
-import { Emblem, LineEmblem } from "../Emblem";
+import { Emblem, LineEmblem, paysAt } from "../Emblem";
 import { Shop } from "../Shop";
 import { EFFECT_MS, EffectBadges, useEffects } from "../SpecialEffects";
 import { effectsBetween } from "../effects";
+import { soundsBetween } from "../soundsBetween";
 import { dealt, tableView } from "./fixtures";
 
 const T0 = 1_000_000;
@@ -60,6 +61,10 @@ describe("what just happened, for the screen to show", () => {
     for (const [id, step] of cases) {
       expect(seen(view(id), step(view(id))), id).toEqual([id]);
       expect(seen(view("haggler"), step(view("haggler"))), id).toEqual([]);
+      // Heard as well as seen, once whatever play itself sounds like is over.
+      const heard = soundsBetween(view(id), step(view(id)));
+      expect(heard.at(-1)!.name, id).toBe(id === "jewel" || id === "spoils" ? "gems" : id);
+      if (heard.length > 1) expect(heard.at(-1)!.at, id).toBeGreaterThan(0);
     }
     // From the player before you anybody may chow.
     expect(seen(view("reach"), then(view("reach"), 0, { kind: "chow", tiles: ["m1", "m2", "m3"], from: 3 }))).toEqual([]);
@@ -119,5 +124,42 @@ describe("the pictures", () => {
   it("stand beside an upgrade's line of the breakdown, and no other", () => {
     const { container } = render([<LineEmblem key={1} pattern="allChows" row={0} />, <LineEmblem key={2} pattern="upgrade:moon" row={1} />]);
     expect([...container.querySelectorAll("svg")].map((el) => el.dataset.emblem)).toEqual(["moon"]);
+  });
+});
+
+describe("what is heard", () => {
+  const names = (before: RoomView, after: RoomView) => soundsBetween(before, after).map((c) => c.name);
+
+  it("is a sound of its own for a gem, a knockout and an objective, and nothing when nothing happened", () => {
+    const before = view();
+    expect(names(before, { ...before })).toEqual([]);
+    expect(names(before, then(before, 0, { kind: "swap", tiles: ["p5"], denied: 2 }))).toEqual(["gem"]);
+    expect(names(before, then(before, 1, { kind: "out", tiles: [] }))).toEqual(["out"]);
+    const met = { ...before, run: { ...before.run!, objectives: before.run!.objectives.map((o) => ({ ...o, status: "met" as const })) } };
+    const cues = soundsBetween(before, met);
+    expect(cues.map((c) => c.name)).toEqual(["objective", "objective", "objective", "round"]);
+    expect(new Set(cues.map((c) => c.at)).size).toBe(4);
+  });
+
+  it("climbs a note for each upgrade that pays, as its line lights up, and only on the player's win", () => {
+    const before = view();
+    const line = (key: string) => ({ key, name: "", chinese: "", faan: 1 });
+    const patterns = [line("selfDrawn"), line("upgrade:moon"), line("upgrade:pearl")];
+    const won = (winner: Seat) =>
+      ({ ...before, phase: "handOver", result: { type: "win", winner, from: 2, score: { patterns }, payments: [0, 0, 0, 0], dealerKeeps: false } }) as unknown as RoomView;
+    expect(soundsBetween(before, won(0)).filter((c) => c.name === "pays")).toEqual([
+      { name: "pays", at: paysAt(1), step: 0 },
+      { name: "pays", at: paysAt(2), step: 1 },
+    ]);
+    expect(names(before, won(1))).not.toContain("pays");
+  });
+
+  it("tells choosing a perk, buying, and a perk that works in the shop apart", () => {
+    const before = view(null);
+    const run = (change: object): RoomView => ({ ...before, run: { ...before.run!, ...change } });
+    expect(names(before, run({ charm: "trade" }))).toEqual(["perk"]);
+    expect(names(before, run({ upgrades: ["moon"] }))).toEqual(["buy"]);
+    expect(names(run({ charm: "haggler" }), run({ charm: "haggler", status: "cleared" }))).toEqual(["shop"]);
+    expect(names(run({ charm: "trade" }), run({ charm: "trade", status: "cleared" }))).toEqual([]);
   });
 });

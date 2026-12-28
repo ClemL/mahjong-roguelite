@@ -392,14 +392,14 @@ export function upgradeOf(key: string): UpgradeId | null {
   return id !== key && id in UPGRADES ? (id as UpgradeId) : null;
 }
 
-/** Between one upgrade paying and the next, down the list. */
-const PAY_STEP_MS = 260;
+/** When the upgrade on this row of the breakdown pays, from the result coming up. Its sound goes by this too. */
+export const paysAt = (row: number) => 300 + row * 260;
 
 /** Its picture at the head of that line, which lights up behind it as it pays: one after another down the list. */
 export function LineEmblem({ pattern, row }: { pattern: string; row: number }) {
   const id = upgradeOf(pattern);
   if (!id) return null;
-  const at = 300 + row * PAY_STEP_MS;
+  const at = paysAt(row);
   return (
     <>
       <span className="pays" style={{ "--at": `${at}ms` } as CSSProperties} aria-hidden />
