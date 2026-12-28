@@ -80,11 +80,12 @@ test("the fullest shop a player can unlock fits both screens, rare ones named", 
   for (const { page } of [table, kris]) {
     await clearRound(page, {
       purse: 270,
-      offers: ["redDragon", "oneSuit", "pearl", "dragons"],
-      perks: { chips: 170, luck: 4, offers: 1, discount: 10 },
+      // Four with every achievement, and the Keen Eye's.
+      offers: ["ladder", "oneSuit", "pearl", "dragons", "chairs"],
+      terms: { chips: 170, luck: 6, offers: 2, discount: 10 },
     });
     const shop = page.getByRole("region", { name: "Shop" });
-    await expect(shop.getByRole("button")).toHaveCount(4);
+    await expect(shop.getByRole("button")).toHaveCount(5);
     for (const offer of await shop.getByRole("button").all()) await expect(offer).toBeInViewport({ ratio: 0.9 });
     await expect(shop.getByText("Legendary")).toBeVisible();
     await expect(shop.getByRole("button", { name: "Buy Dragon’s Pearl for 135 chips" })).toBeEnabled();
@@ -113,7 +114,7 @@ test("a player with chips to start with shops before round 1, then plays it", as
         charm: real.run.charms[0],
         purse: 170,
         offers: ["redDragon", "oneSuit", "pearl", "kong"],
-        perks: { chips: 170, luck: 4, offers: 1, discount: 10 },
+        terms: { chips: 170, luck: 4, offers: 1, discount: 10 },
         parlor: { talk: [0, 1, 2], rebuilt: {}, openFor: 12_000 + Date.now() - opened },
       };
       await route.fulfill({ json: { ...real, started: false, version: real.version + 1000, run } });

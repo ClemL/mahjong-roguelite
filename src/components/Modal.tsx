@@ -10,6 +10,8 @@ interface Props {
   children: ReactNode;
   /** Extra classes for the panel, e.g. `modal--wide`. */
   className?: string;
+  /** What the button that closes it says, where that is more than closing. */
+  closeLabel?: string;
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * shared by anything that needs a centered panel — the changelog today, a
  * confirm dialog tomorrow. Android Back closes it too.
  */
-export function Modal({ open, title, onClose, children, className }: Props) {
+export function Modal({ open, title, onClose, children, className, closeLabel = "Close" }: Props) {
   useBackToClose(open, onClose);
   useEffect(() => {
     if (!open) return;
@@ -48,7 +50,7 @@ export function Modal({ open, title, onClose, children, className }: Props) {
         <div className="modal__head">
           <h2 className="modal__title">{title}</h2>
           <button type="button" className="btn btn--sm btn--ghost" onClick={onClose}>
-            Close
+            {closeLabel}
           </button>
         </div>
         {children}

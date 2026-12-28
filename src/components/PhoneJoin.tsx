@@ -27,6 +27,7 @@ import { Parlor } from "./Parlor";
 import { PhoneSettings } from "./PhoneSettings";
 import { SettingsMenu } from "./SettingsMenu";
 import { Shop } from "./Shop";
+import { TutorialButton } from "./Tutorial";
 
 /** Every achievement and what it unlocks, across the page under everything else. */
 function Achievements({ progress }: { progress: Progress | null }) {
@@ -149,6 +150,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
       <section className="phone-join__form">
         <div className="phone-join__bar">
           <h1 className="phone-join__title">{run ? "Before round 1" : `Seated as ${name}`}</h1>
+          <TutorialButton run={run} opens />
           <CodexButton config={view.config} run={view.run} found={progress?.past.found} />
           <SettingsMenu>
             <PhoneSettings

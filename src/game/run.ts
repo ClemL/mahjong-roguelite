@@ -29,7 +29,7 @@ import {
   WHALE_FAAN,
   perksOf,
 } from "./achievements";
-import { type CharmId, ENVELOPE_CHIPS, JEWEL_GEMS, drawCharms } from "./charms";
+import { CUTTER_CHIPS, type CharmId, ENVELOPE_CHIPS, EYE_LUCK, HAGGLER_OFF, JEWEL_GEMS, drawCharms } from "./charms";
 import { type GameState, createGame } from "./engine";
 import type { GameStats } from "./gameStats";
 import { type Objective, type ObjectiveProgress, STEPS, drawObjectives, measure, winsOf } from "./objectives";
@@ -37,7 +37,7 @@ import { SIGNS } from "./opponents";
 import { type ParlorView, drawTalk, openingTalk, rebuiltBy } from "./parlor";
 import { NO_PERKS, type Perks } from "./perks";
 import { type Chapter, STORY_ROUNDS, chapterOf, tableOf } from "./story";
-import { DEFAULT_RULES, GEMS_PER_ROUND, STARTING_CHIPS, limitFaanFor } from "./rules";
+import { DEFAULT_RULES, GEMS_PER_ROUND, MINI_WALL, STARTING_CHIPS, limitFaanFor } from "./rules";
 import { type Seat, WINDS } from "./tiles";
 import { UPGRADE_IDS, type UpgradeId, drawOffers, priceOf } from "./upgrades";
 
@@ -128,6 +128,8 @@ export interface RunView {
   parlor: ParlorView | null;
   /** What the player's achievements gave this run. */
   perks: Perks;
+  /** The same with the run's own perk added, which is what the shop goes by. */
+  terms: Perks;
   /** What they had earned before it, or null when that is not known. */
   past: Past | null;
   /** It should have been known: the record could not be read when the run started. */
@@ -173,7 +175,7 @@ export function newRun(seed: number, profile: string | null, now: number, past?:
 export function createRound(run: Run, seat: Seat): GameState {
   return createGame({
     seed: mix(run.seed, run.round),
-    config: { ...DEFAULT_RULES, rounds: 1, limitFaan: limitFaanFor(run.round) },
+    config: { ...DEFAULT_RULES, rounds: 1, limitFaan: limitFaanFor(run.round), miniWall: MINI_WALL },
     humanSeat: seat,
     upgrades: run.upgrades,
     charm: run.charm,
@@ -228,9 +230,28 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
     return;
   }
   // Finished in debt, there is nothing to bring away, but nothing is owed either.
-  run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]) + (run.charm === "envelope" ? ENVELOPE_CHIPS : 0);
+  run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
+  if (run.charm === "envelope") run.purse += ENVELOPE_CHIPS;
+  if (run.charm === "cutter") run.purse += CUTTER_CHIPS * (run.gems ?? 0);
   run.shopOpenedAt = now;
-  run.offers = drawOffers(run.seed, run.round, run.upgrades, run.perks);
+  run.offers = drawOffers(run.seed, run.round, run.upgrades, shopTerms(run));
+}
+
+/**
+ * What the shop does for this run: what achievements unlocked, and the perk
+ * where it is one for the shop. Not in the shop before round 1, where a perk
+ * can still be changed once something has been bought with its help.
+ */
+export function shopTerms({ perks = NO_PERKS, charm, status }: Pick<Run, "perks" | "charm" | "status">): Perks {
+  if (status === "opening") return perks;
+  if (charm === "haggler") return { ...perks, discount: perks.discount + HAGGLER_OFF };
+  if (charm === "eye") return { ...perks, luck: perks.luck + EYE_LUCK, offers: perks.offers + 1 };
+  return perks;
+}
+
+/** The Spoils: a hand is over, and everyone knocked out of it leaves a gem behind. */
+export function takeSpoils(run: Run, state: GameState): void {
+  if (run.charm === "spoils") run.gems = (run.gems ?? 0) + state.players.filter((p) => p.out).length;
 }
 
 /** Nothing is being played, so the shop may be open: between rounds, or before the first. */
@@ -250,7 +271,7 @@ export function isUnderWay(run: Pick<Run, "status">): boolean {
 export function openShop(run: Run, now: number): void {
   // Round 0's stock, so what round 1's shop has does not depend on this one.
   const offers = drawOffers(run.seed, 0, run.upgrades, run.perks);
-  if (!offers.some((id) => priceOf(id, run.perks?.discount) <= run.purse)) return;
+  if (!offers.some((id) => priceOf(id, shopTerms(run).discount) <= run.purse)) return;
   run.offers = offers;
   run.shopOpenedAt = now;
 }
@@ -278,16 +299,16 @@ export function beginRounds(run: Run): void {
 }
 
 /** Why this upgrade cannot be bought right now, or null if it can. */
-export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse" | "perks">, id: UpgradeId): string | null {
+export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse" | "perks" | "charm">, id: UpgradeId): string | null {
   if (!shopIsOpen(run)) return "The shop is only open between rounds";
   if (run.upgrades.includes(id)) return "You already have that";
   if (!run.offers.includes(id)) return "The shop does not have that";
-  return run.purse < priceOf(id, run.perks?.discount) ? "You do not have enough chips for that" : null;
+  return run.purse < priceOf(id, shopTerms(run).discount) ? "You do not have enough chips for that" : null;
 }
 
 /** Pay for an upgrade. The caller has asked `buyRefusal` first. */
 export function buyUpgrade(run: Run, id: UpgradeId): void {
-  run.purse -= priceOf(id, run.perks?.discount);
+  run.purse -= priceOf(id, shopTerms(run).discount);
   run.upgrades = [...run.upgrades, id];
 }
 
@@ -330,6 +351,7 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
         }
       : null,
     perks: run.perks ?? NO_PERKS,
+    terms: shopTerms(run),
     past: run.past ?? null,
     pastUnread: run.past === null,
     found: allFound([run.past?.found, foundIn(run)]),

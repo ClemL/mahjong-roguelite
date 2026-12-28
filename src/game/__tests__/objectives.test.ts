@@ -182,7 +182,7 @@ describe("measuring an objective", () => {
   });
 
   it("can be met by every kind before the round is over", () => {
-    const stats = { ...emptyStats(), pungs: [9, 0, 0, 0], honors: [9, 0, 0, 0] };
+    const stats = { ...emptyStats(), pungs: [9, 0, 0, 0], chows: [9, 0, 0, 0], honors: [9, 0, 0, 0] };
     const best = hand(0, { from: null, faan: 9, scores: [500, 0, 0, 0] });
     for (const kind of OBJECTIVE_KINDS)
       for (const [target] of STEPS[kind]) expect(at(kind, target, round([best, best, best]), false, stats).status, kind).toBe("met");

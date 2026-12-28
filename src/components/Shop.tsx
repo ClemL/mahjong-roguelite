@@ -23,7 +23,7 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
       <ul className="shop__offers">
         {run.offers.map((id) => {
           const { name, chinese, detail, rarity } = UPGRADES[id];
-          const price = priceOf(id, run.perks.discount);
+          const price = priceOf(id, run.terms.discount);
           const owned = run.upgrades.includes(id);
           const short = price - run.purse;
           return (

@@ -95,6 +95,34 @@ describe("upgrades", () => {
     expect(adds("throne", MIXED)).toBe(0);
   });
 
+  it("pay for the middle tiles, the claimed sets, the two ends and the three suits", () => {
+    const middles = "m4 m4 m4 p6 p6 p6 s7 s7 s7 p1 p2 p3 s5 s5";
+    expect(adds("middles", middles)).toBe(2);
+    expect(adds("middles", MIXED)).toBe(0);
+    expect(adds("ladder", "m1 m2 m3 p7 p8 p9 s2 s3 s4 dr dr dr s5 s5")).toBe(1);
+    expect(adds("ladder", CHOWS)).toBe(0);
+    expect(adds("threeSuits", CHOWS)).toBe(1);
+    expect(adds("threeSuits", MIXED)).toBe(0);
+    const claim = (codes: string) => ({ type: "chow" as const, tiles: tiles(codes), concealed: false });
+    const three = [claim("m1 m2 m3"), claim("p4 p5 p6"), claim("s1 s2 s3")];
+    expect(adds("openHouse", "p7 p7 p7 s5 s5", { melds: three })).toBe(1);
+    expect(adds("openHouse", "s1 s2 s3 p7 p7 p7 s5 s5", { melds: three.slice(0, 2) })).toBe(0);
+  });
+
+  it("pay for no flowers, for somebody’s discard, for twin chows, and for each empty chair", () => {
+    expect(adds("bare", MIXED, { flowers: [] })).toBe(1);
+    expect(adds("bare", MIXED)).toBe(0);
+    expect(adds("thanks", MIXED)).toBe(1);
+    expect(adds("thanks", MIXED, { selfDrawn: true })).toBe(0);
+    expect(adds("twins", "m1 m1 m2 m2 m3 m3 p4 p5 p6 dr dr dr s5 s5")).toBe(2);
+    // The same run in two suits is not two alike.
+    expect(adds("twins", "m1 m2 m3 p1 p2 p3 p4 p5 p6 dr dr dr s5 s5")).toBe(0);
+    expect(adds("chairs", MIXED, { knockedOut: 2 })).toBe(4);
+    expect(adds("chairs", MIXED)).toBe(0);
+    expect(adds("mountain", MIXED)).toBe(2);
+    expect(adds("mountain", CHOWS)).toBe(0);
+  });
+
   it("are counted when choosing how to read a hand that splits two ways", () => {
     // Three chows or three pungs: with Bookends the pung of 1s is worth more.
     const split = "m1 m1 m1 m2 m2 m2 m3 m3 m3 p4 p5 p6 s5 s5";

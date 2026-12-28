@@ -3,7 +3,7 @@ import { type GameState, type HandRecord, createGame, nextHand } from "../engine
 import type { AchievementId } from "../achievements";
 import { emptyStats } from "../gameStats";
 import type { Objective } from "../objectives";
-import { CHARM_IDS, CHARM_OFFERS, ENVELOPE_CHIPS, JEWEL_GEMS } from "../charms";
+import { CHARM_IDS, CHARM_OFFERS, CUTTER_CHIPS, ENVELOPE_CHIPS, HAGGLER_OFF, JEWEL_GEMS } from "../charms";
 import { GEMS_PER_ROUND, STARTING_CHIPS } from "../rules";
 import {
   ROUNDS_TO_WIN,
@@ -26,7 +26,7 @@ import {
 } from "../run";
 import { tableOf } from "../story";
 import { type Seat, seatWind } from "../tiles";
-import { UPGRADES } from "../upgrades";
+import { SHOP_OFFERS, UPGRADES, priceOf } from "../upgrades";
 
 /** A run past its opening, with round 1 being played. */
 function newRun(...of: Parameters<typeof setUp>): Run {
@@ -396,5 +396,47 @@ describe("gems and the perk", () => {
     beginRounds(run);
     clear(run);
     expect(run.purse).toBe(STARTING_CHIPS + ENVELOPE_CHIPS);
+  });
+
+  it("pays for every gem in hand with the Gem Cutter, and leaves the gems", () => {
+    const run = setUp(1, null, 0);
+    run.charm = "cutter";
+    beginRounds(run);
+    clear(run);
+    expect(run.purse).toBe(STARTING_CHIPS + GEMS_PER_ROUND * CUTTER_CHIPS);
+    expect(run.gems).toBe(GEMS_PER_ROUND);
+  });
+
+  it("puts out one more upgrade with the Keen Eye, and takes a quarter off with the Haggler", () => {
+    const shop = (charm: "reach" | "eye" | "haggler") => {
+      const run = setUp(1, null, 0);
+      run.charm = charm;
+      beginRounds(run);
+      clear(run);
+      run.purse = 1000;
+      const id = run.offers![0];
+      const { terms } = runView(run, 0, createRound(run, 0), emptyStats(), 0);
+      expect(buyRefusal(run, id)).toBeNull();
+      const offers = run.offers!.length;
+      buyUpgrade(run, id);
+      return { offers, paid: 1000 - run.purse, id, terms };
+    };
+    const plain = shop("reach");
+    expect(plain).toMatchObject({ offers: SHOP_OFFERS, paid: UPGRADES[plain.id].price });
+    expect(shop("eye").offers).toBe(SHOP_OFFERS + 1);
+    const haggled = shop("haggler");
+    expect(haggled.paid).toBe(priceOf(haggled.id, HAGGLER_OFF));
+    expect(haggled.paid).toBeLessThan(UPGRADES[haggled.id].price);
+    // What the shop shows is what it charges.
+    expect(haggled.terms.discount).toBe(HAGGLER_OFF);
+  });
+
+  it("does nothing for the shop before round 1, where the perk could be changed after buying", () => {
+    const run = setUp(1, null, 0);
+    run.purse = 1000;
+    run.offers = ["redDragon"];
+    run.charm = "haggler";
+    buyUpgrade(run, "redDragon");
+    expect(run.purse).toBe(1000 - UPGRADES.redDragon.price);
   });
 });

@@ -24,6 +24,8 @@ export const OBJECTIVE_KINDS = [
   "eastWin",
   "chips",
   "claims",
+  "chows",
+  "pungs",
   "honors",
   "safeHands",
 ] as const;
@@ -68,6 +70,8 @@ export const STEPS: Record<ObjectiveKind, readonly Step[]> = {
   eastWin: [[1, 8], [2, 11]],
   chips: [[104, 1], [108, 2], [112, 3], [120, 4], [130, 5], [140, 6], [150, 7], [160, 8]],
   claims: [[2, 1], [3, 1], [4, 3], [5, 5], [6, 7], [7, 9]],
+  chows: [[1, 3], [2, 4], [3, 6], [4, 9]],
+  pungs: [[1, 4], [2, 5], [3, 8]],
   honors: [[1, 1], [2, 6], [3, 11]],
   safeHands: [[1, 1], [2, 2], [3, 4]],
 };
@@ -134,6 +138,10 @@ export function objectiveTitle({ kind, target }: Objective): string {
       return `Reach ${target} chips`;
     case "claims":
       return `Make ${target} sets from discards or kongs`;
+    case "chows":
+      return target === 1 ? "Claim a chow" : `Claim ${target} chows`;
+    case "pungs":
+      return target === 1 ? "Make a pung or kong" : `Make ${target} pungs or kongs`;
     case "honors":
       return target === 1 ? "Make a pung or kong of Winds or Dragons" : `Make ${target} pungs or kongs of Winds or Dragons`;
     case "safeHands":
@@ -156,6 +164,10 @@ export function objectiveShort({ kind, target }: Objective): string {
       return `Reach ${target} chips`;
     case "claims":
       return `Claim ${target} sets`;
+    case "chows":
+      return target === 1 ? "Claim a chow" : `Claim ${target} chows`;
+    case "pungs":
+      return target === 1 ? "Claim a pung or kong" : `Claim ${target} pungs or kongs`;
     case "honors":
       return target === 1 ? "Claim a Wind or Dragon set" : `Claim ${target} Wind or Dragon sets`;
     case "safeHands":
@@ -219,6 +231,10 @@ export function measure(
     }
     case "claims":
       return reach(stats.pungs[seat] + stats.chows[seat] + stats.kongs[seat]);
+    case "chows":
+      return reach(stats.chows[seat]);
+    case "pungs":
+      return reach(stats.pungs[seat] + stats.kongs[seat]);
     case "honors":
       return reach(stats.honors?.[seat] ?? 0);
     case "safeHands":

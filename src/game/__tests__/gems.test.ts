@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { begin, dealt, phoneView, runOn, sit, empty, tableView } from "@/components/__tests__/fixtures";
+import { begin, dealt, phoneView, playOut, runOn, sit, empty, tableView } from "@/components/__tests__/fixtures";
 import { randomAi, strategyFor } from "../ai";
 import type { CharmId } from "../charms";
 import { needsTurnAdvance } from "../controller";
@@ -8,6 +8,7 @@ import {
   advanceTurn,
   answerClaim,
   canRedraw,
+  canSwap,
   claimTurn,
   createGame,
   declareAddedKong,
@@ -26,8 +27,8 @@ import {
 import type { Meld } from "../melds";
 import { replaySteps } from "../replay";
 import { createRng } from "../rng";
-import { PLAYER_SEAT, type Room, drain, nextMoveAt, play, startRun } from "../room";
-import { limitFaanFor } from "../rules";
+import { PLAYER_SEAT, type Room, advance, drain, nextMoveAt, play, startRun } from "../room";
+import { DEFAULT_RULES, MINI_WALL, limitFaanFor } from "../rules";
 import { createRound } from "../run";
 import { type Seat, type Tile, type TileCode, flowerOwner, isFlower, rankOf } from "../tiles";
 
@@ -76,6 +77,7 @@ function laid({
 function whole(state: GameState): void {
   const tiles = [
     ...state.wall,
+    ...(state.aside ?? []),
     ...state.players.flatMap((p) => [...p.hand, ...p.melds.flatMap((m) => m.tiles), ...p.flowers, ...p.discards]),
   ];
   expect(new Set(tiles.map((t) => t.id)).size).toBe(144);
@@ -320,6 +322,92 @@ describe("the wall running out", () => {
     for (const view of [tableView(room, T0), phoneView(room, T0)]) {
       expect(view.players.map((p) => p.out)).toEqual([false, true, false, false]);
       for (const id of held) expect(JSON.stringify(view)).not.toContain(`"${id}"`);
+    }
+  });
+});
+
+describe("the mini wall", () => {
+  it("leaves that many to draw once everyone is dealt in, and sets the rest aside unseen", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const room = dealt(seed, T0);
+      const { state } = room;
+      whole(state);
+      // One has gone to the dealer already, and a flower drawn as it takes another.
+      expect(state.wall.length).toBeLessThan(MINI_WALL);
+      expect(state.wall.length).toBeGreaterThan(MINI_WALL - 6);
+      expect(state.aside!.length).toBeGreaterThan(10);
+      for (const view of [tableView(room, T0), phoneView(room, T0)]) {
+        const wire = JSON.stringify(view);
+        expect(view.wallCount).toBe(state.wall.length);
+        expect(wire).not.toContain('"aside"');
+        for (const t of state.aside!) expect(wire).not.toContain(`"${t.id}"`);
+      }
+    }
+  });
+
+  it("is dealt afresh every hand, and is the whole wall for a table without one", () => {
+    const { state } = dealt(3, T0);
+    const next = nextHand({ ...state, phase: "handOver", result: { type: "washout", winner: null, from: null, score: null, payments: [0, 0, 0, 0], dealerKeeps: false } });
+    whole(next);
+    expect(next.aside!.length).toBeGreaterThan(10);
+    expect(createGame({ seed: 3 }).aside).toEqual([]);
+  });
+
+  it("still has a tile for a gem to swap when it is down to nothing", () => {
+    const { room, at } = threatened();
+    room.state.aside = [...room.state.aside!, ...room.state.wall];
+    room.state.wall = [];
+    expect(canSwap(room.state)).toBe(true);
+    const { length } = room.state.aside;
+    const denied = dismissWin(room.state, room.threat!.seat, PLAYER_SEAT);
+    whole(denied);
+    expect(denied.aside).toHaveLength(length);
+    expect(at).toBeGreaterThan(0);
+  });
+});
+
+describe("the newer perks", () => {
+  it("deals the Dragon’s Whisker a pair of dragons in every hand its owner deals, and no other", () => {
+    let others = 0;
+    let lucky = 0;
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const state = createGame({ seed, charm: "whisker", config: { ...DEFAULT_RULES, miniWall: MINI_WALL } });
+      whole(state);
+      const paired = (seat: number) => ["dr", "dg", "dw"].some((d) => state.players[seat].hand.filter((t) => t.code === d).length >= 2);
+      expect(paired(0), `seed ${seed}`).toBe(true);
+      expect(state.players.map((p) => p.hand.length)).toEqual([14, 13, 13, 13]);
+      if (paired(1)) others += 1;
+      // The deal has passed to South: this hand is only luck.
+      const passed = nextHand({ ...state, phase: "handOver", result: { type: "washout", winner: null, from: null, score: null, payments: [0, 0, 0, 0], dealerKeeps: false } });
+      expect(passed.dealer).toBe(1);
+      const held = passed.players[0].hand.map((t) => t.code);
+      if (["dr", "dg", "dw"].some((d) => held.filter((code) => code === d).length >= 2)) lucky += 1;
+    }
+    expect(lucky).toBeLessThan(20);
+    expect(others).toBeLessThan(20);
+  });
+
+  it("halves what the Paper Umbrella pays for an opponent’s own draw, and nothing else", () => {
+    const own = laid({ hands: [[], [...PUNGS, "dr"], [], []], turn: 1, drawn: "dr" });
+    const full = declareSelfDraw(own, 1);
+    const dry = declareSelfDraw({ ...own, charm: { id: "umbrella", used: false, trading: null, thrown: null } }, 1);
+    expect(dry.scores[0]).toBe(full.scores[0] / 2);
+    expect(dry.scores.slice(2)).toEqual(full.scores.slice(2));
+    expect(dry.scores.reduce((a, b) => a + b, 0)).toBe(0);
+    const mine = laid({ hands: [[...PUNGS, "dr"], [], [], []], turn: 0, drawn: "dr" });
+    expect(declareSelfDraw({ ...mine, charm: { id: "umbrella", used: false, trading: null, thrown: null } }, 0).scores).toEqual(declareSelfDraw(mine, 0).scores);
+  });
+
+  it("gives the Spoils a gem for everyone knocked out, as the hand is left behind", () => {
+    for (const charm of ["spoils", "jewel"] as const) {
+      const room = dealt(3, T0);
+      room.run!.charm = charm;
+      const at = playOut(room, T0);
+      room.state.players[1].out = room.state.players[2].out = true;
+      room.state.players[3].out = false;
+      const { gems } = room.run!;
+      advance(room, at);
+      expect(room.run!.gems).toBe(gems! + (charm === "spoils" ? 2 : 0));
     }
   });
 });

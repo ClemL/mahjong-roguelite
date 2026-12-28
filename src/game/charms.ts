@@ -9,7 +9,7 @@
  */
 import { createRng } from "./rng";
 
-export const CHARM_IDS = ["trade", "thief", "jewel", "redraw", "reach", "bouquet", "envelope"] as const;
+export const CHARM_IDS = ["trade", "thief", "jewel", "redraw", "reach", "bouquet", "envelope", "haggler", "eye", "cutter", "spoils", "umbrella", "whisker"] as const;
 
 export type CharmId = (typeof CHARM_IDS)[number];
 
@@ -21,6 +21,15 @@ export const JEWEL_GEMS = 1;
 
 /** Chips the Red Envelope adds to the purse with every round cleared. */
 export const ENVELOPE_CHIPS = 30;
+
+/** Percent the Haggler takes off everything in the shop, on top of what achievements do. */
+export const HAGGLER_OFF = 25;
+
+/** Steps up the shop's odds that the Keen Eye is worth, beside its one more upgrade to choose from. */
+export const EYE_LUCK = 2;
+
+/** Chips the Gem Cutter pays for each gem in hand when a round is cleared. */
+export const CUTTER_CHIPS = 10;
 
 export interface Charm {
   chinese: string;
@@ -53,6 +62,12 @@ export const CHARMS: Record<CharmId, Charm> = {
     detail: "Every hand you deal starts with a flower or season of your own wind, if the wall has one",
   },
   envelope: { chinese: "利是", name: "Red Envelope", detail: `+${ENVELOPE_CHIPS} chips in your purse for every round you clear` },
+  haggler: { chinese: "講價", name: "Haggler", detail: `${HAGGLER_OFF}% off everything in the shop between rounds` },
+  eye: { chinese: "慧眼", name: "Keen Eye", detail: "The shop between rounds puts out one more upgrade, with better odds of rare ones" },
+  cutter: { chinese: "玉匠", name: "Gem Cutter", detail: `When you clear a round, every gem you still hold pays ${CUTTER_CHIPS} chips, and you keep the gem` },
+  spoils: { chinese: "戰利", name: "Spoils", detail: "+1 gem for every opponent knocked out, once the hand is over" },
+  umbrella: { chinese: "紙傘", name: "Paper Umbrella", detail: "You pay half when an opponent wins on their own draw" },
+  whisker: { chinese: "龍鬚", name: "Dragon’s Whisker", detail: "Every hand you deal starts with a pair of dragons, if the wall has one" },
 };
 
 export function isCharmId(value: unknown): value is CharmId {

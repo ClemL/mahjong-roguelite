@@ -21,6 +21,7 @@ import { CharmPick } from "./Charms";
 import { Shop } from "./Shop";
 import { SkipLink, SkipTarget } from "./SkipLink";
 import { TableSettings } from "./TableSettings";
+import { TutorialButton } from "./Tutorial";
 
 /** The address the phone opens: the ticket goes in the fragment, which is never sent to a server. */
 function useJoinUrl(view: DeviceView): string | null {
@@ -119,6 +120,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
             ‹ Start page
           </a>
           <span className="topbar__spacer" />
+          <TutorialButton run={run} />
           <CodexButton config={view.config} run={view.run} />
           <SettingsMenu sheet={{ title: "Table settings", subtitle: "Before the first round" }}>
             <TableSettings api={api} view={view} sound={sound} appearance={appearance} display={display} />

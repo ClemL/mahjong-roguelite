@@ -504,6 +504,145 @@ export const STORIES = {
     },
     second: TWICE_AS_EAST,
   },
+  moon: {
+    title: "The Borrowed Moon",
+    opening: [
+      scene(
+        "rabbit rat rooster",
+        `rabbit: Somebody has taken the moon, darling. I had it on the shelf this morning.
+         rat: Not taken. Pawned. You signed for it, Lady Tu. In rather a lovely hand.
+         rooster: No moon? And what am I to be lit by? Candles? Like a SOUP?
+         rabbit: It was a small loan. I meant to pay it back before anyone looked up.
+         rat: Interest falls due nightly. And it is always night now. Do sit, quiet one.`,
+      ),
+      scene(
+        "horse:f rabbit monkey",
+        `horse: Can’t sleep, so I got new legs! Can’t sleep in those either!
+         monkey: Everybody’s awake! Best week of my life! I’ve stolen a whole street!
+         rabbit: Without moonlight my sleeping drops are only very pretty water.
+         horse: Fifty says the rat’s got the moon in a hatbox.
+         rabbit: Do lower your voice. And how well you look, considering.`,
+      ),
+      scene(
+        "horse:f rat goat",
+        `goat: I have not dreamed in nine nights. My last page is asleep without me.
+         rat: Then buy a dream back. I sell them by the ounce, while the moon lasts.
+         horse: You’re SHAVING it? You’re shaving the MOON?
+         rat: I am realizing its value. You will notice our quiet friend has chips.
+         goat: One good hand could redeem the whole sky. I would have dreamt it, once.`,
+      ),
+    ],
+    first: AHEAD,
+    yes: {
+      scenes: [
+        scene(
+          "rat:f horse:f rabbit",
+          `rat: You won enough to redeem it. So naturally the price has gone up.
+           rabbit: Shu, you are glowing. It is not a compliment. You are actually glowing.
+           rat: A small furnace, to keep the vault warm. The moon is cold company.
+           horse: I raced round the vault all night! It’s ALWAYS all night! I won!
+           rabbit: Then I shall brew something stronger. For the moon. Only for the moon.`,
+        ),
+        scene(
+          "horse:n monkey:f rooster",
+          `monkey: So I broke into the vault. Got the moon! Got bitten! Got a metal arm!
+           rooster: And where is it now, you dreadful creature?
+           monkey: Dropped it down a well. It’s fine! It’s still round! Mostly!
+           horse: Sleep is for the slow. I removed the part that asks for it.
+           rooster: Nine nights I have crowed for a dawn. It does not come. It does not CLAP.`,
+        ),
+        scene(
+          "rat:f goat rabbit",
+          `goat: I looked down the well. The moon looked up. One of us was crying.
+           rat: Cracked goods. Worth half. I shall be charging the well.
+           rabbit: I have been giving it drops, darling. And tasting them first, to be safe.
+           goat: Lady Tu, your shadow has the wrong number of ears.
+           rabbit: How observant. Have a sip. You look as though you could use the rest.`,
+        ),
+        scene(
+          "rat:n monkey:f rooster",
+          `rooster: I have stopped singing. Did anybody notice? Nobody noticed.
+           rat: Applause fell to zero on Tuesday. I have written you off, Maestro.
+           monkey: I noticed. It’s horrible. Sing something. Sing badly! Sing like always!
+           rooster: There is one note left that would bring the sun. It burns on the way up.
+           monkey: Then don’t. …Ji? And has anyone seen Lady Tu? Her lamp’s still lit.`,
+        ),
+      ],
+      yes: scene(
+        "rat:n monkey:n rabbit:d",
+        `rabbit: I drank what was left of it, darlings. All that lovely cold light.
+         monkey: Lady Tu, you’re on fire! COLD fire! That’s not even a real thing!
+         rat: That light is collateral. Kindly return… kindly… it is very bright.
+         rabbit: Nobody could sleep without me. So now I shall never close.
+         rabbit: And you, quiet one. So restful. I have saved you the last cup.`,
+        "rabbit: Oh, look. It is back up there, where I can’t lose it. Sleep well, darling.",
+      ),
+      no: scene(
+        "rat:n horse:n rooster:d",
+        `rooster: No dawn came when I called. So I have COME INSTEAD.
+         horse: He’s the sun! He swallowed the sun! I had money on the moon!
+         rat: Daylight was never in the forecast. My ledgers are curling.
+         rooster: They will not look away from me now. They cannot look AT me.
+         rooster: You always listened, silent one. Stay for the last note.`,
+        "rooster: …Was that the real sun? It was early. It did not even wait for my bow.",
+      ),
+    },
+    no: {
+      scenes: [
+        scene(
+          "rabbit goat rooster:f",
+          `rooster: Since there is no moon, I have installed a lamp. In my chest. You are welcome.
+           goat: Nobody could pay, so it stays in the vault. It hums through the wall.
+           rabbit: How bright you are, Maestro. One can see every feather you’ve lost.
+           goat: Shu goes in to count it each night. He comes out having forgotten the number.
+           rabbit: Then it is not the moon I should be worrying about.`,
+        ),
+        scene(
+          "horse:n rat snake:f",
+          `snake: You have not left the vault in days, Shu. I know, because I know everything.
+           rat: It is safer if I watch it. It is safer if I am near it. Write that down.
+           horse: He bet me his abacus! He never bets! He didn’t even look at it!
+           snake: I had an eye made, to see in the dark. I rather wish I had not looked.
+           rat: One moon. One. I have counted it four thousand times. It is always one.`,
+        ),
+        scene(
+          "rooster:f goat:f rat",
+          `goat: I bought a small engine that dreams for me. It only dreams of engines.
+           rooster: Mine plays my old applause. It is not the same. It claps on the wrong beat.
+           rat: Take them all back. The loans, the deeds. I only want the one thing.
+           goat: Shu, you just forgave a debt. Are you unwell?
+           rat: I am holding the moon. Everything else is small change.`,
+        ),
+        scene(
+          "rabbit horse:n rooster:n",
+          `rabbit: I went to ask for it back. I said please. I have never said please.
+           horse: What did he say? What did he say? I’ve got odds on both!
+           rabbit: He said, “What is a rabbit to a moon?” And then he shut the door.
+           rooster: Applause. Applause. Error. Somebody turn the night off.
+           rabbit: One of us will have to go in there and be less polite.`,
+        ),
+      ],
+      yes: scene(
+        "rooster:n snake:n rat:d",
+        `rat: Stay back. I will lend you anything. Not this. Anything but this.
+         snake: It has burned through your pockets, Shu. And your coat. And you.
+         rat: I know what everything costs. I never once knew what anything was WORTH.
+         rooster: Light level: sublime. I withdraw my lamp.
+         rat: One hand, quiet one. Stake whatever you like. I have already lost count.`,
+        "rat: Zero. I have counted twice. Do you know, I have never felt so light.",
+      ),
+      no: scene(
+        "goat:n horse:n rabbit:d",
+        `rabbit: I asked nicely. Then I asked the fire. The fire was so much more helpful.
+         goat: Dream engine reports: this is not a dream. I have asked it again.
+         horse: The vault’s melted! The rat’s fine! He’s just sitting there! Blinking!
+         rabbit: I only wanted everyone to sleep. Now nobody dares to shut their eyes.
+         rabbit: Except you. How calm you are. What ARE you taking, darling?`,
+        "rabbit: There. One moon, slightly used. I’ll hang it higher this time.",
+      ),
+    },
+    second: THREW_NONE,
+  },
 } satisfies Record<string, Story>;
 
 export type StoryId = keyof typeof STORIES;

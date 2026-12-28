@@ -36,7 +36,7 @@ describe("the codex", () => {
 
   it("marks what the run has bought, and prices the rest for this player", () => {
     const run = viewFor(dealt(1, T0), "player", T0).run!;
-    const page = openAt("Upgrades", { run: { ...run, upgrades: ["pearl"], found: { met: [], bought: ["pearl", "moon"] }, perks: { chips: 0, luck: 4, offers: 0, discount: 10 } } });
+    const page = openAt("Upgrades", { run: { ...run, upgrades: ["pearl"], found: { met: [], bought: ["pearl", "moon"] }, terms: { chips: 0, luck: 4, offers: 0, discount: 10 } } });
     expect(within(page).getByText("Dragon’s Pearl 龍珠").closest("li")!.textContent).toContain("✓ Yours");
     expect(within(page).getByText("Moon from the Sea 撈月").closest("li")!.textContent).toContain("135 chips");
     expect(within(page).getByText(/Odds and prices here are yours/)).toBeTruthy();
