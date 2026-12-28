@@ -182,6 +182,9 @@ public/updates.txt Changelog, oldest first
   badge on both screens, and tiles crossing the felt. A tile nobody has shown is a `back`. Play never waits for it.
 * **Every perk and upgrade has a picture that moves once,** in `Emblem.tsx`, which will not compile without one for a new id.
   It plays when chosen or bought, and beside its line when it pays. Moves are the named ones in `emblems.css`.
+* **What is seen is heard.** `soundsBetween.ts` turns the same two views into cues, and will not compile without a sound for a
+  new `EffectKind`. A new sound is a name and a case in `sound.ts`; render it through `soundOn` on an `OfflineAudioContext` and
+  check its peak against the others (0.1 to 0.25), and that a phone speaker can carry it (above about 150 Hz).
 * **The tutorial opens once.** `Tutorial.tsx` opens by itself on the phone before round 1 until it is finished or skipped
   (`hk-mahjong.tutorial`); `open` in `e2e/helpers.ts` marks it seen. A new mechanic a first run meets gets a page there.
 * **The shop may open before round 1.** `openShop` in `run.ts` does it only when something on sale is affordable; the run is

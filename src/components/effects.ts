@@ -3,14 +3,19 @@
  * so the screen can show it. Presentation only: the engine knows nothing of it,
  * and a tile nobody has shown is only ever a back.
  */
-import { CHARMS } from "@/game/charms";
+import { CHARMS, type CharmId } from "@/game/charms";
 import { objectiveShort } from "@/game/objectives";
 import { PLAYER_SEAT, type RoomView } from "@/game/room";
 import { type Seat, type TileCode, tileName } from "@/game/tiles";
-import type { EmblemId } from "./Emblem";
 
 /** A place on the felt: somebody's rack, or the wall in the middle. */
 export type Place = Seat | "wall";
+
+/** The perks that work in the shop, which shows them itself. The rest work at the table. */
+export type ShopCharm = "envelope" | "haggler" | "eye" | "cutter";
+export type TableCharm = Exclude<CharmId, ShopCharm>;
+/** Everything that can happen at the table, by its picture. Each has a sound in `soundsBetween.ts`. */
+export type EffectKind = TableCharm | "gem" | "out" | "objective" | "round";
 
 export interface Flight {
   from: Place;
@@ -20,7 +25,7 @@ export interface Flight {
 
 export interface Effect {
   key: string;
-  emblem: EmblemId;
+  emblem: EffectKind;
   title: string;
   detail: string;
   flights: Flight[];
@@ -36,9 +41,9 @@ export function effectsBetween(before: RoomView, after: RoomView, nameOf: (seat:
   const newHand = newRound || before.handNumber !== after.handNumber;
   const me = PLAYER_SEAT;
   const all: Effect[] = [];
-  const add = (key: string | number, emblem: EmblemId, title: string, detail: string, flights: Flight[] = []) =>
+  const add = (key: string | number, emblem: EffectKind, title: string, detail: string, flights: Flight[] = []) =>
     all.push({ key: `${run.id}:${run.round}:${key}`, emblem, title, detail, flights });
-  const perk = (key: string | number, id: keyof typeof CHARMS, detail: string, flights?: Flight[]) => {
+  const perk = (key: string | number, id: TableCharm, detail: string, flights?: Flight[]) => {
     if (run.charm === id) add(key, id, CHARMS[id].name, detail, flights);
   };
 

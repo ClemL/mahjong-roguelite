@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomView } from "@/game/room";
-import { type SoundName, playSound, primeAudio } from "@/game/sound";
-import { signatureMoment } from "@/components/moments";
+import { playSound, primeAudio } from "@/game/sound";
+import { soundsBetween } from "@/components/soundsBetween";
 import { pane } from "./oneScreen";
 
 const STORAGE_KEY = "hk-mahjong.muted";
@@ -20,7 +20,8 @@ export interface SoundToggle {
  * Sounds are derived by diffing consecutive views, which is all the
  * information a poll carries anyway. This is what makes the shared tablet
  * audible — a clack when someone discards, a distinct cue for a claim, a run
- * of notes on a win.
+ * of notes on a win, and a sound of its own for each thing a gem, a perk or an
+ * upgrade does.
  */
 export function useRoomSound(view: RoomView | null): SoundToggle {
   const [muted, setMutedState] = useState(false);
@@ -59,29 +60,7 @@ export function useRoomSound(view: RoomView | null): SoundToggle {
     // Both halves of one screen hear the same cue. The hand plays it: it is the half that gets touched,
     // and a browser lets nothing sound in a page that has not been.
     if (pane() === "table") return;
-    // A fresh deal is not an event anyone needs announced.
-    if (view.handNumber !== before.handNumber) return;
-
-    const melds = (v: RoomView) => v.players.reduce((n, p) => n + p.melds.length, 0);
-    const kongs = (v: RoomView) =>
-      v.players.reduce((n, p) => n + p.melds.filter((m) => m.type === "kong").length, 0);
-
-    let cue: SoundName | null = null;
-    if (view.phase === "handOver" && before.phase !== "handOver") {
-      cue = view.result?.type !== "win" ? "washout" : signatureMoment(view.result) ? "flourish" : "win";
-    } else if (view.threat && !before.threat) {
-      // Something to answer, so it sounds like it.
-      cue = "claim";
-    } else if (kongs(view) > kongs(before)) {
-      cue = "kong";
-    } else if (melds(view) > melds(before)) {
-      cue = "claim";
-    } else if (view.lastDiscard && view.lastDiscard.tile.id !== before.lastDiscard?.tile.id) {
-      cue = "discard";
-    } else if (view.drawnTileId && view.drawnTileId !== before.drawnTileId) {
-      cue = "draw";
-    }
-    if (cue) playSound(cue);
+    for (const { name, at, step } of soundsBetween(before, view)) playSound(name, at, step);
   }, [view]);
 
   return { muted, setMuted };

@@ -774,6 +774,22 @@ concerns. Audio is created lazily on your first action, since browsers refuse to
 start it before a gesture, and every call is wrapped so a failed cue can never
 interrupt play. Toggle it with **Sound**.
 
+What a gem, a perk or an upgrade does has a sound of its own:
+
+| What happened | What it sounds like |
+| --- | --- |
+| A gem turns a win away | Glass rings, and a tile knocked back |
+| A player is knocked out | A chair going over, and tiles after it |
+| Trading Post, Second Draw, Long Reach | Two voices changing places · a whoosh out and back · an arm across the felt |
+| Flower Thief, Host’s Bouquet | Three tiptoes and a snatch · a harp |
+| Gems handed over | A handful poured out |
+| Dragon’s Whisker, Paper Umbrella | A low rumble · rain dripping off |
+| An objective, or all of them | Two bells · a trumpet call |
+| An upgrade pays on a win | A coin, a note higher for each one, as its line lights up |
+| Choosing a perk, buying an upgrade, a perk at work in the shop | A chord · a till · coins on the counter |
+
+They wait for the sound of play itself, and for each other, so no two of them start together.
+
 ### Hand results and the end of a round
 
 At the end of a hand the tablet lays its result over the felt: who won and what

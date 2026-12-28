@@ -6,7 +6,7 @@ import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
 import { Emblem } from "./Emblem";
 
 /** What the run's perk has just done for this shop, where it is one that does. */
-function perkAtShop({ charm, status, gems }: RunView): string | null {
+export function perkAtShop({ charm, status, gems }: RunView): string | null {
   if (status !== "cleared") return null;
   if (charm === "envelope") return `+${ENVELOPE_CHIPS} chips`;
   if (charm === "cutter") return gems > 0 ? `+${gems * CUTTER_CHIPS} chips` : null;
