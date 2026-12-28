@@ -68,8 +68,8 @@ const PAGES: readonly { title: string; picture: ReactNode; text: string }[] = [
       </div>
     ),
     text:
-      "Clear a round and the chips you finish it with are yours to spend. Upgrades make your winning hands worth more, " +
-      "and last for the rest of the run. Some go together for a bonus, and the shop says which. What you do not spend is kept.",
+      "Clear a round and its chips are yours to spend. Upgrades make your winning hands worth more for the rest of " +
+      "the run, and some go together for a bonus.",
   },
 ];
 
