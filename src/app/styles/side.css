@@ -427,3 +427,11 @@
 .side__settings .seg-field__hint {
   font-size: calc(12px * var(--text-scale, 1));
 }
+
+/* The four deals, and the gems at the far end. */
+.side__dealsrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}

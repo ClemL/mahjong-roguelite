@@ -21,16 +21,70 @@ there, and everything about playing with other people is gone.
    frees the seat and shows a new code; the hand waits as it is.
    Or, on a foldable opened out or on a tablet, press **Play on this screen
    alone**: no code and no second device ([One screen](#one-screen)).
-3. Start the run, from either screen.
+3. Start the run, from either screen, and choose one of three [perks](#perks).
 4. **You open every round as East, and the round ends when the deal comes back
    to you**: it has passed all four seats. A dealer who wins keeps the deal, so
    a round is at least four hands. Everyone starts each round on 100 chips.
 5. **Meet every objective to clear the round.** Round 1 asks for
    three. Every later round keeps those and either raises two of them, or adds a
-   new one and raises another; the list marks which are new or raised. A miss ends the run; if an objective can no
-   longer be met, the round ends after that hand rather than playing on.
+   new one and raises another; the list marks which are new or raised. Each is
+   something to reach, so it is met for good the moment you reach it. If the deal
+   comes back with one still short, the run ends there.
+   **Once all of them are met, you win the rest of the round**: you finish the hand
+   you are in, and every hand left is yours without being played, as a win on your
+   own draw at the most a hand pays. The deal passes on each of them, yours included.
 6. **Eight rounds win the run**, and tell its story. You can stop there or carry on for as long as
    you last.
+
+### What a hand pays, and running out of wall
+
+A hand is paid for at most **3 faan in rounds 1 to 3, 5 in rounds 4 to 6, and 7 from
+round 7** (8, 24 and 48 chips from each payer). A hand worth more still counts in full
+for an objective or an achievement.
+
+When the wall runs out, the hand does not end. **The computer player with the most
+tiles face up**, flowers included, is **knocked out**: their hand and everything in
+front of them but their discards is shuffled into a new wall, and play goes on past
+their empty chair. On a tie it is whoever would have played next. They still pay if
+somebody wins, and are back for the next hand. If it runs out again, the next one
+goes; only with all three gone is the hand washed out.
+
+### Gems
+
+Every round starts by giving you **two gems**; any you do not spend are kept.
+When an opponent is about to win, the table waits and your phone asks: spend a
+gem to turn the win away, or let it stand, with what it would cost you beside it.
+There is no hurry. Turned away, the winning tile goes back to a random place in
+the wall and another, drawn at random, takes its place:
+
+* **They drew it:** they get the new tile and play on.
+* **Somebody threw it:** the new tile lies in the pond instead, and anybody may
+  claim it.
+* **They were robbing a kong:** the kong is not made, and its owner plays on with
+  the new tile.
+
+The new tile can win too, and then you are asked again. With no gem, or no tile
+left in the wall, the win simply stands. Both screens see who is about to win, on
+what and for how much; nobody sees a tile that went into a hand.
+
+The computer players need **2 faan** to win. You need 1.
+
+### Perks
+
+Before round 1 you are offered three of these seven, drawn from the run's seed.
+The one you choose lasts for the run, and you can change your mind until the first
+deal. They are in [`src/game/charms.ts`](src/game/charms.ts), where they are called
+charms, because the code calls what an achievement unlocks a perk.
+
+| Perk | What it does |
+| --- | --- |
+| Trading Post 交換 | Once a hand, when you chow, swap that chow for a set another player has on show. A concealed kong is not on show. If nobody has a set yet, it waits for a later chow |
+| Flower Thief 偷花 | Discard the same tile twice in a row and take a flower or season of your own wind from whoever has one |
+| Jewel Box 寶盒 | +1 gem at the start of every round |
+| Second Draw 重摸 | Once a hand, on your turn, send the tile you just drew back to the wall for another at random |
+| Long Reach 長手 | Chow from any player's discard, not only the one before you |
+| Host’s Bouquet 迎春 | Every hand you deal opens with a flower or season of yours, if the wall has one |
+| Red Envelope 利是 | +30 chips in your purse for every round you clear |
 
 ### The shop
 
@@ -43,7 +97,7 @@ opens on 100 chips each. No upgrade carries over to another run; what your
 
 It also opens **before round 1** for a player whose achievements gave them chips
 enough to buy something in it, with round 1's objectives beside it to shop
-against. Anyone else goes straight to the deal.
+against and the perks above it. Anyone else only chooses a perk.
 
 | Upgrade | Adds | Chips |
 | --- | --- | --- |
@@ -69,7 +123,7 @@ The first place in the shop is always a common upgrade. Each of the others is
 rare 15% of the time and legendary 3%, and more often with the right
 achievements.
 
-The extra faan counts like any other: towards the minimum of 1, the limit of 10,
+The extra faan counts like any other: towards your minimum of 1, the most the round pays,
 the payout and the objectives. The computer players never have any. They are in
 [`src/game/upgrades.ts`](src/game/upgrades.ts).
 
@@ -174,9 +228,9 @@ A story turns twice on how you played, so each has four endings, twelve in all.
 
 | Story | After round 3 | After round 7 | Bosses: yes‑yes, yes‑no, no‑yes, no‑no |
 | --- | --- | --- | --- |
-| **The Smith’s Bargain** | Did you win two hands or more? | Did you never throw a winning tile? | Old Niu, Uncle Zhu, Uncle Zhu, Old Niu |
-| **The Vermilion Stage** | Did you finish with 110 chips or more? | Did you win on a tile you drew yourself? | Poet Yang, Madam Shé, Poet Yang, Madam Shé |
-| **The Empty Throne** | Did you win two hands or more? | Did you win a hand as East? | Captain Gou, Prince Long, Captain Gou, Prince Long |
+| **The Smith’s Bargain** | Did you win three hands or more? | Did you never throw a winning tile? | Old Niu, Uncle Zhu, Uncle Zhu, Old Niu |
+| **The Vermilion Stage** | Did you play your way to 120 chips or more? | Did you win on a tile you drew yourself? | Poet Yang, Madam Shé, Poet Yang, Madam Shé |
+| **The Empty Throne** | Did you win three hands or more? | Did you win two hands or more as East? | Captain Gou, Prince Long, Captain Gou, Prince Long |
 
 Clear round 8 and the boss has the last word. The scenes are in
 [`src/game/story.ts`](src/game/story.ts).
@@ -195,43 +249,38 @@ may ask it:
 | Win a hand of this many faan | 2 (R3), 3 (R5), 4 (R7) |
 | Win on tiles you drew | 1 (R8), 2 (R11) |
 | Win while you are East | 1 (R8), 2 (R11) |
-| Finish on this many chips | 70, 75 (R1), 80 (R2), then 5 more a round to 110 (R8) |
+| Reach this many chips after any hand | 104 (R1), 108 (R2), 112 (R3), 120 (R4), 130 (R5), 140 (R6), 150 (R7), 160 (R8) |
 | Make sets from discards or kongs | 2, 3 (R1), 4 (R3), 5 (R5), 6 (R7), 7 (R9) |
-| Throw at most this many winning tiles | 4 (R1), 3 (R2), 2 (R4), 1 (R7), 0 (R10) |
-| Finish in this place or better | 3 (R1), 2 (R5), 1 (R8) |
+| Make pungs or kongs of Winds or Dragons | 1 (R1), 2 (R6), 3 (R11) |
+| Finish hands without throwing the winning tile | 1 (R1), 2 (R2), 3 (R4) |
 
 A run has at most one of the two that lean hardest on luck, winning on your own
 draw and winning as East, until its story is over.
 
 Measured in December 2026 with the Normal computer in the player's chair, which
-plays its hand and ignores the objectives. 300 runs' objectives were checked
-against 1,452 simulated rounds without the shop, and against 300 or more for each
-round spending on the cheapest upgrades it could afford, for a new player and for
-one with every achievement, who also shops before round 1:
+plays its hand and ignores the objectives. It chose the first perk offered, spent a
+gem on every win it could, and bought the dearest upgrades it could afford. Every
+round was simulated whether or not the one before was cleared: 223 runs with the shop,
+125 with every achievement as well, and 87 without the shop:
 
 | Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Objectives, on average | 3 | 3.6 | 4.3 | 5.0 | 5.4 | 5.6 | 5.8 | 6.2 |
-| Cleared, buying nothing | 76.0% | 71.2% | 60.9% | 52.4% | 37.3% | 26.7% | 16.1% | 8.4% |
-| Cleared, with the shop | 76.0% | 74.6% | 65.9% | 64.2% | 59.3% | 50.5% | 40.8% | 25.1% |
-| Cleared, with every achievement too | 78.2% | 75.6% | 68.6% | 64.3% | 65.0% | 58.1% | 42.4% | 23.9% |
-| Upgrades owned, new player | 0 | 1.5 | 3.4 | 5.4 | 7.5 | 9.8 | 12.0 | 14.2 |
-| Upgrades owned, every achievement | 2.5 | 4.8 | 7.2 | 9.6 | 12.2 | 14.8 | 17.1 | 18.9 |
-| Faan a win, new player | 1.86 | 2.15 | 2.53 | 2.96 | 3.68 | 4.31 | 5.30 | 6.09 |
-| Faan a win, every achievement | 2.48 | 3.10 | 3.67 | 4.38 | 5.28 | 6.13 | 7.04 | 7.78 |
+| Objectives, on average | 3.0 | 3.6 | 4.3 | 4.9 | 5.4 | 5.7 | 5.8 | 6.3 |
+| Cleared, buying nothing | 69% | 70% | 51% | 44% | 32% | 23% | 21% | 9% |
+| Cleared, with the shop | 72% | 69% | 65% | 61% | 63% | 46% | 39% | 33% |
+| Cleared, with every achievement too | 71% | 74% | 64% | 62% | 64% | 48% | 42% | 38% |
+| Met early, with the shop | 65% | 61% | 57% | 54% | 56% | 35% | 31% | 23% |
 
-Differences of two or three points are within the noise, the opening shop's 76.0%
-to 78.2% in round 1 included: what holds most of round 1 back is winning a hand
-at all, which no upgrade helps with. Multiplied out, that is about a 0.02% chance of winning an
-eight-round run without the shop, 0.7% with it and 1.0% with every achievement.
-A person who plays towards the objectives should do better; how much better has
-not been measured.
+Each figure is good to about 6 points with the shop, 9 with every achievement and 10
+without the shop. Multiplied out, that is about a 0.02% chance of winning an eight-round
+run without the shop, 0.7% with it and 1.0% with every achievement, much as it was before
+there were gems and perks. A person who plays towards the objectives should do better; how
+much better has not been measured.
 
-The steps were spaced out when a run went from six rounds to eight. Left as they
-were, round 8 was cleared 12% of the time and a run won about 0.03%.
+Somebody was knocked out in about one hand in 170, so most runs see it once or never.
 
-Of the rounds that were cleared, a story's first turn went the first way in
-38–58% without the shop and 50–73% with it, and its second in 42–62% and 40–51%.
+Of the rounds that were cleared, a story's first turn went the first way in 36–45%
+without the shop and 30–61% with it, and its second in 61–72% and 55–67%.
 
 ### The codex
 
@@ -278,9 +327,10 @@ Prices, targets and rules are read from the code that uses them; the words are i
   used, so 111 222 333 is read as triplets or sequences — whichever pays more.
 - Faan patterns with correct exclusions (Big Three Dragons suppresses the
   individual dragon triplets, Full Flush suppresses Half Flush, and so on).
-- Classic Hong Kong payout table: 10 faan limit (滿糊 = 128 points), doubling
+- Classic Hong Kong payout table, paid up to 3, 5 or 7 faan as the run goes on, doubling
   1 · 2 · 4 · 8 · 16 · 24 · 32 · 48 · 64 · 96 · 128.
-- The faan minimum is **1**, not the Hong Kong standard of 3.
+- The faan minimum is **1** for you, not the Hong Kong standard of 3, and **2** for the
+  computer players.
 - Self-draw: all three opponents pay. Win on a discard: the discarder pays the
   hand's value and the other two pay half of it each, rounded up.
 - Liability (包): whoever discards the tile that gives a player their third

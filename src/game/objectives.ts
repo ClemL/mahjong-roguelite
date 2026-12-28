@@ -1,7 +1,9 @@
 /**
  * What a round of a run asks of the player.
  *
- * Every objective is measured over one round, from what the engine and the
+ * Every objective is something to reach, never something about how the round
+ * ends: once all of them are met, the hands left are the player's outright.
+ * Each is measured over one round, from what the engine and the
  * room already keep: the hands settled, the chips, and the sets claimed.
  * Nothing here is counted separately, so an objective can never disagree with
  * the score sheet.
@@ -22,8 +24,8 @@ export const OBJECTIVE_KINDS = [
   "eastWin",
   "chips",
   "claims",
+  "honors",
   "safeHands",
-  "place",
 ] as const;
 
 export type ObjectiveKind = (typeof OBJECTIVE_KINDS)[number];
@@ -43,11 +45,6 @@ export interface ObjectiveProgress extends Objective {
   /** Where it stands, in words: "1 of 2". */
   progress: string;
   status: ObjectiveStatus;
-  /**
-   * For the ones only settled when the round ends: whether it would be met if
-   * the round ended now. Null for the rest.
-   */
-  onTrack: boolean | null;
 }
 
 /** One step of an objective: what it asks, and the first round that may ask it. */
@@ -69,14 +66,11 @@ export const STEPS: Record<ObjectiveKind, readonly Step[]> = {
   bigHand: [[2, 3], [3, 5], [4, 7]],
   selfDraw: [[1, 8], [2, 11]],
   eastWin: [[1, 8], [2, 11]],
-  chips: [[70, 1], [75, 1], [80, 2], [85, 3], [90, 4], [95, 5], [100, 6], [105, 7], [110, 8]],
+  chips: [[104, 1], [108, 2], [112, 3], [120, 4], [130, 5], [140, 6], [150, 7], [160, 8]],
   claims: [[2, 1], [3, 1], [4, 3], [5, 5], [6, 7], [7, 9]],
-  safeHands: [[4, 1], [3, 2], [2, 4], [1, 7], [0, 10]],
-  place: [[3, 1], [2, 5], [1, 8]],
+  honors: [[1, 1], [2, 6], [3, 11]],
+  safeHands: [[1, 1], [2, 2], [3, 4]],
 };
-
-/** Smaller is harder. */
-const FEWER: readonly ObjectiveKind[] = ["safeHands", "place"];
 
 /** Both come down to the luck of the draw, so a run has one of them until its story is over. */
 const LUCKY: readonly ObjectiveKind[] = ["selfDraw", "eastWin"];
@@ -87,7 +81,7 @@ export const OPENING_OBJECTIVES = 3;
 
 /** The next step up for an objective, or null if this round may not ask for more. */
 export function raised({ kind, target }: Objective, round: number): Objective | null {
-  const next = STEPS[kind].find(([t]) => (FEWER.includes(kind) ? t < target : t > target));
+  const next = STEPS[kind].find(([t]) => t > target);
   return next && next[1] <= round ? { kind, target: next[0], change: "up" } : null;
 }
 
@@ -126,8 +120,6 @@ export function drawObjectives(seed: number, round: number, last: readonly Objec
   return inOrder([...kept, ...changed]);
 }
 
-const PLACES = ["", "first", "first or second", "third or better"];
-
 export function objectiveTitle({ kind, target }: Objective): string {
   switch (kind) {
     case "winHands":
@@ -139,16 +131,13 @@ export function objectiveTitle({ kind, target }: Objective): string {
     case "eastWin":
       return target === 1 ? "Win a hand while you are East" : `Win ${target} hands while you are East`;
     case "chips":
-      return `Finish the round with ${target} chips or more`;
+      return `Reach ${target} chips`;
     case "claims":
       return `Make ${target} sets from discards or kongs`;
+    case "honors":
+      return target === 1 ? "Make a pung or kong of Winds or Dragons" : `Make ${target} pungs or kongs of Winds or Dragons`;
     case "safeHands":
-      if (target === 0) return "Never throw a winning tile";
-      return target === 1
-        ? "Throw no more than one winning tile"
-        : `Throw no more than ${target} winning tiles`;
-    case "place":
-      return `Finish the round ${PLACES[target] ?? `${target}th or better`} on chips`;
+      return target === 1 ? "Finish a hand without throwing the winning tile" : `Finish ${target} hands without throwing the winning tile`;
   }
 }
 
@@ -164,19 +153,22 @@ export function objectiveShort({ kind, target }: Objective): string {
     case "eastWin":
       return target === 1 ? "Win as East" : `${target} wins as East`;
     case "chips":
-      return `End on ${target}+ chips`;
+      return `Reach ${target} chips`;
     case "claims":
       return `Claim ${target} sets`;
+    case "honors":
+      return target === 1 ? "Claim a Wind or Dragon set" : `Claim ${target} Wind or Dragon sets`;
     case "safeHands":
-      return target === 0 ? "Throw no winning tile" : `Throw ${target} winning tile${target === 1 ? "" : "s"} at most`;
-    case "place":
-      return `End ${["", "1st", "1st or 2nd", "3rd or better"][target] ?? `${target}th or better`}`;
+      return target === 1 ? "A safe hand" : `${target} safe hands`;
   }
 }
 
-/** Every win a hand record holds for one seat, with what it was worth and whether it was self-drawn. */
+/**
+ * Every win a hand record holds for one seat, with what it was worth and whether
+ * it was self-drawn. One won outright was never played, so it earns nothing.
+ */
 export function winsOf(record: HandRecord, seat: Seat): { faan: number; selfDrawn: boolean }[] {
-  if (record.type !== "win") return [];
+  if (record.type !== "win" || record.outright) return [];
   const wins: { faan: number; selfDrawn: boolean }[] = [];
   if (record.winner === seat) wins.push({ faan: record.faan ?? 0, selfDrawn: record.from === null });
   for (const other of record.alsoWon ?? []) {
@@ -186,9 +178,8 @@ export function winsOf(record: HandRecord, seat: Seat): { faan: number; selfDraw
 }
 
 /**
- * Where one objective stands. `over` is whether the round has finished: the
- * ones about how it ends are only settled then, and anything still short is
- * missed.
+ * Where one objective stands. Each is met the moment it is reached. `over` is
+ * whether the round has finished: anything still short is missed then.
  */
 export function measure(
   objective: Objective,
@@ -198,22 +189,14 @@ export function measure(
   over: boolean,
 ): ObjectiveProgress {
   const { kind, target } = objective;
-  const done = { ...objective, title: objectiveTitle(objective) };
-  /** Something to reach: met the moment it is, and missed only by the round running out. */
-  const reach = (value: number, progress = `${Math.min(value, target)} of ${target}`): ObjectiveProgress => ({
-    ...done,
+  const reach = (value: number, progress = `${Math.min(value, target)} of ${target}`, gone = false): ObjectiveProgress => ({
+    ...objective,
+    title: objectiveTitle(objective),
     progress,
-    status: value >= target ? "met" : over ? "failed" : "open",
-    onTrack: null,
+    status: value >= target ? "met" : over || gone ? "failed" : "open",
   });
-  /** Something about how the round ends: only the end settles it. */
-  const finish = (ok: boolean, progress: string): ObjectiveProgress => ({
-    ...done,
-    progress,
-    status: over ? (ok ? "met" : "failed") : "open",
-    onTrack: over ? null : ok,
-  });
-  const wins = state.history.flatMap((h) => winsOf(h, seat));
+  const played = state.history.filter((h) => !h.outright);
+  const wins = played.flatMap((h) => winsOf(h, seat));
 
   switch (kind) {
     case "winHands":
@@ -224,23 +207,21 @@ export function measure(
     }
     case "selfDraw":
       return reach(wins.filter((w) => w.selfDrawn).length);
-    case "eastWin":
-      return reach(state.history.filter((h) => h.dealer === seat).flatMap((h) => winsOf(h, seat)).length);
+    case "eastWin": {
+      // The deal does not come back within a round, so once it has passed on that was that.
+      const passed = state.dealer !== seat || (state.phase === "handOver" && !state.result?.dealerKeeps);
+      return reach(played.filter((h) => h.dealer === seat).flatMap((h) => winsOf(h, seat)).length, undefined, passed);
+    }
     case "chips": {
-      const chips = STARTING_CHIPS + state.scores[seat];
-      return finish(chips >= target, `${chips} now`);
+      const most = STARTING_CHIPS + Math.max(0, ...played.map((h) => h.scores[seat]));
+      const now = STARTING_CHIPS + (played.at(-1)?.scores[seat] ?? 0);
+      return reach(most, most >= target ? `reached ${most}` : `${now} now`);
     }
     case "claims":
       return reach(stats.pungs[seat] + stats.chows[seat] + stats.kongs[seat]);
-    case "safeHands": {
-      const thrown = state.history.filter((h) => h.type === "win" && h.from === seat).length;
-      // Too many is too many, however long the round has left.
-      if (thrown > target) return { ...done, progress: `${thrown} thrown`, status: "failed", onTrack: null };
-      return finish(true, `${thrown} thrown`);
-    }
-    case "place": {
-      const place = 1 + state.scores.filter((s) => s > state.scores[seat]).length;
-      return finish(place <= target, `${["", "1st", "2nd", "3rd", "4th"][place]} now`);
-    }
+    case "honors":
+      return reach(stats.honors?.[seat] ?? 0);
+    case "safeHands":
+      return reach(played.filter((h) => h.type !== "win" || h.from !== seat).length);
   }
 }

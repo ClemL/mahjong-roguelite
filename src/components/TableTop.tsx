@@ -29,7 +29,9 @@ import { TileFace } from "./TileView";
 import { TableResult, joinNames, winnersOf } from "./TableResult";
 import { HandReplay } from "./HandReplay";
 import { GameComplete } from "./GameComplete";
+import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
+import { threatText } from "./ThreatChoice";
 import type { UpgradeId } from "@/game/upgrades";
 import {
   ChipStack,
@@ -48,7 +50,7 @@ import { flowersInPlay } from "@/game/rules";
 import { MeldRow, bonusClass, isFreshClaim } from "./MeldRow";
 import { CornerMenu, TableActions, TableMenu, WakeNote, occupantName } from "./TableControls";
 import { TableSide } from "./TableSide";
-import { ObjectiveList } from "./Objectives";
+import { ObjectiveList, RoundWon } from "./Objectives";
 import { objectivesMet, roundLabel, runHeadline } from "./runText";
 import { AchievementToasts } from "./AchievementToasts";
 import { ChatBubble, MeetOpponents } from "./TableTalk";
@@ -191,12 +193,13 @@ function Rack({
         active ? "rack--active" : "",
         deciding ? "rack--deciding" : "",
         winner ? "rack--winner" : "",
+        player.out ? "rack--out" : "",
       ]
         .filter(Boolean)
         .join(" ")}
       style={style}
       data-seat={seat}
-      aria-label={`${windName(seat, view.dealer)}: ${occupantName(player)}, ${player.handCount} tiles in hand`}
+      aria-label={`${windName(seat, view.dealer)}: ${occupantName(player)}, ${player.out ? "knocked out of this hand" : `${player.handCount} tiles in hand`}`}
     >
       <span className="rack__wind" aria-hidden>
         {tileGlyph(seatWind(seat, view.dealer))}
@@ -206,6 +209,7 @@ function Rack({
         <span className="rack__name">
           <span className="rack__name-text">{occupantName(player)}</span>
           {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
+          {player.out ? <span className="seat__badge seat__badge--out">Out</span> : null}
         </span>
         <span className="rack__meta">
           {windName(seat, view.dealer)} · <ChipStack count={chipsOf(score)} />
@@ -917,6 +921,17 @@ export function Felt({
             }}
             enabled={display.wall === "on" && !opened}
           />
+          {/* On one screen the hand below says it, and is where it is answered. */}
+          {view.threat && !view.paused && pane() === null ? (
+            <div
+              className="felt__threat"
+              role="status"
+              style={{ top: layout.console.cy + layout.console.h / 2, maxWidth: Math.max(280, layout.console.w) }}
+            >
+              <strong>{threatText(view.threat, (s) => occupantName(view.players[s]))}</strong>
+              <span>Spend a gem or let it stand, on your phone.</span>
+            </div>
+          ) : null}
           <MeetOpponents view={view} on={talking} hidden={opened || view.paused} />
           {remark ? (
             <div aria-live="polite">
@@ -1103,8 +1118,10 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                       </span>
                       <span className="seat__meta">{view.wallCount} tiles left</span>
                     </div>
+                    {view.run ? <RoundWon run={view.run} /> : null}
                     {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
                     {view.run ? <UpgradeList run={view.run} /> : null}
+                    <Gems run={view.run} />
                     <div className="actions">
                       <TableActions api={api} view={view} sheet={sheet} />
                       <TableMenu
@@ -1136,6 +1153,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
               </span>
               <span className="felt__chip-small">R{view.run?.round ?? 0} · hand {view.handNumber}</span>
               <span className="sr-only"> objectives met</span>
+              {pane() === null ? <Gems run={view.run} className="felt__chip-small" /> : null}
             </span>
           ),
         }}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PHONE_LANDSCAPE, TABLET, expectNoSidewaysScroll, finish, gather, settleHand, startRun } from "./helpers";
+import { PHONE_LANDSCAPE, TABLET, choosePerk, expectNoSidewaysScroll, finish, gather, settleHand, startRun } from "./helpers";
 
 test("the phone stretches its hand, takes a tile back and is paused, and the run can be given up", async ({ browser }) => {
   // The tablet's look is the table's, and the phone takes it up as it sits down.
@@ -123,9 +123,10 @@ test("the phone stretches its hand, takes a tile back and is paused, and the run
   const again = sheet.getByRole("button", { name: "New run" });
   await expect(again).toBeInViewport();
 
-  // Another run deals the same two devices back in at round 1.
+  // Another run offers its own perks, and deals the same two devices back in at round 1.
   await table.page.setViewportSize(TABLET);
   await again.click();
+  await choosePerk(table.page);
   await expect(table.page.getByRole("region", { name: "Round", exact: true })).toContainText("Round 1 of 8 · hand 1");
   await expect(kris.page.locator(".phone__hand")).toBeVisible();
   await finish(table, kris);

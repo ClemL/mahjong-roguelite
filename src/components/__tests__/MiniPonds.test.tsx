@@ -17,6 +17,7 @@ function player(seat: Seat, codes: TileCode[], taken: PublicPlayer["taken"] = []
     flowers: [],
     discards: codes.map((code, i) => ({ id: `${code}#${seat}${i}`, code })),
     taken,
+    out: false,
     occupant: { kind: "human", name: NAMES[seat] },
   };
 }

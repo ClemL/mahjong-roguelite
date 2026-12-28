@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MEMORY, claimable, dealt, empty, lobby, phoneView, playOut, playRound, runOn, sit, tableView } from "@/components/__tests__/fixtures";
-import { claimTurn, createGame } from "../engine";
+import { MEMORY, begin, claimable, dealt, empty, lobby, phoneView, playOut, playRound, runOn, sit, tableView } from "@/components/__tests__/fixtures";
+import { claimTurn, createGame, handsLeft } from "../engine";
 import { ACHIEVEMENTS } from "../achievements";
 import { STARTING_CHIPS } from "../rules";
 import {
@@ -81,6 +81,10 @@ describe("the run at the table", () => {
     expect(tableView(room)).toMatchObject({ started: false, run: null });
     expect(drain(room, T0 + 60_000)).toBe(false);
     startRun(room, 1, T0);
+    // A perk comes first, whoever is playing.
+    expect(tableView(room)).toMatchObject({ started: false, run: { status: "opening", offers: [], charm: null, gems: 0 } });
+    expect(() => advance(room, T0)).toThrow(/Choose a perk/);
+    begin(room, T0);
     expect(tableView(room)).toMatchObject({ started: true, dealer: PLAYER_SEAT, turn: PLAYER_SEAT, handNumber: 1 });
     expect(tableView(room).players.map((p) => p.handCount)).toEqual([14, 13, 13, 13]);
   });
@@ -100,7 +104,7 @@ describe("the run at the table", () => {
     expect(() => startRun(room, 2, T0)).toThrow(/still going/);
     const [first] = room.run!.offers;
     buy(room, first);
-    advance(room, T0 + 1000);
+    begin(room, T0 + 1000);
     expect(room.run).toMatchObject({ status: "playing", round: 1, offers: [], upgrades: [first] });
     expect(room.gameId).toBeGreaterThan(before);
     expect(room.state.players[0].hand).toHaveLength(14);
@@ -124,24 +128,50 @@ describe("the run at the table", () => {
     expect(() => startRun(room, 2, T0)).toThrow(/still going/);
     giveUp(room, T0);
     startRun(room, 2, T0);
-    expect(room.run).toMatchObject({ round: 1, status: "playing" });
+    expect(room.run).toMatchObject({ round: 1, status: "opening" });
   });
 
   it("plays a round until the deal is back with the player, then settles it", () => {
     for (const seed of [1, 2, 3, 4]) {
       const room = dealt(seed, T0);
-      // Nothing to miss early, so the deal goes all the way round.
-      room.run!.objectives = [{ kind: "place", target: 4 }];
+      // Out of reach, so no hand is won outright and the deal goes all the way round.
+      room.run!.objectives = [{ kind: "chips", target: 9_999 }];
       const at = playRound(room, T0);
       const { history } = room.state;
       const dealers = history.map((h) => h.dealer).filter((d, i, all) => d !== all[i - 1]);
       expect(dealers).toEqual([0, 1, 2, 3]);
-      expect(room.run!.status).toBe("cleared");
+      expect(room.run!.status).toBe("lost");
       expect(room.run!.rounds[0].chips).toBe(STARTING_CHIPS + room.state.scores[0]);
+      expect(() => advance(room, at)).toThrow(/over/);
+    }
+  });
+
+  it("gives the player every hand left once their objectives are met, at the most a hand pays, and clears the round", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const room = dealt(seed, T0);
+      room.run!.objectives = [{ kind: "claims", target: 0 }];
+      // The hand being played is still played.
+      const at = playOut(room, T0);
+      expect(room.state.phase).toBe("handOver");
+      const [played] = room.state.history;
+      const left = handsLeft(tableView(room, at));
+      expect(left).toBe(room.state.result!.dealerKeeps ? 4 : 3);
+      advance(room, at);
+      const given = room.state.history.slice(1);
+      expect(given).toHaveLength(left);
+      // Round 1 pays at most 3 faan: 8 from each of the three.
+      for (const h of given) expect(h).toMatchObject({ outright: true, winner: 0, from: null, faan: 3, payments: [24, -8, -8, -8] });
+      expect([played, ...given].map((h) => h.dealer)).toEqual(left === 4 ? [0, 0, 1, 2, 3] : [0, 1, 2, 3]);
+      expect(room.state.scores[0]).toBe(played.scores[0] + 24 * left);
+      expect(room.state.scores.reduce((a, b) => a + b, 0)).toBe(0);
+      expect(room.run!.status).toBe("cleared");
+      // Paid for, but no feat: nothing is counted that was not played.
+      expect(room.run!.rounds[0]).toMatchObject({ hands: 1, chips: STARTING_CHIPS + room.state.scores[0], playedTo: STARTING_CHIPS + played.scores[0] });
+      expect(room.run!.rounds[0].wins).toBe(played.winner === 0 ? 1 : 0);
       const last = room.gameId;
       advance(room, at);
       expect(room.run).toMatchObject({ round: 2, status: "playing" });
-      expect(room.run!.objectives).toHaveLength(2);
+      expect(room.run!.objectives.length).toBeGreaterThan(0);
       expect(room.state).toMatchObject({ dealer: PLAYER_SEAT, handNumber: 1, scores: [0, 0, 0, 0] });
       expect(room.gameId).toBeGreaterThan(last);
     }
@@ -149,7 +179,7 @@ describe("the run at the table", () => {
 
   it("sells from the shop between rounds only, and what was bought scores from the next deal", () => {
     const room = dealt(1, T0);
-    room.run!.objectives = [{ kind: "place", target: 4 }];
+    room.run!.objectives = [{ kind: "claims", target: 0 }];
     expect(() => buy(room, "dots")).toThrow(/only open between rounds/);
     const at = playRound(room, T0);
     room.run!.purse = 100;
@@ -166,15 +196,21 @@ describe("the run at the table", () => {
     expect(tableView(room, at).run!.offers).toEqual([]);
   });
 
-  it("ends the round early once an objective cannot be met", () => {
+  it("plays the round out when an objective can no longer be met, and only then ends the run", () => {
     const room = dealt(1, T0);
-    room.run!.objectives = [{ kind: "safeHands", target: 0 }];
-    const at = playOut(room, T0);
-    room.state.history = [{ ...room.state.history[0], type: "win", winner: 1, from: PLAYER_SEAT }];
+    room.run!.objectives = [{ kind: "eastWin", target: 1 }];
+    let at = playOut(room, T0);
+    while (room.state.result!.dealerKeeps) {
+      advance(room, at);
+      at = playOut(room, at);
+    }
+    room.state.history = room.state.history.map((h) => ({ ...h, type: "washout", winner: null, from: null }));
     expect(tableView(room, at).run!.roundLost).toBe(true);
     advance(room, at);
+    expect(room.run!.status).toBe("playing");
+    expect(room.state.phase).not.toBe("gameOver");
+    at = playRound(room, at);
     expect(room.run!.status).toBe("lost");
-    expect(room.state.phase).toBe("gameOver");
     expect(() => advance(room, at)).toThrow(/over/);
   });
 
@@ -267,6 +303,7 @@ describe("pacing", () => {
     const room = empty(1, T0);
     sit(room, "Kris", T0);
     startRun(room, 1, T0);
+    begin(room, T0);
     expect(tableView(room, T0).openingLeft).toBe(dealShowMs(room.state));
     expect(tableView(room, T0 + 1_000).openingLeft).toBe(dealShowMs(room.state) - 1_000);
     skipOpening(room, T0 + 1_000);

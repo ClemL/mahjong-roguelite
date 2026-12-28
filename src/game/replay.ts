@@ -53,7 +53,26 @@ export function replaySteps(log: readonly LogEntry[], hand: number): ReplayStep[
     const seat = entry.seat;
     let marked: ReplayStep["marked"] = null;
     let taken: TileCode | null = null;
-    if (play.kind === "discard") {
+    if (play.kind === "swap") {
+      // Turned away in a hand, nothing on the table changed but whose turn it was not.
+      if (play.from !== undefined && play.tiles[1]) {
+        const pond = ponds[play.from];
+        pond[pond.length - 1] = play.tiles[1];
+        marked = { seat: play.from, index: pond.length - 1 };
+      }
+    } else if (play.kind === "trade") {
+      const same = (codes: readonly TileCode[] = []) => (m: ReplaySet) => m.tiles.join() === codes.join();
+      const mine = sets[seat].findIndex(same(play.given));
+      const theirs = sets[play.from!].findIndex(same(play.tiles));
+      if (mine >= 0 && theirs >= 0) {
+        [sets[seat][mine], sets[play.from!][theirs]] = [sets[play.from!][theirs], sets[seat][mine]];
+      }
+    } else if (play.kind === "out") {
+      sets[seat] = [];
+    } else if (play.kind === "flower") {
+      // Flowers are not laid out in a replay, so there is no step to show.
+      continue;
+    } else if (play.kind === "discard") {
       ponds[seat].push(play.tiles[0]);
       marked = { seat, index: ponds[seat].length - 1 };
     } else if (play.kind === "win") {

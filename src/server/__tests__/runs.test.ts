@@ -90,6 +90,13 @@ describe("a table", () => {
   });
 });
 
+/** Start a run and choose the first perk it offers, for round 1 to be dealt. */
+async function begin(phone: string) {
+  const { run } = (await act(phone, { type: "start" }))!;
+  await act(phone, { type: "charm", charm: run!.charms[0] });
+  return (await act(phone, { type: "advance" }))!;
+}
+
 describe("the one phone", () => {
   it("is let in once; a second phone is refused, and the first may scan again", async () => {
     vi.stubEnv("MAHJONG_STORE", "memory");
@@ -102,7 +109,7 @@ describe("the one phone", () => {
   it("is let go when the tablet changes phones, and the next one picks the hand up", async () => {
     vi.stubEnv("MAHJONG_STORE", "memory");
     const { table, phone, ticket } = await seated();
-    await act(phone, { type: "start" });
+    await begin(phone);
     const hand = full(await readTable(phone)).players[0].hand;
     await control(table, { type: "changePhone" });
     await expect(readTable(phone)).rejects.toMatchObject({ status: 403 });
@@ -126,7 +133,7 @@ describe("playing over the wire", () => {
   it("answers a poll that is up to date in a few bytes, and plays a move that has come due", async () => {
     online();
     const { phone, table } = await seated();
-    await act(phone, { type: "start" });
+    await begin(phone);
     await control(table, { type: "speed", value: 5 });
     await control(table, { type: "skipOpening" });
     const view = full(await readTable(phone));
@@ -156,7 +163,7 @@ describe("playing over the wire", () => {
   it("sells from the shop to either device, once each, and only between rounds", async () => {
     vi.stubEnv("MAHJONG_STORE", "memory");
     const { table, phone } = await seated();
-    await act(phone, { type: "start" });
+    await begin(phone);
     await expect(act(phone, { type: "buy", upgrade: "dots" })).rejects.toThrow(/only open between rounds/);
     const { store, id } = behind(table);
     const room = (await store.load(id))!;
@@ -210,7 +217,7 @@ describe("the player's progress", () => {
     online();
     const profile = "22222222-2222-4222-8222-222222222222";
     const { phone } = await seated(profile);
-    await act(phone, { type: "start" });
+    await begin(phone);
     await act(phone, { type: "giveUp" });
     const after = await readProgress(profile);
     expect(after.recent).toMatchObject([{ outcome: "abandoned", roundsCleared: 0 }]);
@@ -234,7 +241,7 @@ describe("the player's progress", () => {
     online();
     const profile = "44444444-4444-4444-8444-444444444444";
     const { table, phone } = await seated(profile);
-    expect((await act(phone, { type: "start" }))!.run).toMatchObject({ purse: 0, past: { earned: [] } });
+    expect((await begin(phone)).run).toMatchObject({ purse: 0, past: { earned: [] } });
     const { store, id } = behind(table);
     const room = (await store.load(id))!;
     room.stats.kongs[0] = 1;
@@ -249,14 +256,20 @@ describe("the player's progress", () => {
     const next = full(await control(table, { type: "start" }));
     expect(next.run).toMatchObject({ purse: 10, perks: { chips: 10 }, past: { earned: ["kongGong"] } });
     expect(JSON.stringify(next)).not.toContain(profile);
-    // Ten chips buy nothing, so it went straight to the deal; fifty more open the shop first.
-    expect(next.started).toBe(true);
-    await saveRun(profile, { ...summary, id: "won", outcome: "won" });
+    // Ten chips buy nothing, so there is no shop beside the perks. Eighty always do: the first offer is a common one.
+    expect(next).toMatchObject({ started: false, run: { offers: [] } });
+    await saveRun(profile, { ...summary, id: "won", outcome: "won", achievements: ["topOfTheTable"] });
     await act(phone, { type: "giveUp" });
     const shop = (await act(phone, { type: "start" }))!;
     expect(shop).toMatchObject({ started: false, run: { status: "opening" } });
+    expect(shop.run!.purse).toBeGreaterThanOrEqual(80);
     const affordable = shop.run!.offers.find((o) => UPGRADES[o].price <= shop.run!.purse)!;
     expect((await control(table, { type: "buy", upgrade: affordable })).run!.upgrades).toEqual([affordable]);
+    await expect(act(phone, { type: "advance" })).rejects.toThrow(/Choose a perk/);
+    await expect(control(table, { type: "charm", charm: "constructor" })).rejects.toThrow(/no such perk/);
+    // Either device may choose, and think again until the deal.
+    await control(table, { type: "charm", charm: shop.run!.charms[0] });
+    expect((await act(phone, { type: "charm", charm: shop.run!.charms[1] }))!.run!.charm).toBe(shop.run!.charms[1]);
     expect((await act(phone, { type: "advance" }))!).toMatchObject({ started: true, run: { status: "playing" } });
   });
 
@@ -268,7 +281,7 @@ describe("the player's progress", () => {
     await act(phone, { type: "start" });
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "wrong");
     await act(phone, { type: "giveUp" });
-    expect((await act(phone, { type: "start" }))!.run).toMatchObject({ status: "playing", purse: 0, pastUnread: true });
+    expect((await act(phone, { type: "start" }))!.run).toMatchObject({ status: "opening", purse: 0, pastUnread: true });
     await act(phone, { type: "giveUp" });
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", mock.regularToken);
     expect((await act(phone, { type: "start" }))!.run).toMatchObject({ pastUnread: false });

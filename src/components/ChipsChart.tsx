@@ -41,6 +41,7 @@ function niceStep(span: number): number {
 /** What happened in a hand, in a few words. */
 export function describeHand(hand: HandRecord, name: (seat: Seat) => string): string {
   if (hand.type === "washout" || hand.winner === null) return "Washed out 流局";
+  if (hand.outright) return "Won outright";
   const who = [hand.winner, ...(hand.alsoWon ?? []).map((o) => o.winner)].map(name);
   const winners = who.length === 1 ? who[0] : `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`;
   const how = hand.from === null ? `${winners} self-drawn` : `${winners} off ${name(hand.from)}`;

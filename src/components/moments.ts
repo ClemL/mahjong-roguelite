@@ -3,6 +3,7 @@
  * retell. Which one a hand was is read off its score, so this is presentation
  * only — the engine scores the patterns and knows nothing of how they look.
  */
+import { DEFAULT_RULES } from "@/game/rules";
 import type { HandResult, LogEntry } from "@/game/engine";
 import type { TileCode } from "@/game/tiles";
 
@@ -24,10 +25,11 @@ export interface Moment {
  */
 export function signatureMoment(result: HandResult | null): Moment | null {
   if (!result || result.type !== "win" || !result.score) return null;
-  const { patterns, limitReached } = result.score;
+  const { patterns, faan } = result.score;
   const has = (key: string) => patterns.find((p) => p.key === key);
 
-  if (limitReached) {
+  // The full limit, not the lower one the early rounds pay up to: most hands reach that.
+  if (faan >= DEFAULT_RULES.limitFaan) {
     const biggest = [...patterns].sort((a, b) => b.faan - a.faan)[0];
     return {
       kind: "limit",

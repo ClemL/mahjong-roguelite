@@ -101,7 +101,7 @@ describe("the talk at a shop", () => {
 
   it("is told to both screens alike while the shop is open, with how long it has been, and to neither after", () => {
     const room = dealt(1, 1_000_000);
-    room.run!.objectives = [{ kind: "place", target: 4 }];
+    room.run!.objectives = [{ kind: "claims", target: 0 }];
     expect(viewFor(room, "table", 1_000_000).run!.parlor).toBeNull();
     const at = playRound(room, 1_000_000);
     const parlor = viewFor(room, "table", at + 30_000).run!.parlor!;

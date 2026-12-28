@@ -13,16 +13,19 @@ import {
   type TileCode,
   WINDS,
   buildTileSet,
+  flowerOwner,
   isFlower,
   nextSeat,
+  SEATS,
   windName,
+  windPosition,
   sortTiles,
   tileName,
 } from "./tiles";
 import { type Meld, chowPartners, removeTiles, takeTiles } from "./melds";
 import { analyzeShape, waitingTiles } from "./winning";
 import { thrownBy } from "./waits";
-import { type PatternHit, type ScoreResult, scoreHand } from "./scoring";
+import { type PatternHit, type ScoreResult, faanValue, scoreHand } from "./scoring";
 import {
   DEFAULT_RULES,
   type RuleConfig,
@@ -31,6 +34,7 @@ import {
   flowersInPlay,
   halfShare,
   liabilityInPlay,
+  minFaanFor,
   multipleWinnersInPlay,
   othersPayHalfInPlay,
   playOutWallInPlay,
@@ -38,6 +42,7 @@ import {
   sevenPairsInPlay,
   roundsInGame,
 } from "./rules";
+import type { CharmId } from "./charms";
 import { createRng, shuffle } from "./rng";
 import type { UpgradeId } from "./upgrades";
 
@@ -56,6 +61,8 @@ export interface PlayerState {
    */
   taken?: { at: number; by: Seat }[];
   isHuman: boolean;
+  /** Knocked out when the wall ran out: no tiles and no turns until the next hand. */
+  out?: boolean;
 }
 
 export interface ClaimOption {
@@ -109,16 +116,30 @@ export interface HandRecord {
   pattern?: { name: string; chinese: string } | null;
   /** The other players who won on the same discard, at a table that pays every winner. */
   alsoWon?: { winner: Seat; faan: number; value: number }[];
+  /** Never played: won for having met every objective before it. */
+  outright?: boolean;
 }
 
 /** A move worth showing in a play log, with the tiles it involved. */
 export interface PlayNote {
-  kind: "discard" | "chow" | "pung" | "kong" | "win";
-  /** The discard, the completed set, or the winning tile. */
+  /**
+   * `swap` is a win turned away with a gem, `trade` a chow exchanged for
+   * another player's set, and `flower` a bonus tile that a perk brought. `out`
+   * is a player knocked out when the wall ran out.
+   */
+  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower" | "out";
+  /**
+   * The discard, the completed set, the winning tile, the set or flower that
+   * changed hands, or the tile swapped away and what lies in the pond instead.
+   */
   tiles: TileCode[];
   hand: number;
-  /** Whose discard a claim or a win took. */
+  /** Whose discard a claim or a win took, whose pond a swap changed, or who a set or flower came from. */
   from?: Seat;
+  /** Whose win a swap turned away. */
+  denied?: Seat;
+  /** The set given for the one a trade brought. */
+  given?: TileCode[];
 }
 
 export interface LogEntry {
@@ -128,10 +149,23 @@ export interface LogEntry {
   play?: PlayNote;
 }
 
+/** The player's perk at the table. */
+export interface CharmState {
+  id: CharmId;
+  /** Spent for this hand, for one that works once a hand. */
+  used: boolean;
+  /** Which of the player's sets may be traded: the chow they just made, until they discard. */
+  trading: number | null;
+  /** The player's last discard, while a second like it would steal a flower. */
+  thrown: TileCode | null;
+}
+
 export interface GameState {
   config: RuleConfig;
   /** What the player has bought on their run. The computer seats never have any. */
   upgrades: UpgradeId[];
+  /** The perk the player chose for their run, and how it stands this hand. Missing from a table saved before there were any. */
+  charm?: CharmState | null;
   rngSeed: number;
   players: PlayerState[];
   wall: Tile[];
@@ -170,6 +204,8 @@ export interface GameOptions {
   config?: RuleConfig;
   /** Upgrades the player brings to it. None unless given. */
   upgrades?: readonly UpgradeId[];
+  /** The perk the player brings to it. None unless given. */
+  charm?: CharmId | null;
   /** Seat controlled by the player. Defaults to East. */
   humanSeat?: Seat;
   /** The wind the game opens in. Defaults to East. */
@@ -249,10 +285,49 @@ function replaceFlowers(state: GameState, seat: Seat): boolean {
     p.hand = p.hand.filter((t) => t.id !== flower.id);
     p.flowers.push(flower);
     log(state, seat, `${windName(seat, state.dealer)} reveals ${tileName(flower.code)}`);
-    const replacement = drawBack(state);
+    const replacement = drawBack(state) ?? (knockOut(state) && !p.out ? drawBack(state) : null);
     if (!replacement) return false;
     p.hand.push(replacement);
   }
+}
+
+/** Everything a player has face up in front of them: sets and flowers. What they threw is the table's. */
+function faceUp(p: PlayerState): number {
+  return p.flowers.length + p.melds.reduce((n, m) => n + m.tiles.length, 0);
+}
+
+/** The next seat round the table that is still in the hand. */
+function nextPlaying(state: GameState, seat: Seat): Seat {
+  return ([1, 2, 3] as const).map((step) => nextSeat(seat, step)).find((s) => !player(state, s).out) ?? seat;
+}
+
+/**
+ * The wall is spent: the computer player with the most face up leaves the hand,
+ * and all they held goes back into it. On a tie it is whoever would have played
+ * first. False once there is nobody left to go, and the hand is a washout.
+ */
+function knockOut(state: GameState): boolean {
+  while (liveTiles(state) === 0) {
+    const playing = state.players.filter((p) => !p.out);
+    const order = (p: PlayerState) => nextSeat(p.seat, -state.turn - 1);
+    const [gone] = playing.filter((p) => !p.isHuman).sort((a, b) => faceUp(b) - faceUp(a) || order(a) - order(b));
+    if (!gone || playing.length === 1) return false;
+    const shown = faceUp(gone);
+    const rng = createRng((state.rngSeed ^ Math.imul(state.logSeq + 1, 0x9e3779b9)) >>> 0);
+    state.wall = shuffle([...state.wall, ...gone.hand, ...gone.melds.flatMap((m) => m.tiles), ...gone.flowers], rng);
+    gone.hand = [];
+    gone.melds = [];
+    gone.flowers = [];
+    gone.out = true;
+    state.lastTileInPlay = false;
+    log(
+      state,
+      gone.seat,
+      `The wall is spent. ${windName(gone.seat, state.dealer)} has the most face up (${shown}) and is knocked out; their tiles are the new wall`,
+      { kind: "out", tiles: [] },
+    );
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -264,11 +339,29 @@ function upgradesOf(state: GameState, seat: Seat): readonly UpgradeId[] {
   return player(state, seat).isHuman ? state.upgrades : [];
 }
 
+const freshCharm = (id: CharmId): CharmState => ({ id, used: false, trading: null, thrown: null });
+
+/** Whether the perk is one this seat has: the player's, and nobody else's. */
+function hasCharm(state: GameState, seat: Seat, id: CharmId): boolean {
+  return state.charm?.id === id && player(state, seat).isHuman;
+}
+
+/** The least this seat may win with. */
+export function minFaanOf(state: GameState, seat: Seat): number {
+  return minFaanFor(state.config, player(state, seat).isHuman);
+}
+
+/** A flower or season of the seat's own wind, as it stands this hand. */
+function isOwnFlower(state: GameState, seat: Seat, tile: Tile): boolean {
+  return flowerOwner(tile.code) === windPosition(seat, state.dealer);
+}
+
 export function createGame(options: GameOptions = {}): GameState {
   const humanSeat = options.humanSeat ?? 0;
   const state: GameState = {
     config: options.config ?? DEFAULT_RULES,
     upgrades: [...(options.upgrades ?? [])],
+    charm: options.charm ? freshCharm(options.charm) : null,
     rngSeed: options.seed ?? Math.floor(Math.random() * 0xffffffff),
     players: ([0, 1, 2, 3] as Seat[]).map((seat) => ({
       seat,
@@ -318,6 +411,7 @@ export function startHand(previous: GameState): GameState {
   state.robbingKongTile = null;
   state.result = null;
   state.turn = state.dealer;
+  if (state.charm) state.charm = freshCharm(state.charm.id);
 
   for (const p of state.players) {
     p.hand = [];
@@ -325,6 +419,7 @@ export function startHand(previous: GameState): GameState {
     p.flowers = [];
     p.discards = [];
     p.taken = [];
+    p.out = false;
   }
 
   // Deal 13 tiles to each player, starting with the dealer.
@@ -339,6 +434,18 @@ export function startHand(previous: GameState): GameState {
     const seat = nextSeat(state.dealer, i);
     replaceFlowers(state, seat);
     sortHand(player(state, seat));
+  }
+
+  if (hasCharm(state, state.dealer, "bouquet")) {
+    const at = state.wall.findIndex((t) => isOwnFlower(state, state.dealer, t));
+    if (at >= 0) {
+      const [flower] = state.wall.splice(at, 1);
+      player(state, state.dealer).flowers.push(flower);
+      log(state, state.dealer, `${windName(state.dealer, state.dealer)} opens with ${tileName(flower.code)}`, {
+        kind: "flower",
+        tiles: [flower.code],
+      });
+    }
   }
 
   log(
@@ -358,12 +465,14 @@ export function startHand(previous: GameState): GameState {
 
 /** Mutating draw used internally; `replacement` marks a kong replacement draw. */
 function drawTile(state: GameState, seat: Seat, replacement: boolean): void {
-  const tile = replacement ? drawBack(state) : drawFront(state);
+  const p = player(state, seat);
+  const draw = () => (replacement ? drawBack(state) : drawFront(state));
+  const tile = draw() ?? (knockOut(state) && !p.out ? draw() : null);
   if (!tile) {
-    endInWashout(state);
+    if (p.out) drawTile(state, nextPlaying(state, seat), false);
+    else endInWashout(state);
     return;
   }
-  const p = player(state, seat);
   p.hand.push(tile);
   state.turn = seat;
   state.drawnTileId = tile.id;
@@ -372,7 +481,8 @@ function drawTile(state: GameState, seat: Seat, replacement: boolean): void {
 
   if (isFlower(tile.code)) {
     if (!replaceFlowers(state, seat)) {
-      endInWashout(state);
+      if (p.out) drawTile(state, nextPlaying(state, seat), false);
+      else endInWashout(state);
       return;
     }
     // The tile actually held is the last replacement drawn.
@@ -386,11 +496,11 @@ function drawTile(state: GameState, seat: Seat, replacement: boolean): void {
 export function advanceTurn(previous: GameState): GameState {
   const state = clone(previous);
   if (state.phase !== "action" && state.phase !== "claiming") return state;
-  if (liveTiles(state) === 0) {
+  if (!knockOut(state)) {
     endInWashout(state);
     return state;
   }
-  const seat = nextSeat(state.turn, 1);
+  const seat = nextPlaying(state, state.turn);
   state.lastDiscard = null;
   state.pendingClaims = [];
   drawTile(state, seat, false);
@@ -485,7 +595,7 @@ export function selfDrawScore(state: GameState, seat: Seat): ScoreResult | null 
   const drawn = p.hand.find((t) => t.id === state.drawnTileId);
   if (!drawn) return null;
   const result = scoreHand(buildWinContext(state, seat, drawn.code, true, false));
-  if (!result || result.faan < state.config.minFaan) return null;
+  if (!result || result.faan < minFaanOf(state, seat)) return null;
   return result;
 }
 
@@ -543,9 +653,165 @@ export function discard(previous: GameState, seat: Seat, tileId: string): GameSt
     kind: "discard",
     tiles: [tile.code],
   });
+  if (state.charm && p.isHuman) {
+    state.charm.trading = null;
+    // A pair thrown pays once: a third like it is the first of the next pair.
+    const paired = state.charm.thrown === tile.code;
+    state.charm.thrown = paired ? null : tile.code;
+    if (paired && hasCharm(state, seat, "thief")) stealFlower(state, seat);
+  }
 
   state.pendingClaims = collectClaims(state, tile, seat);
   state.phase = state.pendingClaims.length > 0 ? "claiming" : "action";
+  return state;
+}
+
+/** Take one of the seat's own bonus tiles from the first player round the table who has one. */
+function stealFlower(state: GameState, seat: Seat): void {
+  for (let step = 1; step <= 3; step++) {
+    const from = nextSeat(seat, step);
+    const flower = player(state, from).flowers.find((t) => isOwnFlower(state, seat, t));
+    if (!flower) continue;
+    player(state, from).flowers = player(state, from).flowers.filter((t) => t.id !== flower.id);
+    player(state, seat).flowers.push(flower);
+    log(state, seat, `${windName(seat, state.dealer)} takes ${tileName(flower.code)} from ${windName(from, state.dealer)}`, {
+      kind: "flower",
+      tiles: [flower.code],
+      from,
+    });
+    return;
+  }
+}
+
+/** The wall has a tile to give for another. A bonus tile will not do: it cannot stand in a hand or a pond. */
+export function canSwap(state: Pick<GameState, "wall">): boolean {
+  return state.wall.some((t) => !isFlower(t.code));
+}
+
+/** Put `tile` into the wall at random, and return the one it took the place of. */
+function swapIntoWall(state: GameState, tile: Tile): Tile {
+  const places = state.wall.flatMap((t, i) => (isFlower(t.code) ? [] : [i]));
+  // Of the state alone, as the deal is, so the engine stays a function of what it is given. The log has moved on by the next.
+  const rng = createRng((state.rngSeed ^ Math.imul(state.logSeq + 1, 0x9e3779b9)) >>> 0);
+  const at = places[Math.floor(rng.next() * places.length)];
+  const [drawn] = state.wall.splice(at, 1, tile);
+  return drawn;
+}
+
+/** Swap the tile a seat holds for one from the wall, as though it had drawn that instead. */
+function swapHeld(state: GameState, seat: Seat, tile: Tile): void {
+  const p = player(state, seat);
+  const drawn = swapIntoWall(state, tile);
+  p.hand = [...p.hand.filter((t) => t.id !== tile.id), drawn];
+  sortHand(p);
+  state.drawnTileId = drawn.id;
+  state.drawWasReplacement = false;
+}
+
+/**
+ * Turn a win away before it is settled: the tile it would be won on goes back
+ * into the wall, and a tile drawn from it at random takes its place. In a hand,
+ * its owner plays on with the new one. In a pond, the new one is the discard,
+ * and everybody may claim it. Off a robbed kong, the kong is not made.
+ */
+export function dismissWin(previous: GameState, denied: Seat, by: Seat): GameState {
+  if (!canSwap(previous)) return previous;
+  const state = clone(previous);
+  const said = (code: TileCode) =>
+    `${windName(by, state.dealer)} spends a gem: ${windName(denied, state.dealer)} does not win on ${tileName(code)}`;
+  if (state.phase === "action" && state.turn === denied && state.lastDiscard === null) {
+    const drawn = player(state, denied).hand.find((t) => t.id === state.drawnTileId);
+    if (!drawn) return previous;
+    swapHeld(state, denied, drawn);
+    log(state, by, said(drawn.code), { kind: "swap", tiles: [drawn.code], denied });
+    return state;
+  }
+  if (state.phase !== "claiming" || !state.lastDiscard) return previous;
+  const { tile, from } = state.lastDiscard;
+  state.pendingClaims = [];
+  state.claimedWins = [];
+  if (state.robbingKongTile) {
+    swapHeld(state, from, tile);
+    state.robbingKongTile = null;
+    state.lastDiscard = null;
+    state.phase = "action";
+    log(state, by, said(tile.code), { kind: "swap", tiles: [tile.code], denied });
+    return state;
+  }
+  const laid = swapIntoWall(state, tile);
+  const pond = player(state, from);
+  pond.discards = pond.discards.map((t) => (t.id === tile.id ? laid : t));
+  state.lastDiscard = { tile: laid, from };
+  log(state, by, `${said(tile.code)}. ${tileName(laid.code)} lies there instead`, {
+    kind: "swap",
+    tiles: [tile.code, laid.code],
+    from,
+    denied,
+  });
+  state.pendingClaims = collectClaims(state, laid, from);
+  state.phase = state.pendingClaims.length > 0 ? "claiming" : "action";
+  return state;
+}
+
+/** The Second Draw: whether the player may still send back the tile they drew. */
+export function canRedraw(state: GameState, seat: Seat): boolean {
+  return (
+    hasCharm(state, seat, "redraw") &&
+    !state.charm!.used &&
+    state.phase === "action" &&
+    state.turn === seat &&
+    state.lastDiscard === null &&
+    player(state, seat).hand.some((t) => t.id === state.drawnTileId) &&
+    canSwap(state)
+  );
+}
+
+export function redraw(previous: GameState, seat: Seat): GameState {
+  if (!canRedraw(previous, seat)) return previous;
+  const state = clone(previous);
+  swapHeld(state, seat, player(state, seat).hand.find((t) => t.id === state.drawnTileId)!);
+  state.charm!.used = true;
+  log(state, seat, `${windName(seat, state.dealer)} sends a tile back and draws again`);
+  return state;
+}
+
+/** A set on show at another chair that the player's chow could be swapped for. */
+export interface TradeOption {
+  seat: Seat;
+  /** Which of that player's sets it is. */
+  index: number;
+  meld: Meld;
+}
+
+/** Every set the others have on show. A concealed kong was never shown to be taken. */
+function setsOnShow(state: GameState, seat: Seat): TradeOption[] {
+  return state.players
+    .filter((p) => p.seat !== seat)
+    .flatMap((p) => p.melds.map((meld, index) => ({ seat: p.seat, index, meld })))
+    .filter((o) => !o.meld.concealed);
+}
+
+/** The Trading Post: what the chow just made may be swapped for, if anything. */
+export function tradeOptions(state: GameState, seat: Seat): TradeOption[] {
+  if (state.phase !== "action" || state.turn !== seat) return [];
+  return hasCharm(state, seat, "trade") && state.charm!.trading !== null ? setsOnShow(state, seat) : [];
+}
+
+export function tradeSet(previous: GameState, seat: Seat, from: Seat, index: number): GameState {
+  const option = tradeOptions(previous, seat).find((o) => o.seat === from && o.index === index);
+  if (!option) return previous;
+  const state = clone(previous);
+  const mine = player(state, seat).melds;
+  const theirs = player(state, from).melds;
+  const at = state.charm!.trading!;
+  [mine[at], theirs[index]] = [theirs[index], mine[at]];
+  state.charm!.trading = null;
+  log(state, seat, `${windName(seat, state.dealer)} swaps a chow for a ${mine[at].type} of ${windName(from, state.dealer)}’s`, {
+    kind: "trade",
+    tiles: mine[at].tiles.map((t) => t.code),
+    given: theirs[index].tiles.map((t) => t.code),
+    from,
+  });
   return state;
 }
 
@@ -641,7 +907,7 @@ export function collectClaims(state: GameState, tile: Tile, from: Seat): Pending
   const claims: PendingClaim[] = [];
   for (let step = 1; step <= 3; step++) {
     const seat = nextSeat(from, step);
-    const options = claimOptionsFor(state, seat, tile, from, step === 1).filter(
+    const options = claimOptionsFor(state, seat, tile, from, seat === nextPlaying(state, from)).filter(
       (o) => !lastTile || o.type === "win",
     );
     if (options.length > 0) claims.push({ seat, options });
@@ -689,7 +955,7 @@ function winOptionFor(
     config: state.config,
   };
   const score = scoreHand(ctx);
-  if (!score || score.faan < state.config.minFaan) return null;
+  if (!score || score.faan < minFaanOf(state, seat)) return null;
   return { id: `win`, type: "win", tileIds: [], codes: [tile.code], score };
 }
 
@@ -724,7 +990,7 @@ export function claimOptionsFor(
       codes: [tile.code, tile.code, tile.code],
     });
   }
-  if (isNext) {
+  if (isNext || hasCharm(state, seat, "reach")) {
     for (const [a, b] of chowPartners(tile.code)) {
       const ta = p.hand.find((t) => t.code === a);
       const tb = p.hand.find((t) => t.code === b && t.id !== ta?.id);
@@ -864,10 +1130,6 @@ export function resolveClaims(previous: GameState, decisions: ClaimDecision[]): 
     }
     state.pendingClaims = [];
     state.phase = "action";
-    if (liveTiles(state) === 0) {
-      endInWashout(state);
-      return state;
-    }
     return advanceTurn(state);
   }
 
@@ -887,6 +1149,13 @@ export function resolveClaims(previous: GameState, decisions: ClaimDecision[]): 
     claimedTileId: tile.id,
   };
   claimer.melds.push(meld);
+  if (meld.type === "chow" && hasCharm(state, winner.seat, "trade") && !state.charm!.used) {
+    // With nothing on show to swap it for, the hand's one trade is kept for a later chow.
+    if (setsOnShow(state, winner.seat).length > 0) {
+      state.charm!.used = true;
+      state.charm!.trading = claimer.melds.length - 1;
+    }
+  }
   sortHand(claimer);
   log(
     state,
@@ -1124,7 +1393,7 @@ function endInWashout(state: GameState): void {
     state,
     null,
     playOutWallInPlay(state.config)
-      ? "The wall is exhausted — washed-out hand (流局)"
+      ? "The wall is exhausted, with nobody left to knock out — washed-out hand (流局)"
       : "Only the dead wall is left — washed-out hand (流局)",
   );
 }
@@ -1293,6 +1562,48 @@ export function nextHand(previous: GameState): GameState {
     log(state, null, `The ${name} round is complete; the ${SEAT_NAMES[(round + 1) as Seat]} round begins.`);
   }
   state = startHand(state);
+  return state;
+}
+
+/** Hands still to be dealt this round after the one just settled, if the deal passes on every one of them. */
+export function handsLeft(state: Pick<GameState, "phase" | "dealership" | "result">): number {
+  if (state.phase !== "handOver") return 0;
+  return 4 - state.dealership - (state.result?.dealerKeeps ? 0 : 1);
+}
+
+/**
+ * Give a seat the rest of the round: every hand left is its own, undealt, at the
+ * most a hand pays and from all three as a self-drawn win is. The deal passes on
+ * each, the winner's own included, or a dealer who cannot lose would never finish.
+ */
+export function winTheRest(previous: GameState, seat: Seat): GameState {
+  if (previous.phase !== "handOver") return previous;
+  const state = clone(previous);
+  const faan = state.config.limitFaan;
+  const value = faanValue(faan, state.config);
+  const payments = SEATS.map((s) => (s === seat ? value * 3 : -value));
+  for (let left = handsLeft(state); left > 0; left -= 1) {
+    state.handNumber += 1;
+    state.dealer = nextSeat(previous.dealer, 4 - left - previous.dealership);
+    state.scores = state.scores.map((s, i) => s + payments[i]);
+    state.history.push({
+      handNumber: state.handNumber,
+      roundWind: state.roundWind,
+      dealer: state.dealer,
+      type: "win",
+      winner: seat,
+      from: null,
+      faan,
+      value,
+      payments: [...payments],
+      scores: [...state.scores],
+      pattern: null,
+      outright: true,
+    });
+  }
+  state.dealership = 4;
+  state.phase = "gameOver";
+  log(state, null, "Every objective is met: the rest of the round is won outright.");
   return state;
 }
 

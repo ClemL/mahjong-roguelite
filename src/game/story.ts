@@ -77,12 +77,12 @@ function scene(table: string, said: string, epilogue?: string): Scene {
   };
 }
 
-const WON_TWO: Turn = { when: "you won two hands or more", asks: (r) => r.wins >= 2 };
-const AHEAD: Turn = { when: "you finished with 110 chips or more", asks: (r) => r.chips >= 110 };
+const WON_THREE: Turn = { when: "you won three hands or more", asks: (r) => r.wins >= 3 };
+const AHEAD: Turn = { when: "you played your way to 120 chips or more", asks: (r) => (r.playedTo ?? r.chips) >= 120 };
 // By round 7 a cleared round is a good one, and more so with the shop, so the second turn asks what neither settles.
 const THREW_NONE: Turn = { when: "you never threw a winning tile", asks: (r) => r.thrown === 0 };
 const OWN_DRAW: Turn = { when: "you won a hand on a tile you drew yourself", asks: (r) => (r.selfDrawn ?? 0) > 0 };
-const WON_AS_EAST: Turn = { when: "you won a hand while you were East", asks: (r) => (r.eastWins ?? 0) > 0 };
+const TWICE_AS_EAST: Turn = { when: "you won two hands or more while you were East", asks: (r) => (r.eastWins ?? 0) >= 2 };
 
 export const STORIES = {
   smith: {
@@ -113,7 +113,7 @@ export const STORIES = {
          tiger: Because he fears what comes second! Tonight I prove the first!`,
       ),
     ],
-    first: WON_TWO,
+    first: WON_THREE,
     yes: {
       scenes: [
         scene(
@@ -393,7 +393,7 @@ export const STORIES = {
          dragon: Father never wrote “kindly” in his life. …Deal the tiles.`,
       ),
     ],
-    first: WON_TWO,
+    first: WON_THREE,
     yes: {
       scenes: [
         scene(
@@ -502,7 +502,7 @@ export const STORIES = {
         "dragon: He folded at last. Thank you. The chair is only a chair now.",
       ),
     },
-    second: WON_AS_EAST,
+    second: TWICE_AS_EAST,
   },
 } satisfies Record<string, Story>;
 

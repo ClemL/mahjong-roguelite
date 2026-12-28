@@ -5,6 +5,7 @@ import {
   finish,
   gather,
   open,
+  pressStart,
   scan,
   sitDown,
   startRun,
@@ -36,7 +37,7 @@ test("a phone's discard lands on the table, once", async ({ browser }) => {
   expect(phone.page.url()).not.toContain("#");
   await expect(table.page.getByRole("heading", { name: "Tester is seated" })).toBeVisible();
 
-  await table.page.getByRole("button", { name: "Start the run" }).click();
+  await pressStart(table.page);
   // Slow enough that the turn cannot come round again before the table is paused below.
   await table.page.getByRole("group", { name: "Computer speed" }).getByRole("button", { name: "Very slow" }).click();
   // The phone deals its hand in time with the table: stacks yet to reach
@@ -201,7 +202,7 @@ test("both devices pick the run up again where it was, from the start page", asy
 
 test("a table that does not animate the deal does not hold play for it", async ({ browser }) => {
   const { table, kris } = await gather(browser, { tabletOptions: { still: true } });
-  await table.page.getByRole("button", { name: "Start the run" }).click();
+  await pressStart(table.page);
   // Nothing to skip on a still screen, and nothing to wait for either: the
   // player deals, and can throw at once.
   await expect(kris.page.getByText("Your turn — discard a tile.")).toBeVisible({ timeout: 6_000 });

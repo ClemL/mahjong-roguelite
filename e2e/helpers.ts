@@ -1,4 +1,4 @@
-import { type Browser, type BrowserContext, type Page, expect } from "@playwright/test";
+import { type Browser, type BrowserContext, type FrameLocator, type Page, expect } from "@playwright/test";
 
 /** Phone held upright, and the landscape controller a seated phone becomes. */
 export const PHONE_PORTRAIT = { width: 390, height: 844 };
@@ -129,9 +129,21 @@ export async function gather(
   return { table, kris };
 }
 
+/** Start the run from this screen. */
+export async function pressStart(page: Page | FrameLocator): Promise<void> {
+  await page.getByRole("button", { name: "Start the run" }).click();
+  await choosePerk(page);
+}
+
+/** Start round 1 on a perk that puts no button of its own beside the first hand. */
+export async function choosePerk(page: Page | FrameLocator): Promise<void> {
+  await page.locator(".charm").filter({ hasNotText: "Second Draw" }).first().click();
+  await page.getByRole("button", { name: "Start round 1" }).click();
+}
+
 /** Start the run from the tablet, past the dealing. */
 export async function startRun(table: Page, phone: Page): Promise<void> {
-  await table.getByRole("button", { name: "Start the run" }).click();
+  await pressStart(table);
   await expect(table.locator(".tabletop")).toBeVisible();
   const skip = table.getByRole("button", { name: "Skip the deal" });
   if (await skip.isVisible().catch(() => false)) await skip.click();

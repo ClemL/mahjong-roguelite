@@ -23,7 +23,7 @@ function yourTurn(view: RoomView, seat: Seat): boolean {
 /**
  * What, if anything, the phone should buzz for between two views of the
  * table. Only moments that need this player's hands: their turn arriving, a
- * claim offered to them, and their own win. Everything else at the table is
+ * claim offered to them or a win to turn away, and their own win. Everything else at the table is
  * the tablet's to show.
  *
  * With no view before — the controller has just opened, as it does at the
@@ -39,7 +39,7 @@ export function hapticCue(before: RoomView | null, after: RoomView, seat: Seat):
     after.result?.type === "win" &&
     after.result.winner === seat;
   if (won) return "win";
-  if (after.claim && !before?.claim) return "claim";
+  if ((after.claim && !before?.claim) || (after.threat && !before?.threat)) return "claim";
   if (yourTurn(after, seat) && !(before && yourTurn(before, seat))) return "turn";
   return null;
 }

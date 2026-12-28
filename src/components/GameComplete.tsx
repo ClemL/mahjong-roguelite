@@ -60,6 +60,7 @@ export function GameComplete({
   const [mode, setMode] = useState<"chart" | "table" | "players">("chart");
   const summary = summarizeGame(view.history);
   const { standings, place, chips, wins } = summary;
+  const outright = view.history.filter((h) => h.outright).length;
   const final = (seat: Seat) => chips[seat][chips[seat].length - 1];
   const card = scoreCard(view, name);
   const run = view.run;
@@ -112,6 +113,11 @@ export function GameComplete({
                 </h3>
                 <MetCount run={run} />
               </div>
+              {outright > 0 ? (
+                <p className="result-sheet__note">
+                  {outright === 1 ? "The last hand was" : `The last ${outright} hands were`} yours outright, for meeting every objective early.
+                </p>
+              ) : null}
               <ObjectiveList objectives={run.objectives} />
               <RunTrack run={run} />
               <UpgradeList run={run} />

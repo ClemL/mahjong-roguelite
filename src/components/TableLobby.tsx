@@ -17,6 +17,7 @@ import { Parlor } from "./Parlor";
 import { QrCode } from "./QrCode";
 import { givenLine } from "./runText";
 import { SettingsMenu } from "./SettingsMenu";
+import { CharmPick } from "./Charms";
 import { Shop } from "./Shop";
 import { SkipLink, SkipTarget } from "./SkipLink";
 import { TableSettings } from "./TableSettings";
@@ -59,6 +60,7 @@ export function JoinCode({ view }: { view: DeviceView }) {
 const STEPS = [
   "A run is rounds of one wind each. You open every round as East, and it ends when the deal comes back to you.",
   "Round 1 sets three objectives. Every round after raises two, or adds one and raises another. Meet all of them to go on.",
+  "Choose one of three perks for the run. Every round brings two gems, and each turns one opponent’s win away.",
   `Miss one and the run is over. Clear ${ROUNDS_TO_WIN} rounds to win it.`,
 ];
 
@@ -126,15 +128,24 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
         {run ? (
           <>
             <h1 className="gather__title">Before round 1</h1>
-            <p className="gather__given">{givenLine(run)}</p>
+            {run.perks.chips > 0 ? <p className="gather__given">{givenLine(run)}</p> : null}
             {alone ? (
-              <p className="gather__given">The shop is in your hand, below.</p>
+              <p className="gather__given">
+                {run.offers.length > 0 ? "Your perks and the shop are in your hand, below." : "Your perks are in your hand, below."}
+              </p>
             ) : (
-              <Shop
-                run={run}
-                busy={api.busy || !view.seated}
-                onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
-              />
+              <>
+                <CharmPick
+                  run={run}
+                  busy={api.busy || !view.seated}
+                  onChoose={(charm) => void api.control({ type: "charm", charm })}
+                />
+                <Shop
+                  run={run}
+                  busy={api.busy || !view.seated}
+                  onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
+                />
+              </>
             )}
           </>
         ) : (
@@ -164,11 +175,11 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           <button
             type="button"
             className="btn btn--primary btn--deal"
-            disabled={api.busy || !view.seated}
+            disabled={api.busy || !view.seated || (run !== null && !run.charm)}
             aria-describedby={view.seated ? undefined : "start-note"}
             onClick={() => void api.control({ type: run ? "advance" : "start" })}
           >
-            {run ? "Start round 1" : "Start the run"}
+            {run ? (run.charm ? "Start round 1" : "Choose a perk to start") : "Start the run"}
           </button>
         </footer>
         {view.db ? (

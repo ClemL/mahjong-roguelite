@@ -47,6 +47,11 @@ export interface RuleConfig {
    * 0 allows a chicken hand (雞糊) to win for a single point.
    */
   minFaan: number;
+  /**
+   * The least the computer may win with, where that is more than `minFaan`.
+   * Missing from a table saved before it was asked for more than the player is.
+   */
+  botMinFaan?: number;
   /** Faan cap — 滿糊. */
   limitFaan: number;
   /** payoutTable[faan] = points a single payer owes. */
@@ -147,6 +152,7 @@ export const DEFAULT_RULES: RuleConfig = {
   // One faan, not the Hong Kong standard of three: a table of mixed hands
   // finishes far more of them, and the minimum is one tap away in settings.
   minFaan: 1,
+  botMinFaan: 2,
   limitFaan: 10,
   payoutTable: DEFAULT_PAYOUT_TABLE,
   othersPayHalf: true,
@@ -160,6 +166,21 @@ export const DEFAULT_RULES: RuleConfig = {
   sevenPairs: false,
   faan: DEFAULT_FAAN,
 };
+
+/** Gems the player is given as each round starts. One turns a computer's win away. */
+export const GEMS_PER_ROUND = 2;
+
+/** The most faan a hand is paid for: the first rounds pay little, and the last a good deal more. */
+const LIMIT_STEPS = [[7, 7], [4, 5], [1, 3]] as const;
+
+export function limitFaanFor(round: number): number {
+  return LIMIT_STEPS.find(([from]) => round >= from)?.[1] ?? 3;
+}
+
+/** The least a seat may win with: the table's minimum, and more than that for the computer. */
+export function minFaanFor(config: Pick<RuleConfig, "minFaan" | "botMinFaan">, isHuman: boolean): number {
+  return isHuman ? config.minFaan : Math.max(config.minFaan, config.botMinFaan ?? 0);
+}
 
 /** Wind rounds this game runs. A table saved before the option existed ran one. */
 export function roundsInGame(config: Pick<RuleConfig, "rounds">): number {
@@ -234,11 +255,15 @@ export interface RuleNote {
   body: string;
 }
 
-function describeMinimum(minFaan: number): string {
-  if (minFaan <= 0) {
-    return "There is no faan minimum, so even a chicken hand (雞糊, 0 faan) may be declared for one point.";
-  }
-  return `A win must be worth at least ${minFaan} faan, bonus tiles included.`;
+function describeMinimum(config: RuleConfig): string {
+  const { minFaan } = config;
+  const theirs = minFaanFor(config, false);
+  return (
+    (minFaan <= 0
+      ? "There is no faan minimum, so even a chicken hand (雞糊, 0 faan) may be declared for one point."
+      : `A win must be worth at least ${minFaan} faan, bonus tiles included.`) +
+    (theirs > minFaan ? ` The computer’s hands must be worth at least ${theirs}.` : "")
+  );
 }
 
 /** Plain-language summary of the ruleset, rendered in the Rules panel. */
@@ -268,11 +293,14 @@ export function ruleNotes(config: RuleConfig = DEFAULT_RULES): RuleNote[] {
     {
       title: "End of the wall",
       body: playOutWallInPlay(config)
-        ? "Every tile in the wall is played: the hand washes out (流局) when the last one has been drawn " +
-          "and discarded without a win. The last tile drawn and the last discard can each score 海底 / 河底."
+        ? "Every tile in the wall is played. When the last one has been drawn and discarded without a win, the " +
+          "computer player with the most tiles face up, flowers included, is knocked out of the hand. Their hand and " +
+          "everything in front of them but their discards is shuffled into a new wall, and play goes on past their " +
+          "empty chair. They still pay if somebody wins, and are back for the next hand. Only with all three gone does " +
+          "the hand wash out (流局). The last tile drawn and the last discard can each score 海底 / 河底."
         : `The last ${DEAD_WALL_TILES} tiles stay in the wall as a dead wall (尾牌): kong and bonus ` +
-          "replacements still come from the back, but nobody draws into it, and the hand washes out (流局) " +
-          "once only the dead wall is left. The last tile drawn before it can score 海底.",
+          "replacements still come from the back, but nobody draws into it. Once only the dead wall is left, the " +
+          "computer player with the most tiles face up is knocked out, and their tiles go back into the wall. The last tile drawn before it can score 海底.",
     },
     {
       title: "Claiming a discard",
@@ -295,7 +323,7 @@ export function ruleNotes(config: RuleConfig = DEFAULT_RULES): RuleNote[] {
           ? `, or — a house rule at this table — Seven Pairs (七對子): seven different pairs, all concealed, ` +
             `worth ${faanFor(config, "sevenPairs")} faan. `
           : ". ") +
-        describeMinimum(config.minFaan) +
+        describeMinimum(config) +
         (sacredDiscardInPlay(config)
           ? " Sacred discard (現打), a house rule at this table: you may not win off a discard, or rob a kong, " +
             "on a tile you have thrown yourself this hand. Winning by self-draw is still allowed."

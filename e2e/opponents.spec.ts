@@ -67,12 +67,12 @@ interface Seated {
 
 /** As many as a run is asked in its last round, with what the round did to two of them. */
 const ASKED = [
-  { kind: "winHands", target: 2, title: "Win 2 hands", progress: "0 of 2", status: "open", onTrack: null },
-  { kind: "bigHand", target: 3, title: "Win a hand worth 3 faan or more", progress: "no win yet", status: "open", onTrack: null, change: "up" },
-  { kind: "selfDraw", target: 1, title: "Win on a tile you drew yourself", progress: "0 of 1", status: "open", onTrack: null, change: "new" },
-  { kind: "claims", target: 5, title: "Make 5 sets from discards or kongs", progress: "0 of 5", status: "open", onTrack: null },
-  { kind: "safeHands", target: 1, title: "Throw no more than one winning tile", progress: "0 thrown", status: "open", onTrack: true },
-  { kind: "place", target: 2, title: "Finish the round first or second on chips", progress: "1st now", status: "open", onTrack: true },
+  { kind: "winHands", target: 2, title: "Win 2 hands", progress: "0 of 2", status: "open" },
+  { kind: "bigHand", target: 3, title: "Win a hand worth 3 faan or more", progress: "no win yet", status: "open", change: "up" },
+  { kind: "selfDraw", target: 1, title: "Win on a tile you drew yourself", progress: "0 of 1", status: "open", change: "new" },
+  { kind: "claims", target: 5, title: "Make 5 sets from discards or kongs", progress: "0 of 5", status: "open" },
+  { kind: "safeHands", target: 3, title: "Finish 3 hands without throwing the winning tile", progress: "0 of 3", status: "open" },
+  { kind: "honors", target: 2, title: "Make 2 pungs or kongs of Winds or Dragons", progress: "0 of 2", status: "open" },
 ];
 
 /** Show the tablet its table as it is dealt in a later round; playing up to one takes many minutes. */

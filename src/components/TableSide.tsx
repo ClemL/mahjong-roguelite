@@ -11,7 +11,8 @@ import type { FullscreenApi } from "@/hooks/useFullscreen";
 import { SIDE_PANES, type SidePane, type TabletDisplay, useFoldedPanes, useHiddenPanes } from "@/hooks/useLocalSetting";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
-import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
+import { MetCount, ObjectiveList, RoundWon, RunTrack } from "./Objectives";
+import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
 import { Segmented, SwitchRow } from "./SettingControls";
@@ -149,14 +150,17 @@ function RoundCard({ view, controls }: { view: RoomView; controls: PaneControls 
       {/* One pip per dealership: done, this one, still to come. The round ends
           when the deal has been past all four. Told apart by shape as well as
           fill, and said in words above. */}
-      <ol className="side__deals" aria-hidden>
-        {Array.from({ length: DEALERSHIPS }, (_, i) => (
-          <li
-            key={i}
-            className={i + 1 < deal ? "side__deal side__deal--done" : i + 1 === deal ? "side__deal side__deal--now" : "side__deal"}
-          />
-        ))}
-      </ol>
+      <div className="side__dealsrow">
+        <ol className="side__deals" aria-hidden>
+          {Array.from({ length: DEALERSHIPS }, (_, i) => (
+            <li
+              key={i}
+              className={i + 1 < deal ? "side__deal side__deal--done" : i + 1 === deal ? "side__deal side__deal--now" : "side__deal"}
+            />
+          ))}
+        </ol>
+        <Gems run={view.run} />
+      </div>
     </Card>
   );
 }
@@ -170,6 +174,7 @@ function ObjectivesCard({ view, controls }: { view: RoomView; controls: PaneCont
         <RunTrack run={view.run} />
         <MetCount run={view.run} />
       </div>
+      <RoundWon run={view.run} />
       <ObjectiveList objectives={view.run.objectives} />
       <UpgradeList run={view.run} />
     </Card>
@@ -229,6 +234,7 @@ function ScoreCard({ view, controls }: { view: RoomView; controls: PaneControls 
                     <SeatFace player={view.players[seat]} />
                     <span className="side__name">{name(seat)}</span>
                     {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
+                    {view.players[seat].out ? <span className="seat__badge seat__badge--out">Out</span> : null}
                   </span>
                 </th>
                 <td className="side__num side__chips">{chipsOf(view.scores[seat])}</td>

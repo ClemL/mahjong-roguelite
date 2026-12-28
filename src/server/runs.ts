@@ -13,6 +13,7 @@ import {
   type SpeedLevel,
   advance,
   buy,
+  chooseCharm,
   drain,
   giveUp,
   newRoom,
@@ -292,8 +293,8 @@ function isRunCommand(value: { type?: unknown }): value is RunCommand {
   return RUN_COMMANDS.includes(value.type as string);
 }
 
-/** Spending the purse between rounds, which either device may do too. */
-export type ShopCommand = { type: "buy"; upgrade: string };
+/** Spending the purse between rounds, or choosing a perk before the first, which either device may do too. */
+export type ShopCommand = { type: "buy"; upgrade: string } | { type: "charm"; charm: string };
 
 export type PhoneAction = PlayerAction | RunCommand | ShopCommand | { type: "rename"; name: string } | { type: "leave" };
 
@@ -304,6 +305,7 @@ export async function act(sealed: string | null, action: PhoneAction): Promise<D
     (r, at, past) => {
       if (isRunCommand(action)) return command(r, action, at, past);
       if (action.type === "buy") return buy(r, action.upgrade);
+      if (action.type === "charm") return chooseCharm(r, action.charm);
       if (action.type === "leave") return standUp(r);
       if (action.type === "rename") {
         r.player!.name = playerName(action.name);
@@ -339,6 +341,8 @@ export async function control(sealed: string | null, wanted: TableCommand): Prom
       switch (wanted.type) {
         case "buy":
           return buy(r, wanted.upgrade);
+        case "charm":
+          return chooseCharm(r, wanted.charm);
         case "look":
           return setLook(r, wanted.look, at);
         case "speed": {

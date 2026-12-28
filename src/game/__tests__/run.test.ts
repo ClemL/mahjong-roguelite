@@ -3,7 +3,8 @@ import { type GameState, type HandRecord, createGame, nextHand } from "../engine
 import type { AchievementId } from "../achievements";
 import { emptyStats } from "../gameStats";
 import type { Objective } from "../objectives";
-import { STARTING_CHIPS } from "../rules";
+import { CHARM_IDS, CHARM_OFFERS, ENVELOPE_CHIPS, JEWEL_GEMS } from "../charms";
+import { GEMS_PER_ROUND, STARTING_CHIPS } from "../rules";
 import {
   ROUNDS_TO_WIN,
   type Run,
@@ -11,8 +12,10 @@ import {
   beginRounds,
   buyRefusal,
   buyUpgrade,
+  charmDue,
+  charmRefusal,
   createRound,
-  newRun,
+  newRun as setUp,
   nextRound,
   openShop,
   pastOf,
@@ -25,7 +28,14 @@ import { tableOf } from "../story";
 import { type Seat, seatWind } from "../tiles";
 import { UPGRADES } from "../upgrades";
 
-const EASY: Objective[] = [{ kind: "place", target: 4 }];
+/** A run past its opening, with round 1 being played. */
+function newRun(...of: Parameters<typeof setUp>): Run {
+  const run = setUp(...of);
+  beginRounds(run);
+  return run;
+}
+
+const EASY: Objective[] = [{ kind: "claims", target: 0 }];
 const HARD: Objective[] = [{ kind: "winHands", target: 1 }];
 
 /** The hand settled: won by `winner` off the next seat, or drawn. */
@@ -254,14 +264,14 @@ describe("what achievements give a run", () => {
   it("opens the shop before round 1 only when they would buy something there", () => {
     let shut = 0;
     for (let seed = 0; seed < 100; seed += 1) {
-      const poor = newRun(seed, null, 0);
-      expect(openShop(poor, 5)).toBe(false);
-      expect(poor).toMatchObject({ status: "playing", offers: [] });
+      const poor = setUp(seed, null, 0);
+      openShop(poor, 5);
+      expect(poor).toMatchObject({ status: "opening", offers: [] });
+      expect(runView(poor, 0, createRound(poor, 0), emptyStats(), 5).parlor).toBeNull();
       // Forty chips buy the cheapest there is, when it is on sale.
-      const run = newRun(seed, "p", 0, past("topOfTheTable", "regular"));
-      const open = openShop(run, 5);
-      expect(run.status).toBe(open ? "opening" : "playing");
-      if (open) expect(run.offers.some((id) => buyRefusal(run, id) === null)).toBe(true);
+      const run = setUp(seed, "p", 0, past("topOfTheTable", "regular"));
+      openShop(run, 5);
+      if (run.offers.length > 0) expect(run.offers.some((id) => buyRefusal(run, id) === null)).toBe(true);
       else shut += 1;
     }
     expect(shut).toBeGreaterThan(0);
@@ -269,8 +279,8 @@ describe("what achievements give a run", () => {
   });
 
   it("leaves the shop after round 1 with the stock it would have had", () => {
-    const [with_, without] = [0, 1].map(() => newRun(5, "p", 0, past("storysEnd")));
-    expect(openShop(with_, 0)).toBe(true);
+    const [with_, without] = [0, 1].map(() => setUp(5, "p", 0, past("storysEnd")));
+    openShop(with_, 0);
     expect(runView(with_, 0, createRound(with_, 0), emptyStats(), 0).parlor!.talk.length).toBeGreaterThan(0);
     expect(summarize(with_).outcome).toBe("playing");
     beginRounds(with_);
@@ -317,8 +327,8 @@ describe("what a player has come across", () => {
   });
 
   it("is nobody while the opening shop is open, even if the run ends there, but what it sold counts", () => {
-    const run = newRun(5, "p", 0, { earned: ["storysEnd"], roundsCleared: 0, handsWon: 0 });
-    expect(openShop(run, 0)).toBe(true);
+    const run = setUp(5, "p", 0, { earned: ["storysEnd"], roundsCleared: 0, handsWon: 0 });
+    openShop(run, 0);
     const id = run.offers.find((o) => buyRefusal(run, o) === null)!;
     buyUpgrade(run, id);
     expect(view(run).found).toEqual({ met: [], bought: [id] });
@@ -338,5 +348,53 @@ describe("what a player has come across", () => {
     expect(new Set(view(run).found.met)).toEqual(new Set(["ox", "pig", ...signs(run, 1)]));
     // A run begun before any of this was kept still says what it has seen itself.
     expect(view(newRun(5, "p", 0, { earned: [], roundsCleared: 0, handsWon: 0 })).found.met).toHaveLength(3);
+  });
+});
+
+describe("gems and the perk", () => {
+  it("puts out three different perks, the same for the same seed, and every one of them somewhere", () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 60; seed += 1) {
+      const { charms } = setUp(seed, null, 0);
+      expect(new Set(charms).size).toBe(CHARM_OFFERS);
+      expect(setUp(seed, null, 9).charms).toEqual(charms);
+      charms!.forEach((id) => seen.add(id));
+    }
+    expect([...seen].sort()).toEqual([...CHARM_IDS].sort());
+  });
+
+  it("takes only one of the three, and only before round 1", () => {
+    const run = setUp(1, null, 0);
+    expect(charmDue(run)).toBe(true);
+    const other = CHARM_IDS.find((id) => !run.charms!.includes(id))!;
+    expect(charmRefusal(run, run.charms![0])).toBeNull();
+    expect(charmRefusal(run, other)).toMatch(/not one of the three/);
+    run.charm = run.charms![0];
+    expect(charmDue(run)).toBe(false);
+    beginRounds(run);
+    expect(charmRefusal(run, run.charms![1])).toMatch(/before round 1/);
+    // A run begun before there were any goes on without.
+    expect(charmDue({ status: "opening" })).toBe(false);
+  });
+
+  it("gives two gems with every round and keeps what is left, and a third with the Jewel Box", () => {
+    for (const [charm, each] of [["reach", GEMS_PER_ROUND], ["jewel", GEMS_PER_ROUND + JEWEL_GEMS]] as const) {
+      const run = setUp(1, null, 0);
+      run.charm = charm;
+      beginRounds(run);
+      expect(run.gems).toBe(each);
+      run.gems! -= 1;
+      clear(run);
+      nextRound(run);
+      expect(run.gems).toBe(2 * each - 1);
+    }
+  });
+
+  it("adds the Red Envelope to the purse for a round cleared", () => {
+    const run = setUp(1, null, 0);
+    run.charm = "envelope";
+    beginRounds(run);
+    clear(run);
+    expect(run.purse).toBe(STARTING_CHIPS + ENVELOPE_CHIPS);
   });
 });
