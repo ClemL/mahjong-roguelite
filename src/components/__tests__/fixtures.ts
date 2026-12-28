@@ -129,5 +129,10 @@ export function fakeApi(view: RoomView | null, change: Partial<RoomApi> = {}): R
   } as RoomApi;
 }
 
-export const sound: SoundToggle = { muted: false, setMuted: () => {} };
+export const sound: SoundToggle = {
+  muted: false,
+  setMuted: () => {},
+  volume: { tiles: 50, effects: 50 },
+  setVolume: () => {},
+};
 

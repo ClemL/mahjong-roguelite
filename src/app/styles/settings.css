@@ -560,6 +560,89 @@
   outline-offset: 2px;
 }
 
+.slider-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 4px 18px;
+}
+
+.slider-row__label,
+.slider-row__value {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.slider-row__value {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
+.slider-row__hint {
+  grid-column: 1 / -1;
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+/* As tall as a finger needs, around a track as thin as it looks. */
+.slider {
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  /* On a page turned on its side a drag along it runs the way the page scrolls. */
+  touch-action: none;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(var(--gold), var(--gold)) 0 / var(--filled) 100% no-repeat, var(--shade-2);
+}
+
+.slider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(var(--gold), var(--gold)) 0 / var(--filled) 100% no-repeat, var(--shade-2);
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.slider:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
 /* ---------------------------------------------------- a phone's settings */
 
 .sgroup {

@@ -159,3 +159,4 @@
 2026-12-28T02:14:00Z - More variety: six new perks, nine new upgrades, two new objectives and a fourth story
 2026-12-28T02:23:00Z - Animations: every perk and upgrade has its own moving picture, tiles cross the table for gems, knockouts, trades and stolen flowers, and each upgrade lights up as it pays on a win
 2026-12-28T04:02:00Z - Sounds: a gem, a knockout, each perk at work, an objective met, a purchase and each upgrade paying on a win now have a sound of their own
+2026-12-28T06:44:00Z - Volume: one slider for the tiles and one for the effects, on each device, under Settings

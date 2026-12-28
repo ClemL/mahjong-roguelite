@@ -20,6 +20,7 @@ import {
   sevenPairsInPlay,
 } from "@/game/rules";
 import { type SegmentOption, Segmented, SwitchRow } from "./SettingControls";
+import { SoundSettings } from "./SoundSettings";
 import { SplitSetting } from "./SplitSetting";
 import { pane } from "@/hooks/oneScreen";
 import { AppearancePanel } from "./AppearancePanel";
@@ -281,14 +282,7 @@ export function TableSettings({
           <div className="tset__grid tset__grid--one">
             <Card title={pane() ? "On this screen" : "On this tablet"}>
               <SplitSetting />
-              {sound ? (
-                <SwitchRow
-                  label="Sound"
-                  hint="Clacks on discards, claims and wins"
-                  checked={!sound.muted}
-                  onChange={(on) => sound.setMuted(!on)}
-                />
-              ) : null}
+              {sound ? <SoundSettings sound={sound} /> : null}
               {display ? (
                 <>
                   <SwitchRow

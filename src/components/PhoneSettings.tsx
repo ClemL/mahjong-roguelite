@@ -11,6 +11,7 @@ import { canVibrate } from "@/hooks/useHaptics";
 import type { FullscreenApi } from "@/hooks/useFullscreen";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { type SegmentOption, Segmented, SwitchRow } from "./SettingControls";
+import { SoundSettings } from "./SoundSettings";
 import { SplitSetting } from "./SplitSetting";
 import { TEXT_SIZE_OPTIONS, useTextSize } from "@/hooks/textSize";
 import { AppearancePanel } from "./AppearancePanel";
@@ -211,12 +212,7 @@ export function PhoneSettings({
             onChange={(on) => display.setVibrate(on ? "on" : "off")}
           />
         ) : null}
-        <SwitchRow
-          label="Sound"
-          hint="Clacks on discards, claims and wins"
-          checked={!sound.muted}
-          onChange={(on) => sound.setMuted(!on)}
-        />
+        <SoundSettings sound={sound} />
         {display ? (
           <SwitchRow
             label="Table talk"

@@ -313,7 +313,7 @@ function SettingsCard({
       {sound ? (
         <SwitchRow
           label="Sound"
-          hint="Clacks on discards, claims and wins"
+          hint="How loud is under Settings"
           checked={!sound.muted}
           onChange={(on) => sound.setMuted(!on)}
         />

@@ -121,13 +121,15 @@ describe("announcing discards", () => {
       <TableSettings
         api={fakeApi(view)}
         view={view}
-        sound={{ muted: true, setMuted: vi.fn() }}
+        sound={{ ...sound, muted: true }}
         appearance={appearance}
         display={{ ...display, announce: "slow" }}
       />,
     );
     fireEvent.click(screen.getByRole("tab", { name: /This tablet/ }));
-    expect(screen.getByText("Silent while the sound is off")).toBeTruthy();
+    // Both volumes say it too, and cannot be moved.
+    expect(screen.getAllByText("Silent while the sound is off")).toHaveLength(3);
+    for (const slider of screen.getAllByRole("slider")) expect((slider as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByRole("tab", { name: /This tablet/ }).textContent).toContain("discards announced");
   });
 });
