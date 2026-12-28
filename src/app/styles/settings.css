@@ -601,8 +601,8 @@
   margin: 0;
   background: none;
   cursor: pointer;
-  /* On a page turned on its side a drag along it runs the way the page scrolls. */
-  touch-action: none;
+  /* Never "none": Chromium 141 cannot be told a touch on that is taken, and swallows the taps of the next second. */
+  touch-action: pan-y;
 }
 
 .slider::-webkit-slider-runnable-track {

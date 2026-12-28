@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type PointerEvent, useEffect, useId, useRef } from "react";
+import { type CSSProperties, useEffect, useId, useRef } from "react";
 import { centreWithin, screenAngle } from "./screenFrame";
 
 export interface SegmentOption<T extends string> {
@@ -110,12 +110,11 @@ const isTurned = (angle: number) => Math.abs(Math.sin(angle)) > 0.01;
  * moves its own slider there for a tap but not for a drag, so this does it; on
  * a page the right way up there is nothing to add, and it says so.
  */
-function draggedTo(e: PointerEvent<HTMLInputElement>): number | null {
-  const el = e.currentTarget;
-  if (el.disabled || e.buttons === 0) return null;
+function draggedTo(el: HTMLInputElement, at: { clientX: number; clientY: number }): number | null {
+  if (el.disabled) return null;
   const angle = screenAngle(el);
   if (!isTurned(angle)) return null;
-  const { x } = centreWithin(el, new DOMRect(e.clientX, e.clientY, 0, 0), angle);
+  const { x } = centreWithin(el, new DOMRect(at.clientX, at.clientY, 0, 0), angle);
   const share = (x - THUMB_PX / 2) / (el.clientWidth - THUMB_PX);
   return Math.round((Math.min(1, Math.max(0, share)) * 100) / SLIDER_STEP) * SLIDER_STEP;
 }
@@ -137,6 +136,11 @@ export function SliderRow({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const dragging = useRef(false);
+  const follow = (el: HTMLInputElement, at: { clientX: number; clientY: number }) => {
+    const to = draggedTo(el, at);
+    if (to !== null && to !== value) onChange(to);
+  };
   // Claimed as the browser claims it for a slider that is not turned. Unclaimed, a quick drag counts as a
   // flick of the page, and the next tap anywhere is swallowed to stop it. React's own listener cannot claim it.
   useEffect(() => {
@@ -169,9 +173,21 @@ export function SliderRow({
         aria-describedby={hint ? `${id}-hint` : undefined}
         style={{ "--filled": `${value}%` } as CSSProperties}
         onChange={(e) => onChange(Number(e.target.value))}
+        // A finger is followed by its touches: some browsers take a drag for a scroll and end its pointer
+        // events part way, but the touches go on to where it is lifted.
         onPointerMove={(e) => {
-          const to = draggedTo(e);
-          if (to !== null && to !== value) onChange(to);
+          if (e.pointerType !== "touch" && e.buttons !== 0) follow(e.currentTarget, e);
+        }}
+        onTouchStart={() => {
+          dragging.current = false;
+        }}
+        onTouchMove={(e) => {
+          dragging.current = true;
+          follow(e.currentTarget, e.touches[0]);
+        }}
+        onTouchEnd={(e) => {
+          if (dragging.current) follow(e.currentTarget, e.changedTouches[0]);
+          dragging.current = false;
         }}
       />
       {hint ? (
