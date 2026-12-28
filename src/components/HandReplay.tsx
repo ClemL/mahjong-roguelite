@@ -22,6 +22,7 @@ export function describeStep(step: ReplayStep, name: (seat: Seat) => string): st
       ? `${who} drew the winning tile.`
       : `${who} won on ${name(play.from)}'s ${tileName(play.tiles[0])}.`;
   }
+  if (play.kind === "redraw") return `${who} sent a tile back and drew another.`;
   const tile = tileName(play.tiles[0]);
   switch (play.kind) {
     case "out":

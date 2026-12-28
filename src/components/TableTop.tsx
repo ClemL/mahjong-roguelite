@@ -14,7 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { handRemark, roundRemark } from "@/game/banter";
 import { useParlorClock } from "@/hooks/useParlorClock";
-import type { PublicPlayer, RoomView } from "@/game/room";
+import { PLAYER_SEAT, type PublicPlayer, type RoomView } from "@/game/room";
 import type { RoomApi } from "@/hooks/useRoom";
 import type { Meld } from "@/game/melds";
 import { type Seat, type TileCode, roundName, seatWind, tileGlyph, tileName, windName } from "@/game/tiles";
@@ -43,6 +43,7 @@ import {
   useWindow,
   winFxMs,
 } from "./TableEffects";
+import { EffectBadges, EffectFlights, useEffects } from "./SpecialEffects";
 import { signatureMoment, winningTileOf } from "./moments";
 import { TableWall, WallDraws, headPoint, wallBreak, wallGeometry } from "./TableWall";
 import { DEAL_MS, FLOWER_STEP_MS } from "@/game/room";
@@ -801,6 +802,7 @@ export function Felt({
   useClaimFlight(felt, view, position);
   usePondArrival(felt, view, position);
   const opening = useOpening(view);
+  const effects = useEffects(view, (s) => occupantName(view.players[s]));
   const talking = display.tableTalk === "on";
   const remark = useRemarks(view, { on: talking, settled: false });
   const shopOpenedAt = useParlorClock(view.run);
@@ -990,6 +992,8 @@ export function Felt({
             tile={moment?.kind === "robbing" ? winningTileOf(view.log) : null}
             position={position}
           />
+          <EffectFlights effects={effects} layout={layout} position={position} />
+          <EffectBadges effects={effects} className="effects--felt" style={besideRack(layout, position(PLAYER_SEAT))} />
           {opened || winLive || momentLive ? (
             // Seen it before: the deal, or a win's chips and confetti, can be cut short.
             <button

@@ -125,9 +125,10 @@ export interface PlayNote {
   /**
    * `swap` is a win turned away with a gem, `trade` a chow exchanged for
    * another player's set, and `flower` a bonus tile that a perk brought. `out`
-   * is a player knocked out when the wall ran out.
+   * is a player knocked out when the wall ran out, and `redraw` a tile sent
+   * back unseen for another.
    */
-  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower" | "out";
+  kind: "discard" | "chow" | "pung" | "kong" | "win" | "swap" | "trade" | "flower" | "out" | "redraw";
   /**
    * The discard, the completed set, the winning tile, the set or flower that
    * changed hands, or the tile swapped away and what lies in the pond instead.
@@ -796,7 +797,7 @@ export function redraw(previous: GameState, seat: Seat): GameState {
   const state = clone(previous);
   swapHeld(state, seat, player(state, seat).hand.find((t) => t.id === state.drawnTileId)!);
   state.charm!.used = true;
-  log(state, seat, `${windName(seat, state.dealer)} sends a tile back and draws again`);
+  log(state, seat, `${windName(seat, state.dealer)} sends a tile back and draws again`, { kind: "redraw", tiles: [] });
   return state;
 }
 

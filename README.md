@@ -108,6 +108,17 @@ Haggler, Keen Eye and Gem Cutter it was 45%, Spoils and Paper Umbrella 49%, Jewe
 and Dragon’s Whisker 65%. Each is good to about 9 points. The computer buys whatever costs
 most, so the perks for the shop should be worth more to a person than these say.
 
+### Seeing them work
+
+Every perk and upgrade has a small picture that moves once, when it is chosen or bought.
+During a hand a badge on both screens says what just happened, and the tiles cross the
+felt between the racks and the wall: a win turned away with a gem, a player knocked out,
+a set traded, a flower stolen, a tile drawn again. Tiles nobody has shown cross face down.
+An objective says so as it is met. On a win, each upgrade that paid lights up its line of
+the breakdown in turn, and the shop shows what the Haggler, Keen Eye, Gem Cutter and Red
+Envelope did for it. Play never waits for any of this. With reduced motion the badges
+still come up, and nothing moves.
+
 ### The shop
 
 The chips you finish a cleared round with go into your purse, and the shop opens

@@ -178,6 +178,10 @@ public/updates.txt Changelog, oldest first
   how often somebody is knocked out before changing `MINI_WALL`.
 * **The shop goes by `shopTerms`,** not `run.perks`: a perk may be one for the shop. It has no say before round 1, when the
   perk could be changed after buying with its help. The view sends the result as `terms`.
+* **What a perk, gem or knockout did is read off two views.** `effectsBetween` in `effects.ts` is pure and says what to show: a
+  badge on both screens, and tiles crossing the felt. A tile nobody has shown is a `back`. Play never waits for it.
+* **Every perk and upgrade has a picture that moves once,** in `Emblem.tsx`, which will not compile without one for a new id.
+  It plays when chosen or bought, and beside its line when it pays. Moves are the named ones in `emblems.css`.
 * **The tutorial opens once.** `Tutorial.tsx` opens by itself on the phone before round 1 until it is finished or skipped
   (`hk-mahjong.tutorial`); `open` in `e2e/helpers.ts` marks it seen. A new mechanic a first run meets gets a page there.
 * **The shop may open before round 1.** `openShop` in `run.ts` does it only when something on sale is affordable; the run is

@@ -69,8 +69,8 @@ export function replaySteps(log: readonly LogEntry[], hand: number): ReplayStep[
       }
     } else if (play.kind === "out") {
       sets[seat] = [];
-    } else if (play.kind === "flower") {
-      // Flowers are not laid out in a replay, so there is no step to show.
+    } else if (play.kind === "flower" || play.kind === "redraw") {
+      // Neither flowers nor a tile nobody saw are laid out in a replay, so there is no step to show.
       continue;
     } else if (play.kind === "discard") {
       ponds[seat].push(play.tiles[0]);

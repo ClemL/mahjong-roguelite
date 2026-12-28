@@ -1,8 +1,18 @@
 "use client";
 
-import { CHARMS } from "@/game/charms";
+import { CHARMS, CUTTER_CHIPS, ENVELOPE_CHIPS, HAGGLER_OFF } from "@/game/charms";
 import { type RunView, shopIsOpen } from "@/game/run";
 import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
+import { Emblem } from "./Emblem";
+
+/** What the run's perk has just done for this shop, where it is one that does. */
+function perkAtShop({ charm, status, gems }: RunView): string | null {
+  if (status !== "cleared") return null;
+  if (charm === "envelope") return `+${ENVELOPE_CHIPS} chips`;
+  if (charm === "cutter") return gems > 0 ? `+${gems * CUTTER_CHIPS} chips` : null;
+  if (charm === "haggler") return `${HAGGLER_OFF}% off`;
+  return charm === "eye" ? "One more to choose from" : null;
+}
 
 /**
  * The shop between rounds, and before the first: what it has put out, what each does and costs, and
@@ -10,24 +20,34 @@ import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
  */
 export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy: (id: UpgradeId) => void }) {
   if (!shopIsOpen(run) || run.offers.length === 0) return null;
+  const perk = perkAtShop(run);
   return (
     <section className="shop" aria-labelledby="shop-title">
       <div className="shop__head">
         <h3 id="shop-title" className="shop__title">
           Shop
         </h3>
+        {perk && run.charm ? (
+          <span className="shop__perk">
+            <Emblem id={run.charm} delay={300} />
+            <span>
+              <span className="sr-only">{CHARMS[run.charm].name}: </span>
+              {perk}
+            </span>
+          </span>
+        ) : null}
         <span className="shop__purse" role="status">
           <strong>{run.purse}</strong> chips to spend
         </span>
       </div>
       <ul className="shop__offers">
-        {run.offers.map((id) => {
+        {run.offers.map((id, i) => {
           const { name, chinese, detail, rarity } = UPGRADES[id];
           const price = priceOf(id, run.terms.discount);
           const owned = run.upgrades.includes(id);
           const short = price - run.purse;
           return (
-            <li key={id} className={`shop__offer shop__offer--${rarity}${owned ? " shop__offer--owned" : ""}`}>
+            <li key={id} className={`shop__offer shop__offer--${rarity}${owned ? " shop__offer--owned" : ""}${perk && run.charm === "eye" && i === run.offers.length - 1 ? " shop__offer--eyed" : ""}`}>
               <span className="shop__text">
                 <span className="shop__name">
                   {name} <span className="shop__zh">{chinese}</span>
@@ -36,7 +56,9 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
                 <span className="shop__detail">{detail}</span>
               </span>
               {owned ? (
-                <span className="shop__bought">✓ Bought</span>
+                <span className="shop__bought">
+                  <Emblem id={id} />✓ Bought
+                </span>
               ) : (
                 <button
                   type="button"
@@ -45,6 +67,7 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
                   aria-label={`Buy ${name} for ${price} chips${short > 0 ? `, ${short} more than you have` : ""}`}
                   onClick={() => onBuy(id)}
                 >
+                  {perk && run.charm === "haggler" ? <s className="shop__was">{priceOf(id, run.perks.discount)}</s> : null}
                   {short > 0 ? `${price} · ${short} short` : `Buy · ${price}`}
                 </button>
               )}

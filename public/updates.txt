@@ -157,3 +157,4 @@
 2026-12-28T02:14:00Z - A mini wall: 56 tiles to draw once everyone is dealt in, so it runs out and somebody is knocked out about once a round
 2026-12-28T02:14:00Z - A short tutorial on objectives, perks, gems and the shop before your first run. Skip it at any point, or open it again from the lobby
 2026-12-28T02:14:00Z - More variety: six new perks, nine new upgrades, two new objectives and a fourth story
+2026-12-28T02:23:00Z - Animations: every perk and upgrade has its own moving picture, tiles cross the table for gems, knockouts, trades and stolen flowers, and each upgrade lights up as it pays on a win

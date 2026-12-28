@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CHARMS, type CharmId } from "@/game/charms";
 import type { RunView } from "@/game/run";
+import { Emblem } from "./Emblem";
 
 const gemWord = (n: number) => `${n} ${n === 1 ? "gem" : "gems"}`;
 
@@ -65,6 +66,7 @@ export function CharmPick({ run, busy, onChoose }: { run: RunView; busy: boolean
               >
                 <span className="charm__name">
                   {mine ? "✓ " : ""}
+                  {mine ? <Emblem id={id} /> : null}
                   {name} <span className="shop__zh">{chinese}</span>
                 </span>
                 <span className="shop__detail">{detail}</span>

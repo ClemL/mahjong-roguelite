@@ -215,6 +215,8 @@ describe("turning a win away", () => {
         } else if (canRedraw(state, PLAYER_SEAT)) {
           const before = state;
           state = redraw(state, PLAYER_SEAT);
+          // The table hears that it happened, never which tiles.
+          expect(state.log.at(-1)).toMatchObject({ seat: PLAYER_SEAT, play: { kind: "redraw", tiles: [] } });
           expect(canRedraw(state, PLAYER_SEAT)).toBe(false);
           expect(state.players[0].hand).toHaveLength(before.players[0].hand.length);
           seen.redraw += 1;

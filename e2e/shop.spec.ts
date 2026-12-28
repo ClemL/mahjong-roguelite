@@ -19,6 +19,9 @@ async function clearRound(page: Page, change: Record<string, unknown> = {}): Pro
       ...real!.run,
       status: "cleared",
       purse: 138 - 40 * bought.length,
+      // The perk it was started on is up to the deal, and the Haggler would have its own prices.
+      charm: "reach",
+      terms: { chips: 0, luck: 0, offers: 0, discount: 0 },
       offers: ["redDragon", "kong", "dots"],
       upgrades: [...bought],
       // Two exchanges, one of them about somebody rebuilt, four lines into the talk already.
@@ -111,7 +114,7 @@ test("a player with chips to start with shops before round 1, then plays it", as
         ...real.run,
         status: "opening",
         // Chosen already: until then the perks have the shop's place on the phone.
-        charm: real.run.charms[0],
+        charm: "reach",
         purse: 170,
         offers: ["redDragon", "oneSuit", "pearl", "kong"],
         terms: { chips: 170, luck: 4, offers: 1, discount: 10 },
