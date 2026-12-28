@@ -20,6 +20,7 @@ import {
 } from "./tiles";
 import type { Meld } from "./melds";
 import { type Decomposition, analyzeShape } from "./winning";
+import { SYNERGIES, synergiesOf } from "./synergies";
 import { UPGRADES, type UpgradeHand, type UpgradeId } from "./upgrades";
 import { type RuleConfig, faanFor, flowersInPlay, sevenPairsInPlay } from "./rules";
 
@@ -288,7 +289,7 @@ function scoreSevenPairs(ctx: WinContext, codes: TileCode[]): PatternHit[] {
 }
 
 /**
- * What the seat's upgrades add to the hand. Kept apart from the patterns, which
+ * What the seat's upgrades add to the hand, and then their synergies. Kept apart from the patterns, which
  * can rule one another out: an upgrade is paid whatever else the hand scored.
  */
 function upgradeHits(ctx: WinContext, sets: UpgradeHand["sets"]): PatternHit[] {
@@ -301,11 +302,18 @@ function upgradeHits(ctx: WinContext, sets: UpgradeHand["sets"]): PatternHit[] {
     flowers: ctx.flowers.length,
     east: windPosition(ctx.seat, ctx.dealer ?? 0) === 0,
   };
-  return (ctx.upgrades ?? []).flatMap((id) => {
+  const owned = ctx.upgrades ?? [];
+  const paid = owned.flatMap((id) => {
     const { chinese, name, faan } = UPGRADES[id];
     const worth = faan(hand);
     return worth > 0 ? [{ key: `upgrade:${id}`, chinese, name: `${name} (upgrade)`, faan: worth }] : [];
   });
+  const together = synergiesOf(owned).flatMap((id) => {
+    const { chinese, name, faan } = SYNERGIES[id];
+    const worth = faan(hand);
+    return worth > 0 ? [{ key: `synergy:${id}`, chinese, name: `${name} (synergy)`, faan: worth }] : [];
+  });
+  return [...paid, ...together];
 }
 
 /** Drop patterns that are implied by a higher one, so nothing is counted twice. */

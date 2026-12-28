@@ -14,13 +14,16 @@ import {
   advance,
   buy,
   chooseCharm,
+  chooseTier,
   drain,
   giveUp,
   newRoom,
   pauseTable,
   play,
   playerName,
+  rerollShop,
   resumeTable,
+  sell,
   sitDown,
   skipOpening,
   standUp,
@@ -28,6 +31,7 @@ import {
   viewFor,
 } from "@/game/room";
 import { summarize } from "@/game/run";
+import { dailySeed, today } from "./daily";
 import { progressIsKept, readPast, saveRun, validProfile } from "./progress";
 import { provisionDatabase } from "./provision";
 import { regularCreds, waitUntilReachable } from "./redis";
@@ -270,16 +274,19 @@ export async function joinTable(
 
 /** Moving the run along, which either device may do. */
 export type RunCommand =
-  /** Deal a new run, once the last one is over. */
-  | { type: "start" }
+  /** Deal a new run, once the last one is over: today's daily run, if it says so. */
+  | { type: "start"; daily?: boolean }
   /** The next hand, the round's summary, or the next round, whichever comes next. */
   | { type: "advance" }
   | { type: "giveUp" };
 
 function command(room: Room, wanted: RunCommand, now: number, past?: Past | null): void {
   switch (wanted.type) {
-    case "start":
-      return startRun(room, newSeed(), now, past);
+    case "start": {
+      if (wanted.daily !== true) return startRun(room, newSeed(), now, past);
+      const day = today(now);
+      return startRun(room, dailySeed(day), now, past, day);
+    }
     case "advance":
       return advance(room, now);
     case "giveUp":
@@ -293,8 +300,34 @@ function isRunCommand(value: { type?: unknown }): value is RunCommand {
   return RUN_COMMANDS.includes(value.type as string);
 }
 
-/** Spending the purse between rounds, or choosing a perk before the first, which either device may do too. */
-export type ShopCommand = { type: "buy"; upgrade: string } | { type: "charm"; charm: string };
+/** Spending the purse between rounds, or choosing a perk and a tier before the first, which either device may do too. */
+export type ShopCommand =
+  | { type: "buy"; upgrade: string }
+  | { type: "sell"; upgrade: string }
+  | { type: "reroll" }
+  | { type: "charm"; charm: string }
+  | { type: "tier"; tier: number };
+
+const SHOP_COMMANDS = ["buy", "sell", "reroll", "charm", "tier"];
+
+function isShopCommand(value: { type?: unknown }): value is ShopCommand {
+  return SHOP_COMMANDS.includes(value.type as string);
+}
+
+function atShop(room: Room, wanted: ShopCommand): void {
+  switch (wanted.type) {
+    case "buy":
+      return buy(room, wanted.upgrade);
+    case "sell":
+      return sell(room, wanted.upgrade);
+    case "reroll":
+      return rerollShop(room);
+    case "charm":
+      return chooseCharm(room, wanted.charm);
+    case "tier":
+      return chooseTier(room, wanted.tier);
+  }
+}
 
 export type PhoneAction = PlayerAction | RunCommand | ShopCommand | { type: "rename"; name: string } | { type: "leave" };
 
@@ -304,8 +337,7 @@ export async function act(sealed: string | null, action: PhoneAction): Promise<D
     handle,
     (r, at, past) => {
       if (isRunCommand(action)) return command(r, action, at, past);
-      if (action.type === "buy") return buy(r, action.upgrade);
-      if (action.type === "charm") return chooseCharm(r, action.charm);
+      if (isShopCommand(action)) return atShop(r, action);
       if (action.type === "leave") return standUp(r);
       if (action.type === "rename") {
         r.player!.name = playerName(action.name);
@@ -338,11 +370,8 @@ export async function control(sealed: string | null, wanted: TableCommand): Prom
     handle,
     (r, at, past) => {
       if (isRunCommand(wanted)) return command(r, wanted, at, past);
+      if (isShopCommand(wanted)) return atShop(r, wanted);
       switch (wanted.type) {
-        case "buy":
-          return buy(r, wanted.upgrade);
-        case "charm":
-          return chooseCharm(r, wanted.charm);
         case "look":
           return setLook(r, wanted.look, at);
         case "speed": {

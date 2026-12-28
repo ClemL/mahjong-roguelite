@@ -60,6 +60,8 @@ export interface Past {
   handsWon: number;
   /** Missing from a run begun before it was kept. */
   found?: Found;
+  /** The hardest tier open to them. Missing from a run begun before there were any. */
+  tier?: number;
 }
 
 export const NO_PAST: Past = { earned: [], roundsCleared: 0, handsWon: 0 };

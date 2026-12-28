@@ -6,6 +6,7 @@ import { UPGRADES } from "@/game/upgrades";
 import { readProgress, saveRun, validProfile } from "../progress";
 import { type DeviceView, act, control, createTable, joinTable, readTable } from "../runs";
 import { open } from "../seal";
+import { dailySeed, today } from "../daily";
 import { MemoryStore, RedisStore, type TableStore } from "../store";
 
 /**
@@ -167,7 +168,8 @@ describe("playing over the wire", () => {
     await expect(act(phone, { type: "buy", upgrade: "dots" })).rejects.toThrow(/only open between rounds/);
     const { store, id } = behind(table);
     const room = (await store.load(id))!;
-    room.run = { ...room.run!, status: "cleared", purse: 100, offers: ["redDragon", "kong", "dots"] };
+    // Whichever perk was chosen, not the one that takes something off.
+    room.run = { ...room.run!, charm: "reach", status: "cleared", purse: 100, offers: ["redDragon", "kong", "dots"] };
     room.state.phase = "gameOver";
     await store.compareAndSet({ ...room, version: room.version + 1 }, room.version);
     // Pressed on both at once, it is paid for once.
@@ -291,5 +293,46 @@ describe("the player's progress", () => {
   it("belongs to a random id and to nothing else a phone might send", () => {
     expect(validProfile(PROFILE)).toBe(PROFILE);
     for (const bad of ["", "kris", `${PROFILE}x`, "*", 5, null]) expect(validProfile(bad)).toBeNull();
+  });
+});
+
+describe("the daily run", () => {
+  it("turns over at midnight in New York, and is worked out the same way each time without giving itself away", () => {
+    expect(today(Date.UTC(2026, 11, 28, 4, 59))).toBe("2026-12-27");
+    expect(today(Date.UTC(2026, 11, 28, 5, 0))).toBe("2026-12-28");
+    expect(dailySeed("2026-12-28")).toBe(dailySeed("2026-12-28"));
+    expect(dailySeed("2026-12-28")).not.toBe(dailySeed("2026-12-29"));
+    const without = dailySeed("2026-12-28");
+    vi.stubEnv("TABLE_SECRET", "something else");
+    expect(dailySeed("2026-12-28")).not.toBe(without);
+  });
+
+  it("starts from either screen, the same on two tables, and its best is in the player’s progress", async () => {
+    online();
+    const mine = "11111111-7a0c-4b7e-9d3a-3f6f0c6b1a11";
+    const [one, two] = [await seated(mine), await seated(null)];
+    const a = (await act(one.phone, { type: "start", daily: true }))!;
+    const b = await control(two.table, { type: "start", daily: true });
+    expect(a.run!.daily).toBe(today(Date.now()));
+    expect(b.run!.charms).toEqual(a.run!.charms);
+    expect(JSON.stringify(a)).not.toContain(String(dailySeed(a.run!.daily!)));
+    // Begun is tried: giving up after one look at the deal is not a free one.
+    expect((await readProgress(mine)).daily).toMatchObject({ tries: 1 });
+    await act(one.phone, { type: "charm", charm: a.run!.charms[0] });
+    await act(one.phone, { type: "advance" });
+    await act(one.phone, { type: "giveUp" });
+    expect((await readProgress(mine)).daily).toMatchObject({ day: a.run!.daily, tries: 1, roundsCleared: 0 });
+  });
+});
+
+describe("the shop’s commands", () => {
+  it("are taken from either screen, and refused in words", async () => {
+    online();
+    const { table, phone } = await seated(null);
+    await act(phone, { type: "start" });
+    await expect(act(phone, { type: "tier", tier: 1 })).rejects.toThrow("tier before it");
+    await expect(control(table, { type: "reroll" })).rejects.toThrow("between rounds");
+    await expect(control(table, { type: "sell", upgrade: "dots" })).rejects.toThrow("do not have that");
+    expect((await control(table, { type: "tier", tier: 0 })).run!.tier).toBe(0);
   });
 });

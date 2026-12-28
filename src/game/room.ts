@@ -51,6 +51,11 @@ import {
   abandonRun,
   buyRefusal,
   buyUpgrade,
+  reroll,
+  rerollRefusal,
+  sellRefusal,
+  sellUpgrade,
+  tierRefusal,
   beginRounds,
   charmDue,
   charmRefusal,
@@ -66,6 +71,7 @@ import {
   settleRound,
 } from "./run";
 import { OPPONENTS as CAST, type Form, type Sign } from "./opponents";
+import { gemsToDismiss } from "./bosses";
 import { isCharmId } from "./charms";
 import { tableOf } from "./story";
 import { isUpgradeId } from "./upgrades";
@@ -199,6 +205,8 @@ export interface Threat {
   robbing: boolean;
   /** The chips it would cost the player. */
   cost: number;
+  /** The gems it takes to turn it away. Missing from a win held before a boss could ask for more than one. */
+  gems?: number;
 }
 
 export interface Room {
@@ -423,12 +431,17 @@ function isDealt({ run }: Room): boolean {
 }
 
 /** Start a run, dropping whatever run was over. Nothing is dealt until a perk has been chosen for it. */
-export function startRun(room: Room, seed: number, now: number, past?: Past | null): void {
+export function startRun(room: Room, seed: number, now: number, past?: Past | null, daily?: string): void {
   if (!room.player) throw new RoomError("Scan the code with your phone to sit down first");
   if (room.run && isUnderWay(room.run)) {
     throw new RoomError("This run is still going. Give it up first to start another.");
   }
-  room.run = newRun(seed, room.player.profile, now, past);
+  room.run = newRun(seed, room.player.profile, now, past, daily);
+  if (daily) {
+    // The computer's choices are part of what makes it the same run for everybody.
+    room.rngSeed = (seed ^ 0x5bf03635) >>> 0;
+    room.rngCalls = 0;
+  }
   room.achievements = [];
   openShop(room.run, now);
   // Nothing is left on the table of the run before.
@@ -477,22 +490,52 @@ export function advance(room: Room, now: number): void {
 
 /** Choose the run's perk, or think again, until round 1 is dealt. Either screen may. */
 export function chooseCharm(room: Room, id: unknown): void {
+  const run = runInHand(room);
+  if (!isCharmId(id)) throw new RoomError("There is no such perk", 400);
+  const refused = charmRefusal(run, id);
+  if (refused) throw new RoomError(refused);
+  run.charm = id;
+}
+
+/** The run, for something done to it in the shop or before round 1, which takes somebody in the seat. */
+function runInHand(room: Room): Run {
   if (!room.player) throw new RoomError("Scan the code with your phone to carry on");
   if (!room.run) throw new RoomError("Start a run first");
-  if (!isCharmId(id)) throw new RoomError("There is no such perk", 400);
-  const refused = charmRefusal(room.run, id);
+  return room.run;
+}
+
+/** Choose how hard the run is, until round 1 is dealt. */
+export function chooseTier(room: Room, tier: unknown): void {
+  const run = runInHand(room);
+  const refused = tierRefusal(run, tier);
   if (refused) throw new RoomError(refused);
-  room.run.charm = id;
+  run.tier = tier as number;
+}
+
+/** Pay for the shop to put out other upgrades. */
+export function rerollShop(room: Room): void {
+  const run = runInHand(room);
+  const refused = rerollRefusal(run);
+  if (refused) throw new RoomError(refused);
+  reroll(run);
+}
+
+/** Sell an upgrade back to the shop. */
+export function sell(room: Room, id: unknown): void {
+  const run = runInHand(room);
+  if (!isUpgradeId(id)) throw new RoomError("You do not have that", 400);
+  const refused = sellRefusal(run, id);
+  if (refused) throw new RoomError(refused);
+  sellUpgrade(run, id);
 }
 
 /** Buy something from the shop, which either screen may do: the chips are the player's all the same. */
 export function buy(room: Room, id: unknown): void {
-  if (!room.player) throw new RoomError("Scan the code with your phone to carry on");
-  if (!room.run) throw new RoomError("Start a run first");
+  const run = runInHand(room);
   if (!isUpgradeId(id)) throw new RoomError("The shop does not have that", 400);
-  const refused = buyRefusal(room.run, id);
+  const refused = buyRefusal(run, id);
   if (refused) throw new RoomError(refused);
-  buyUpgrade(room.run, id);
+  buyUpgrade(run, id);
 }
 
 /** Give the run up where it stands. The rounds already cleared still count. */
@@ -554,9 +597,9 @@ function askedPlayer(room: Room): boolean {
   return room.claimAnswer?.discard !== room.state.lastDiscard?.tile.id;
 }
 
-/** There is a gem to spend on a win, and a tile in the wall to swap for the one it is on. */
-function canDismiss(room: Room): boolean {
-  return (room.run?.gems ?? 0) > 0 && canSwap(room.state);
+/** There are the gems to turn this seat's win away, and a tile in the wall to swap for the one it is on. */
+function canDismiss(room: Room, seat: Seat): boolean {
+  return (room.run?.gems ?? 0) >= gemsToDismiss(room.state.config, seat) && canSwap(room.state);
 }
 
 /** The table once a computer has been let win on what it is waiting to win on. */
@@ -576,6 +619,7 @@ function threatOf(state: GameState, seat: Seat, faan: number): Threat {
     from: thrown?.from ?? null,
     robbing: thrown !== null && state.robbingKongTile !== null,
     cost: Math.max(0, state.scores[PLAYER_SEAT] - settled.scores[PLAYER_SEAT]),
+    gems: gemsToDismiss(state.config, seat),
   };
 }
 
@@ -584,8 +628,8 @@ function answerThreat(room: Room, dismiss: boolean, now: number): void {
   const { threat } = room;
   if (!threat) throw new RoomError("Nobody is about to win");
   if (dismiss) {
-    if (!canDismiss(room)) throw new RoomError("You have no gem to spend");
-    room.run!.gems! -= 1;
+    if (!canDismiss(room, threat.seat)) throw new RoomError("You do not have the gems for that");
+    room.run!.gems! -= gemsToDismiss(room.state.config, threat.seat);
     room.state = dismissWin(room.state, threat.seat, PLAYER_SEAT);
   } else {
     room.state = letWin(room.state, threat.seat);
@@ -758,7 +802,7 @@ function step(room: Room, now: number): boolean {
       } else {
         const choice = strategy.chooseClaim(state, turn.seat, turn.options, rng);
         // Once somebody has won on the tile, a table that pays every winner has nothing left to turn away.
-        if (choice?.type === "win" && canDismiss(room) && !state.claimedWins?.length) {
+        if (choice?.type === "win" && canDismiss(room, turn.seat) && !state.claimedWins?.length) {
           room.threat = threatOf(state, turn.seat, choice.score!.scoredFaan);
           changed = true;
           break;
@@ -785,7 +829,7 @@ function step(room: Room, now: number): boolean {
     const due = room.lastStepAt + pace;
     if (now < due) break;
     const winning = selfDrawScore(state, state.turn);
-    if (winning && canDismiss(room)) {
+    if (winning && canDismiss(room, state.turn)) {
       room.threat = threatOf(state, state.turn, winning.scoredFaan);
       room.lastStepAt = due;
       changed = true;

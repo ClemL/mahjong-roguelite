@@ -4,6 +4,9 @@
  * panel so nothing is hidden behind the scoreboard.
  */
 
+import type { BossRuleId } from "./bosses";
+import type { Seat } from "./tiles";
+
 export interface FaanTable {
   allChows: number;
   allPungs: number;
@@ -97,6 +100,8 @@ export interface RuleConfig {
    * are set aside unseen for the hand. Missing, the whole wall is played.
    */
   miniWall?: number;
+  /** Who at this table is the boss, and the rule that bends for them. Missing in every round but a story's last. */
+  boss?: { seat: Seat; rule: BossRuleId };
   /**
    * 現打 / sacred discard: a player may not win off a discard (or a robbed
    * kong) of a tile they have thrown themselves this hand. Self-draw is still
