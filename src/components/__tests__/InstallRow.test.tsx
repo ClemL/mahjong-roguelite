@@ -54,7 +54,23 @@ describe("InstallRow", () => {
     const { unmount } = render(<InstallRow device="phone" />);
     expect(screen.queryByRole("group", { name: "Install as an app" })).toBeNull();
     unmount();
+    const start = render(<InstallRow device="device" offer />);
+    expect(screen.queryByRole("group", { name: "Install as an app" })).toBeNull();
+    start.unmount();
     render(<InstallRow device="tablet" />);
     expect(screen.getByRole("group", { name: "Install as an app" })).toBeTruthy();
+  });
+
+  it("offers itself on the way in, until it is the app that is running", () => {
+    vi.restoreAllMocks();
+    const { unmount } = render(<InstallRow device="device" offer />);
+    offer("accepted");
+    expect(screen.getByRole("group", { name: "Install as an app" }).textContent).toContain("this device's home screen");
+    unmount();
+    const before = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("standalone") })) as unknown as typeof window.matchMedia;
+    render(<InstallRow device="device" offer />);
+    expect(screen.queryByRole("group", { name: "Install as an app" })).toBeNull();
+    window.matchMedia = before;
   });
 });

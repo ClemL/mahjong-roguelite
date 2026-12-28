@@ -585,6 +585,13 @@
   color: var(--ink-dim);
 }
 
+/* On the way in to a game, set off from what is there to be pressed first. */
+.install-offer {
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+}
+
 /* As tall as a finger needs, around a track as thin as it looks. */
 .slider {
   grid-column: 1 / -1;

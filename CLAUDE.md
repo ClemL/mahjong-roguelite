@@ -233,8 +233,8 @@ public/updates.txt Changelog, oldest first
   `data-text` on `<html>` before first paint, and `text-size.css` turns it into `--text-scale`. Write a new
   font size as `calc(14px * var(--text-scale, 1))` (or wrap a `clamp()` the same way); a bare px size ignores the
   setting. Tile glyphs, sized from `--tile-*`, stay out of it, since the table is laid out around the tiles.
-* **Installing as an app** is the "Install as an app" row on the tablet's This tablet card and the phone's On
-  this phone group (`src/components/InstallRow.tsx`, `src/components/install.ts`). Chrome fires
+* **Installing as an app** is the "Install as an app" row on the start page, the phone's Sit down page, the tablet's This
+  tablet card and the phone's On this phone group (`src/components/InstallRow.tsx`, `src/components/install.ts`). Chrome fires
   `beforeinstallprompt` before React mounts, so `INSTALL_CAPTURE_SCRIPT` in the layout's `<head>` keeps the event;
   without it only the written steps show. Not offered on an iPhone in the player's hand: the installed app keeps its storage apart from Safari's
   and cannot open a scanned code, so it could never sit down.

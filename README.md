@@ -488,7 +488,8 @@ There is no upright layout: a device held upright turns its page on its side.
   *Discard* / *Keep*; the second throws it.
 - **Both pick up where they were.** Reloading, or coming back through the start
   page, returns each device to its table or its hand.
-- **Installable**, except on an iPhone used as the hand: an installed app there
+- **Installable**, from the start page, as the phone sits down, or in either
+  device's settings, except on an iPhone used as the hand: an installed app there
   keeps its storage apart from Safari's and cannot open a scanned code.
 
 ### One screen

@@ -11,6 +11,7 @@ import { SUIT_PALETTES, THEMES, TILE_BACKS, TILE_BODIES, TILE_STYLES } from "@/g
 import type { TileCode } from "@/game/tiles";
 import { Choice } from "./Choice";
 import { CodexButton } from "./Codex";
+import { InstallRow } from "./InstallRow";
 import { TileReference } from "./TileReference";
 import { TileBack, TileFace } from "./TileView";
 import { FilmDialog } from "./FilmPlayer";
@@ -144,6 +145,8 @@ export function StartPage() {
           </button>
           <CodexButton className="bench__film" found={progress?.past.found} />
         </div>
+
+        <InstallRow device="device" offer />
 
         <BuildFooter />
       </section>
