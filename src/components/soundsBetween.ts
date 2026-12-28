@@ -4,9 +4,12 @@
  */
 import { PLAYER_SEAT, type RoomView } from "@/game/room";
 import type { SoundName } from "@/game/sound";
+import { arrivalMs, arrivalsOf } from "./arrivals";
 import { type EffectKind, effectsBetween } from "./effects";
-import { paysAt, upgradeOf } from "./Emblem";
+import { emblemOf, paysAt } from "./Emblem";
 import { signatureMoment } from "./moments";
+import { wallIsLow } from "./moods";
+import { runEnding } from "./RunEnding";
 import { perkAtShop } from "./Shop";
 import { winnersOf } from "./TableResult";
 
@@ -65,7 +68,7 @@ export function soundsBetween(before: RoomView, view: RoomView): Cue[] {
 
   if ((main === "win" || main === "flourish") && view.result) {
     const mine = winnersOf(view.result).find((w) => w.winner === PLAYER_SEAT)?.score?.patterns ?? [];
-    const rows = mine.flatMap((p, row) => (upgradeOf(p.key) ? [row] : []));
+    const rows = mine.flatMap((p, row) => (emblemOf(p.key) ? [row] : []));
     // Each with its line of the breakdown lighting up, whatever else is sounding.
     rows.forEach((row, step) => cues.push({ name: "pays", at: paysAt(row), step }));
     if (rows.length > 0) next = Math.max(next, paysAt(rows.at(-1)!) + 300);
@@ -80,8 +83,19 @@ export function soundsBetween(before: RoomView, view: RoomView): Cue[] {
     };
     if (run.charm && run.charm !== was.charm) then("perk");
     if (run.upgrades.length > was.upgrades.length) then("buy");
+    if (run.upgrades.length < was.upgrades.length) then("sell");
+    if (run.rerollCost !== null && was.rerollCost !== null && run.rerollCost > was.rerollCost) then("reroll");
+    if (runEnding(run) && !runEnding(was)) then(runEnding(run) === "won" ? "triumph" : "curtain");
     if (was.status !== run.status && perkAtShop(run)) then("shop");
     for (const { emblem } of effectsBetween(before, view, () => "")) then(SOUND_OF[emblem]);
+    if (view.gameId !== before.gameId) {
+      // Each as it comes on: the table shows them one after another from the moment the round is dealt.
+      let at = 0;
+      for (const arrival of arrivalsOf(run)) {
+        cues.push({ name: arrival.boss ? "boss" : "rebuilt", at: at + 150 });
+        at += arrivalMs(arrival);
+      }
+    } else if (wallIsLow(view) && !wallIsLow(before) && view.handNumber === before.handNumber) then("low");
   }
   return cues;
 }

@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { Past } from "@/game/achievements";
-import { type ProgressTotals, type RunSummary, pastOf, totals } from "@/game/run";
+import { type DailyBest, type ProgressTotals, type RunSummary, dailyBest, pastOf, totals } from "@/game/run";
+import { today } from "./daily";
 import { command, regularCreds } from "./redis";
 
 /**
@@ -58,6 +59,8 @@ export interface Progress {
   past: Past;
   /** The latest runs, newest first. */
   recent: RunSummary[];
+  /** How today's daily run has gone, or null before it has been tried. */
+  daily: DailyBest | null;
   /** False when nothing keeps it past this server's restart. */
   kept: boolean;
 }
@@ -74,7 +77,7 @@ async function readRuns(profile: string): Promise<RunSummary[]> {
 
 export async function readProgress(profile: string): Promise<Progress> {
   const runs = await readRuns(profile);
-  return { totals: totals(runs), past: pastOf(runs), recent: runs.slice(0, RECENT_RUNS), kept: progressIsKept() };
+  return { totals: totals(runs), past: pastOf(runs), recent: runs.slice(0, RECENT_RUNS), daily: dailyBest(runs, today(Date.now())), kept: progressIsKept() };
 }
 
 /** What a player brings to a new run. */

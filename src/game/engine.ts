@@ -42,6 +42,7 @@ import {
   sevenPairsInPlay,
   roundsInGame,
 } from "./rules";
+import { bossHas, bossValue, gemsToDismiss } from "./bosses";
 import type { CharmId } from "./charms";
 import { type Rng, createRng, shuffle } from "./rng";
 import type { UpgradeId } from "./upgrades";
@@ -295,8 +296,22 @@ function replaceFlowers(state: GameState, seat: Seat): boolean {
 }
 
 /** Everything a player has face up in front of them: sets and flowers. What they threw is the table's. */
-function faceUp(p: PlayerState): number {
+function faceUp(p: Pick<PlayerState, "melds" | "flowers">): number {
   return p.flowers.length + p.melds.reduce((n, m) => n + m.tiles.length, 0);
+}
+
+/**
+ * Whoever would be knocked out if the wall ran out now: the computer player
+ * with the most face up, or every one of them level at the top.
+ */
+export function atRisk(
+  players: readonly Pick<PlayerState, "seat" | "out" | "melds" | "flowers">[],
+  player: Seat,
+  config: Pick<RuleConfig, "boss">,
+): Seat[] {
+  const sitting = players.filter((p) => !p.out && p.seat !== player && !bossHas(config, p.seat, "crown"));
+  const most = Math.max(0, ...sitting.map(faceUp));
+  return sitting.filter((p) => faceUp(p) === most).map((p) => p.seat);
 }
 
 /** The next seat round the table that is still in the hand. */
@@ -313,7 +328,7 @@ function knockOut(state: GameState): boolean {
   while (liveTiles(state) === 0) {
     const playing = state.players.filter((p) => !p.out);
     const order = (p: PlayerState) => nextSeat(p.seat, -state.turn - 1);
-    const [gone] = playing.filter((p) => !p.isHuman).sort((a, b) => faceUp(b) - faceUp(a) || order(a) - order(b));
+    const [gone] = playing.filter((p) => !p.isHuman && !bossHas(state.config, p.seat, "crown")).sort((a, b) => faceUp(b) - faceUp(a) || order(a) - order(b));
     if (!gone || playing.length === 1) return false;
     const shown = faceUp(gone);
     const rng = createRng((state.rngSeed ^ Math.imul(state.logSeq + 1, 0x9e3779b9)) >>> 0);
@@ -743,8 +758,9 @@ function swapHeld(state: GameState, seat: Seat, tile: Tile): void {
 export function dismissWin(previous: GameState, denied: Seat, by: Seat): GameState {
   if (!canSwap(previous)) return previous;
   const state = clone(previous);
+  const gems = gemsToDismiss(state.config, denied);
   const said = (code: TileCode) =>
-    `${windName(by, state.dealer)} spends a gem: ${windName(denied, state.dealer)} does not win on ${tileName(code)}`;
+    `${windName(by, state.dealer)} spends ${gems === 1 ? "a gem" : `${gems} gems`}: ${windName(denied, state.dealer)} does not win on ${tileName(code)}`;
   if (state.phase === "action" && state.turn === denied && state.lastDiscard === null) {
     const drawn = player(state, denied).hand.find((t) => t.id === state.drawnTileId);
     if (!drawn) return previous;
@@ -1266,7 +1282,7 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
       knockedOut: state.players.filter((p) => p.out).length,
       config: state.config,
     });
-    if (score) wins.push({ winner: seat, score });
+    if (score) wins.push({ winner: seat, score: { ...score, value: bossValue(state.config, seat, score.value) } });
   }
 
   // Out of wherever the tile sits: the discarder's pond, or the declarer's
@@ -1325,11 +1341,12 @@ function settleWin(
   state: GameState,
   winner: Seat,
   from: Seat | null,
-  score: ScoreResult,
+  scored: ScoreResult,
   selfDrawn: boolean,
 ): void {
   const payments = [0, 0, 0, 0];
-  const value = score.value;
+  const value = bossValue(state.config, winner, scored.value);
+  const score = { ...scored, value };
   const liable = selfDrawn && liabilityInPlay(state.config) ? liableSeat(player(state, winner).melds) : null;
   if (liable !== null && liable !== winner) {
     payments[liable] -= value * 3;

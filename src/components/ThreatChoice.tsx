@@ -26,15 +26,16 @@ export function ThreatChoice({
   busy: boolean;
   onAnswer: (dismiss: boolean) => void;
 }) {
+  const cost = threat.gems ?? 1;
   return (
-    <div className="claims threat" role="group" aria-label="Spend a gem on this win?">
+    <div className="claims threat" role="group" aria-label={cost === 1 ? "Spend a gem on this win?" : `Spend ${cost} gems on this win?`}>
       <button type="button" className="claim threat__dismiss" disabled={busy} onClick={() => onAnswer(true)}>
-        <span className="claim__label">◆ Turn it away</span>
+        <span className="claim__label">{"◆".repeat(cost)} Turn it away</span>
         <span className="threat__swap">
           <TileFace code={threat.tile} size="sm" />
           <span>
             back to the wall
-            <br />1 of your {gems} {gems === 1 ? "gem" : "gems"}
+            <br />{cost} of your {gems} {gems === 1 ? "gem" : "gems"}
           </span>
         </span>
       </button>

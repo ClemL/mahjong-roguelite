@@ -152,6 +152,14 @@ export function priceOf(id: UpgradeId, discount = 0): number {
   return Math.round((UPGRADES[id].price * (100 - discount)) / 100);
 }
 
+/** What the shop gives for one that is sold back: half of what it charges, or buying and selling would pay. */
+export function salePrice(id: UpgradeId, discount = 0): number {
+  return Math.floor(priceOf(id, discount) / 2);
+}
+
+/** What putting out other upgrades costs, for each time it has been done at this shop already. */
+export const REROLL_CHIPS = 10;
+
 /** The chance, in percent, of each rarity for a place in the shop, with this much luck. */
 export function rarityOdds(luck: number): Record<Rarity, number> {
   const rare = 15 + 5 * luck;
@@ -163,18 +171,25 @@ export function rarityOdds(luck: number): Record<Rarity, number> {
  * What the shop has after a round: drawn from the run's seed, and never
  * something already owned. The first is always a common one while there are
  * any, so that there is something the chips of a single round can buy.
+ * `rerolls` is how often the player has paid to see others, and `shown` what
+ * was out before, which does not come straight back while there is anything else.
  */
 export function drawOffers(
   seed: number,
   round: number,
   owned: readonly UpgradeId[],
   { luck, offers: extra }: Pick<Perks, "luck" | "offers"> = NO_PERKS,
+  rerolls = 0,
+  shown: readonly UpgradeId[] = [],
 ): UpgradeId[] {
-  const rng = createRng((seed ^ Math.imul(round, 0xc2b2ae35)) >>> 0);
+  const rng = createRng((seed ^ Math.imul(round, 0xc2b2ae35) ^ Math.imul(rerolls, 0x27d4eb2f)) >>> 0);
   const odds = rarityOdds(luck);
-  const left = UPGRADE_IDS.filter((id) => !owned.includes(id));
+  const places = SHOP_OFFERS + extra;
+  const free = UPGRADE_IDS.filter((id) => !owned.includes(id));
+  const others = free.filter((id) => !shown.includes(id));
+  const left = others.length >= places ? others : free;
   const offers: UpgradeId[] = [];
-  while (offers.length < SHOP_OFFERS + extra && left.length > 0) {
+  while (offers.length < places && left.length > 0) {
     const roll = rng.next() * 100;
     const wanted: Rarity =
       offers.length === 0 || roll >= odds.rare + odds.legendary ? "common" : roll < odds.legendary ? "legendary" : "rare";

@@ -15,6 +15,9 @@
  *
  * Every round also brings gems, each of which turns a computer's win away.
  *
+ * How hard it is, its tier, is chosen beside the perk. A daily run has neither
+ * tiers nor anything from achievements, so that everybody's is the same one.
+ *
  * The chips a cleared round is finished with go into the player's purse, to be
  * spent in the shop that is open until the next round is dealt. What it sells
  * lasts as long as the run.
@@ -36,10 +39,12 @@ import { type Objective, type ObjectiveProgress, STEPS, drawObjectives, measure,
 import { SIGNS } from "./opponents";
 import { type ParlorView, drawTalk, openingTalk, rebuiltBy } from "./parlor";
 import { NO_PERKS, type Perks } from "./perks";
-import { type Chapter, STORY_ROUNDS, chapterOf, tableOf } from "./story";
-import { DEFAULT_RULES, GEMS_PER_ROUND, MINI_WALL, STARTING_CHIPS, limitFaanFor } from "./rules";
+import { type Chapter, STORY_ROUNDS, chapterOf, storyOf, tableOf } from "./story";
+import { type BossRuleId, ECLIPSE_TILES, bossRuleOf } from "./bosses";
+import { HARD_BOTS_FROM, HARD_BOT_FAAN, LAST_TIER, TIERS, gemsPerRound, markupAt } from "./tiers";
+import { DEFAULT_RULES, MINI_WALL, STARTING_CHIPS, limitFaanFor } from "./rules";
 import { type Seat, WINDS } from "./tiles";
-import { UPGRADE_IDS, type UpgradeId, drawOffers, priceOf } from "./upgrades";
+import { REROLL_CHIPS, UPGRADE_IDS, type UpgradeId, drawOffers, priceOf, salePrice } from "./upgrades";
 
 /** Clearing this many rounds, a whole story, wins the run. It can be carried on past that for as long as it lasts. */
 export const ROUNDS_TO_WIN = STORY_ROUNDS;
@@ -105,6 +110,14 @@ export interface Run {
   charms?: CharmId[];
   /** The one the player chose. */
   charm?: CharmId | null;
+  /** How hard it is, from 0. Missing from runs begun before there was a choice. */
+  tier?: number;
+  /** The day it is the daily run of, as 2026-12-28. Missing from any other. */
+  daily?: string;
+  /** How often the shop that is open has been asked for other upgrades. */
+  rerolls?: number;
+  /** What has been sold back. It is still something the player has come across. */
+  sold?: UpgradeId[];
 }
 
 /** The run as its screens see it. */
@@ -140,6 +153,14 @@ export interface RunView {
   /** The perks to choose from, while there is still time to. */
   charms: CharmId[];
   charm: CharmId | null;
+  tier: number;
+  /** The hardest tier that may be chosen, while there is still time to; null when there is nothing to choose. */
+  tierOpen: number | null;
+  daily: string | null;
+  /** What other upgrades would cost to see, while the shop is open. */
+  rerollCost: number | null;
+  /** The rule the boss bends: known in the last round of the story, and in the shop before it. */
+  boss: BossRuleId | null;
 }
 
 function mix(seed: number, n: number): number {
@@ -148,8 +169,9 @@ function mix(seed: number, n: number): number {
   return (x ^ (x >>> 13)) >>> 0;
 }
 
-export function newRun(seed: number, profile: string | null, now: number, past?: Past | null): Run {
-  const perks = perksOf(past?.earned ?? []);
+/** `daily` is the day this is the daily run of, which is played without anything achievements unlocked. */
+export function newRun(seed: number, profile: string | null, now: number, past?: Past | null, daily?: string): Run {
+  const perks = daily ? NO_PERKS : perksOf(past?.earned ?? []);
   return {
     id: `${now.toString(36)}-${mix(seed, 0x7f).toString(36)}`,
     seed,
@@ -168,14 +190,32 @@ export function newRun(seed: number, profile: string | null, now: number, past?:
     gems: 0,
     charms: drawCharms(seed),
     charm: null,
+    tier: 0,
+    ...(daily ? { daily } : {}),
   };
 }
 
+/** The boss's own rule, in the one round there is one. */
+function bossOf(run: Pick<Run, "seed" | "round">): BossRuleId | null {
+  return run.round === STORY_ROUNDS ? bossRuleOf(storyOf(run.seed)) : null;
+}
+
+/** The boss is always the last of the three to sit down. */
+const BOSS_SEAT: Seat = 3;
+
 /** The first hand of the round the run is on, dealt with the player as East. The round wind follows the round. */
 export function createRound(run: Run, seat: Seat): GameState {
+  const rule = bossOf(run);
   return createGame({
     seed: mix(run.seed, run.round),
-    config: { ...DEFAULT_RULES, rounds: 1, limitFaan: limitFaanFor(run.round), miniWall: MINI_WALL },
+    config: {
+      ...DEFAULT_RULES,
+      rounds: 1,
+      limitFaan: limitFaanFor(run.round),
+      miniWall: MINI_WALL - (rule === "eclipse" ? ECLIPSE_TILES : 0),
+      ...((run.tier ?? 0) >= LAST_TIER && run.round >= HARD_BOTS_FROM ? { botMinFaan: HARD_BOT_FAAN } : {}),
+      ...(rule ? { boss: { seat: BOSS_SEAT, rule } } : {}),
+    },
     humanSeat: seat,
     upgrades: run.upgrades,
     charm: run.charm,
@@ -234,16 +274,19 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
   if (run.charm === "envelope") run.purse += ENVELOPE_CHIPS;
   if (run.charm === "cutter") run.purse += CUTTER_CHIPS * (run.gems ?? 0);
   run.shopOpenedAt = now;
+  run.rerolls = 0;
   run.offers = drawOffers(run.seed, run.round, run.upgrades, shopTerms(run));
 }
 
 /**
- * What the shop does for this run: what achievements unlocked, and the perk
- * where it is one for the shop. Not in the shop before round 1, where a perk
- * can still be changed once something has been bought with its help.
+ * What the shop does for this run: what achievements unlocked, what the tier
+ * puts on, and the perk where it is one for the shop. Neither of the last two
+ * in the shop before round 1, where both can still be changed once something
+ * has been bought.
  */
-export function shopTerms({ perks = NO_PERKS, charm, status }: Pick<Run, "perks" | "charm" | "status">): Perks {
-  if (status === "opening") return perks;
+export function shopTerms({ perks: given = NO_PERKS, charm, status, tier = 0 }: Pick<Run, "perks" | "charm" | "status" | "tier">): Perks {
+  if (status === "opening") return given;
+  const perks = { ...given, discount: given.discount - markupAt(tier) };
   if (charm === "haggler") return { ...perks, discount: perks.discount + HAGGLER_OFF };
   if (charm === "eye") return { ...perks, luck: perks.luck + EYE_LUCK, offers: perks.offers + 1 };
   return perks;
@@ -282,13 +325,26 @@ export function charmRefusal(run: Pick<Run, "status" | "charms">, id: CharmId): 
   return run.charms?.includes(id) ? null : "That perk is not one of the three";
 }
 
+/** The hardest tier this player may choose: the one after the hardest they have won. */
+function tierOpenTo(run: Pick<Run, "past" | "daily">): number {
+  return run.daily ? 0 : Math.min(LAST_TIER, run.past?.tier ?? 0);
+}
+
+/** Why this tier cannot be chosen, or null if it can. As with a perk, it can be changed until round 1 is dealt. */
+export function tierRefusal(run: Pick<Run, "status" | "past" | "daily">, tier: unknown): string | null {
+  if (run.status !== "opening") return "How hard a run is, is chosen before round 1";
+  if (run.daily) return "The daily run is the same for everybody";
+  if (!Number.isInteger(tier) || !TIERS[tier as number]) return "There is no such tier";
+  return (tier as number) > tierOpenTo(run) ? "Win a run at the tier before it first" : null;
+}
+
 /** A perk is still to be chosen before round 1 can be dealt. */
 export function charmDue(run: Pick<Run, "status" | "charms" | "charm">): boolean {
   return run.status === "opening" && Boolean(run.charms?.length) && !run.charm;
 }
 
 function giveGems(run: Run): void {
-  run.gems = (run.gems ?? 0) + GEMS_PER_ROUND + (run.charm === "jewel" ? JEWEL_GEMS : 0);
+  run.gems = (run.gems ?? 0) + gemsPerRound(run.tier ?? 0) + (run.charm === "jewel" ? JEWEL_GEMS : 0);
 }
 
 /** Put the perks and the opening shop away, for round 1 to be dealt. */
@@ -299,7 +355,7 @@ export function beginRounds(run: Run): void {
 }
 
 /** Why this upgrade cannot be bought right now, or null if it can. */
-export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse" | "perks" | "charm">, id: UpgradeId): string | null {
+export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "purse" | "perks" | "charm" | "tier">, id: UpgradeId): string | null {
   if (!shopIsOpen(run)) return "The shop is only open between rounds";
   if (run.upgrades.includes(id)) return "You already have that";
   if (!run.offers.includes(id)) return "The shop does not have that";
@@ -310,6 +366,37 @@ export function buyRefusal(run: Pick<Run, "status" | "offers" | "upgrades" | "pu
 export function buyUpgrade(run: Run, id: UpgradeId): void {
   run.purse -= priceOf(id, shopTerms(run).discount);
   run.upgrades = [...run.upgrades, id];
+}
+
+/** What seeing other upgrades costs now, or null with no shop to see them in. Dearer each time at the same shop. */
+export function rerollCost(run: Pick<Run, "status" | "offers" | "rerolls">): number | null {
+  return shopIsOpen(run) && run.offers.length > 0 ? REROLL_CHIPS * ((run.rerolls ?? 0) + 1) : null;
+}
+
+export function rerollRefusal(run: Run): string | null {
+  const cost = rerollCost(run);
+  if (cost === null) return "The shop is only open between rounds";
+  return run.purse < cost ? "You do not have enough chips for that" : null;
+}
+
+/** Pay to have the shop put out others. What was bought at it stays bought. */
+export function reroll(run: Run): void {
+  run.purse -= rerollCost(run)!;
+  run.rerolls = (run.rerolls ?? 0) + 1;
+  // Before round 1 it is round 0's stock, as `openShop` has it.
+  const round = run.status === "opening" ? 0 : run.round;
+  run.offers = drawOffers(run.seed, round, run.upgrades, shopTerms(run), run.rerolls, run.offers);
+}
+
+export function sellRefusal(run: Pick<Run, "status" | "upgrades">, id: UpgradeId): string | null {
+  if (!shopIsOpen(run)) return "The shop is only open between rounds";
+  return run.upgrades.includes(id) ? null : "You do not have that";
+}
+
+export function sellUpgrade(run: Run, id: UpgradeId): void {
+  run.purse += salePrice(id, shopTerms(run).discount);
+  run.upgrades = run.upgrades.filter((u) => u !== id);
+  run.sold = [...new Set([...(run.sold ?? []), id])];
 }
 
 export function nextRound(run: Run): void {
@@ -358,6 +445,11 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     gems: run.gems ?? 0,
     charms: run.status === "opening" ? (run.charms ?? []) : [],
     charm: run.charm ?? null,
+    tier: run.tier ?? 0,
+    tierOpen: run.status === "opening" && !run.daily ? tierOpenTo(run) : null,
+    daily: run.daily ?? null,
+    rerollCost: rerollCost(run),
+    boss: bossOf({ seed: run.seed, round: run.round + (run.status === "cleared" ? 1 : 0) }),
   };
 }
 
@@ -366,7 +458,7 @@ function foundIn(run: Run): Found {
   // The opening shop comes before anybody sits down, even if the run is given up there.
   const seated = run.status === "opening" || (run.status === "abandoned" && run.rounds.length === 0) ? 0 : run.round;
   const tables = Array.from({ length: seated }, (_, i) => tableOf({ ...run, round: i + 1 }));
-  return allFound([{ met: tables.flatMap((table) => table.map((r) => r.sign)), bought: run.upgrades }]);
+  return allFound([{ met: tables.flatMap((table) => table.map((r) => r.sign)), bought: [...run.upgrades, ...(run.sold ?? [])] }]);
 }
 
 /** Each of them once, in the order the codex lists them, so the same finds always read the same. */
@@ -393,6 +485,10 @@ export interface RunSummary {
   achievements?: AchievementId[];
   /** Who was met and what was bought in it. Missing from runs saved before the codex asked. */
   found?: Found;
+  /** How hard it was. Missing from the easiest, and from runs saved before there was a choice. */
+  tier?: number;
+  /** The day it was the daily run of. */
+  daily?: string;
 }
 
 export function summarize(run: Run, achievements: AchievementId[] = []): RunSummary {
@@ -409,6 +505,8 @@ export function summarize(run: Run, achievements: AchievementId[] = []): RunSumm
     bestFaan: Math.max(0, ...run.rounds.map((r) => r.bestFaan)),
     achievements,
     found: foundIn(run),
+    ...(run.tier ? { tier: run.tier } : {}),
+    ...(run.daily ? { daily: run.daily } : {}),
   };
 }
 
@@ -423,6 +521,30 @@ export interface ProgressTotals {
   handsPlayed: number;
   handsWon: number;
   bestFaan: number;
+  /** The hardest tier a run has been won at, or null before one has. */
+  hardestWon: number | null;
+}
+
+/** The hardest tier these runs won, or -1 for none. */
+const hardestWon = (runs: readonly RunSummary[]) =>
+  runs.reduce((n, r) => (r.outcome === "won" ? Math.max(n, r.tier ?? 0) : n), -1);
+
+/** How a player has done at the daily run of one day. */
+export interface DailyBest {
+  day: string;
+  tries: number;
+  roundsCleared: number;
+  objectivesMet: number;
+  won: boolean;
+}
+
+/** The best of a day's tries: by rounds cleared, then by objectives met on the way. Null before the first. */
+export function dailyBest(runs: readonly RunSummary[], day: string): DailyBest | null {
+  const tries = runs.filter((r) => r.daily === day);
+  const [best] = [...tries].sort((a, b) => b.roundsCleared - a.roundsCleared || b.objectivesMet - a.objectivesMet);
+  return best
+    ? { day, tries: tries.length, roundsCleared: best.roundsCleared, objectivesMet: best.objectivesMet, won: best.outcome === "won" }
+    : null;
 }
 
 export function totals(runs: readonly RunSummary[]): ProgressTotals {
@@ -437,6 +559,7 @@ export function totals(runs: readonly RunSummary[]): ProgressTotals {
     handsPlayed: sum((r) => r.handsPlayed),
     handsWon: sum((r) => r.handsWon),
     bestFaan: most((r) => r.bestFaan),
+    hardestWon: hardestWon(runs) < 0 ? null : hardestWon(runs),
   };
 }
 
@@ -461,5 +584,6 @@ export function pastOf(runs: readonly RunSummary[]): Past {
     ...counts,
     earned: ACHIEVEMENTS.filter(({ id, goal }) => earned.has(id) || (goal && counts[goal.count] >= goal.of)).map((a) => a.id),
     found: allFound(runs.map((run) => run.found)),
+    tier: Math.min(LAST_TIER, hardestWon(runs) + 1),
   };
 }

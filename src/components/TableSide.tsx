@@ -12,6 +12,8 @@ import { SIDE_PANES, type SidePane, type TabletDisplay, useFoldedPanes, useHidde
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { MetCount, ObjectiveList, RoundWon, RunTrack } from "./Objectives";
+import { BossNote } from "./RunKinds";
+import { wallIsLow } from "./moods";
 import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
@@ -143,7 +145,7 @@ function RoundCard({ view, controls }: { view: RoomView; controls: PaneControls 
             {roundName(view.roundWind)} wind · {name(view.dealer)} deals, {deal} of {DEALERSHIPS}
           </span>
           <span className="side__now">
-            {view.wallCount} tiles left · <strong>{doing}</strong>
+            <span className={wallIsLow(view) ? "wall-low" : undefined}>{view.wallCount} tiles left</span> · <strong>{doing}</strong>
           </span>
         </span>
       </div>
@@ -174,6 +176,7 @@ function ObjectivesCard({ view, controls }: { view: RoomView; controls: PaneCont
         <RunTrack run={view.run} />
         <MetCount run={view.run} />
       </div>
+      <BossNote run={view.run} />
       <RoundWon run={view.run} />
       <ObjectiveList objectives={view.run.objectives} />
       <UpgradeList run={view.run} />

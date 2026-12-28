@@ -72,7 +72,7 @@ describe("what just happened, for the screen to show", () => {
     const inShop: CharmId[] = ["envelope", "haggler", "eye", "cutter"];
     expect([...cases.map(([id]) => id), ...inShop].sort()).toEqual([...CHARM_IDS].sort());
     for (const charm of inShop) {
-      const { container, unmount } = render(<Shop busy={false} onBuy={() => {}} run={{ ...view(charm).run!, status: "cleared", offers: ["pearl", "kong"] }} />);
+      const { container, unmount } = render(<Shop busy={false} onShop={() => {}} run={{ ...view(charm).run!, status: "cleared", offers: ["pearl", "kong"] }} />);
       expect(container.querySelector(`.shop__perk [data-emblem="${charm}"]`), charm).toBeTruthy();
       expect(container.querySelector(".shop__perk")!.textContent).toContain(CHARMS[charm].name);
       unmount();

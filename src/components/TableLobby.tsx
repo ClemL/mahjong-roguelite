@@ -21,6 +21,7 @@ import { CharmPick } from "./Charms";
 import { Shop } from "./Shop";
 import { SkipLink, SkipTarget } from "./SkipLink";
 import { TableSettings } from "./TableSettings";
+import { DAILY_ABOUT, TierPick } from "./RunKinds";
 import { TutorialButton } from "./Tutorial";
 
 /** The address the phone opens: the ticket goes in the fragment, which is never sent to a server. */
@@ -129,7 +130,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
         <SkipTarget />
         {run ? (
           <>
-            <h1 className="gather__title">Before round 1</h1>
+            <h1 className="gather__title">{run.daily ? "The daily run, before round 1" : "Before round 1"}</h1>
             {run.perks.chips > 0 ? <p className="gather__given">{givenLine(run)}</p> : null}
             {alone ? (
               <p className="gather__given">
@@ -142,10 +143,11 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
                   busy={api.busy || !view.seated}
                   onChoose={(charm) => void api.control({ type: "charm", charm })}
                 />
+                <TierPick run={run} busy={api.busy || !view.seated} onChoose={(tier) => void api.control({ type: "tier", tier })} />
                 <Shop
                   run={run}
                   busy={api.busy || !view.seated}
-                  onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
+                  onShop={(command) => void api.control(command)}
                 />
               </>
             )}
@@ -174,6 +176,17 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
               Change phone
             </button>
           ) : null}
+          {run ? null : (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              title={DAILY_ABOUT}
+              disabled={api.busy || !view.seated}
+              onClick={() => void api.control({ type: "start", daily: true })}
+            >
+              Daily run
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--primary btn--deal"

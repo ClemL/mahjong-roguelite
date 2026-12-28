@@ -240,7 +240,7 @@ describe("progress over many runs", () => {
       objectivesMet: 12,
       handsPlayed: 29,
       handsWon: 8,
-      bestFaan: 6,
+      hardestWon: 0, bestFaan: 6,
     });
     expect(totals([])).toMatchObject({ runs: 0, bestRound: 0, bestFaan: 0 });
   });
@@ -304,8 +304,8 @@ describe("what achievements give a run", () => {
   it("counts what older runs show they did, though nothing was kept of it then", () => {
     const base = summarize(newRun(1, null, 0));
     const { achievements: _, found: __, ...before } = { ...base, handsWon: 12, bestFaan: 8, roundsCleared: 4 };
-    expect(pastOf([])).toEqual({ ...past(), found: { met: [], bought: [] } });
-    expect(pastOf([before])).toEqual({ earned: ["offTheMark", "bigFish", "whale", "halfway"], roundsCleared: 4, handsWon: 12, found: { met: [], bought: [] } });
+    expect(pastOf([])).toEqual({ ...past(), found: { met: [], bought: [] }, tier: 0 });
+    expect(pastOf([before])).toEqual({ earned: ["offTheMark", "bigFish", "whale", "halfway"], roundsCleared: 4, handsWon: 12, found: { met: [], bought: [] }, tier: 0 });
     expect(pastOf([before, { ...base, achievements: ["kongGong"] }, { ...before, id: "c" }, { ...before, id: "d" }]).earned).toEqual([
       "offTheMark", "bigFish", "kongGong", "whale", "halfway", "regular",
     ]);

@@ -116,7 +116,22 @@ felt between the racks and the wall: a win turned away with a gem, a player knoc
 a set traded, a flower stolen, a tile drawn again. Tiles nobody has shown cross face down.
 An objective says so as it is met. On a win, each upgrade that paid lights up its line of
 the breakdown in turn, and the shop shows what the Haggler, Keen Eye, Gem Cutter and Red
-Envelope did for it. Play never waits for any of this. With reduced motion the badges
+Envelope did for it.
+
+The larger moments have scenes of their own, on the tablet:
+
+* **Somebody comes back rebuilt.** As the round is dealt, the picture you knew gives way
+  to the new one. In round 8 the lights drop and the boss comes in with their rule.
+* **A hand is counted.** Its patterns land one at a time and the total goes up with them,
+  what your upgrades add last.
+* **The wall runs low.** From ten tiles the count is lit, and the rack of whoever would be
+  knocked out is marked “At risk”.
+* **The opponents react.** Their sprites jump for a win, shake at a gem, fret when at risk
+  and fall over when knocked out.
+* **A run ends.** Both screens open their summary on the rounds cleared, the final chips,
+  the best hand, and everything the run was built from.
+
+**Skip** cuts an entrance short. Play never waits for any of this. With reduced motion the badges
 still come up, and nothing moves.
 
 ### The shop
@@ -127,6 +142,23 @@ drawn from the run's seed, and never one you own. Buy as many as the purse
 allows; what is left is kept. They last for the run, and the next round still
 opens on 100 chips each. No upgrade carries over to another run; what your
 [achievements](#achievements) unlock does.
+
+**↻ Others** puts out different upgrades for 10 chips, and 10 more each time after that
+until the shop closes. **Sell…** gives back half the price of an upgrade you own.
+
+Own two upgrades that go together and you get a bonus as well, worked out from what you
+own. They are in [`src/game/synergies.ts`](src/game/synergies.ts):
+
+| Synergy | Any two of | Adds |
+| --- | --- | --- |
+| Dragon Court 龍庭 | Red Lantern, Jade Seal, Blank Page, Lantern Festival | +1 faan with a set of any Dragon |
+| Alliance 結盟 | Ink Brush, Loose Change, Bamboo Grove, Three Kingdoms | +1 faan with sets of two suits or more |
+| Three Gorges 長江 | Long River, Both Ends, Twin Dragons | +1 faan with three chows or more |
+| Quarry 石場 | Weather Vane, Bookends, Middle Path, Fourth Wheel, Stone Garden, Jade Mountain | +1 faan with three pungs or kongs or more |
+| Full Garden 花園 | Flower Basket, Hundred Flowers | +1 faan with a flower or season |
+| Sunrise 日出 | Morning Sun, Dragon Throne | +1 faan while you are East |
+| Night Tide 夜潮 | Lucky Fingers, Closed Fan, Moon from the Sea | +1 faan when you draw the winning tile yourself |
+| Market Day 市集 | Open House, Much Obliged, Empty Chairs | +1 faan when you win on a discard with a claimed set |
 
 It also opens **before round 1** for a player whose achievements gave them chips
 enough to buy something in it, with round 1's objectives beside it to shop
@@ -241,7 +273,7 @@ screens say the same thing. The hand's result and the round's end each carry a
 last word. **Table talk** in either device's settings turns it off there.
 
 They differ in what they say and how they look, not in how they play: all twelve,
-upgraded or not, are the Normal computer, which is what the pass rates below were measured against. What they
+upgraded or not, are the Normal computer, and only the [boss](#the-boss) has a rule of their own. That is which is what the pass rates below were measured against. What they
 say about the play is in [`src/game/opponents.ts`](src/game/opponents.ts), and
 when in [`src/game/banter.ts`](src/game/banter.ts).
 
@@ -277,6 +309,39 @@ A story turns twice on how you played, so each has four endings, sixteen in all.
 
 Clear round 8 and the boss has the last word. The scenes are in
 [`src/game/story.ts`](src/game/story.ts).
+
+### The boss
+
+The boss of round 8 bends one rule of the table, one to each story. The shop before the
+round says which, and it stays on both screens while the round is played. The rules are in
+[`src/game/bosses.ts`](src/game/bosses.ts):
+
+| Story | Rule |
+| --- | --- |
+| The Smith’s Bargain | **Cold Iron 寒鐵**: turning the boss’s win away takes 2 gems |
+| The Vermilion Stage | **Encore 返場**: every win of the boss’s pays half as much again |
+| The Empty Throne | **Seated for Good 王座**: the boss is never knocked out when the wall runs out |
+| The Borrowed Moon | **New Moon 月蝕**: the wall is 12 tiles shorter |
+
+### Harder runs
+
+Winning a run opens a harder way to play, chosen before round 1. Each keeps what the one
+before it asked and adds something:
+
+| Tier | Adds |
+| --- | --- |
+| Teahouse 茶樓 | The run as it is |
+| Back Alley 後巷 | 1 gem a round, not 2 |
+| Gambling Den 賭坊 | The shops between rounds charge 25% more |
+| Dragon Gate 龍門 | From round 7, opponents may win with 1 faan |
+
+### The daily run
+
+**Daily run**, beside **Start the run**, is one run a day that is the same for everybody:
+the same deals, perks and shop, without what achievements unlock and never at a harder
+tier. Play it as often as you like; the day’s best is kept with your progress. A day runs
+from midnight to midnight in New York. The day's seed is worked out on the server from a
+secret (`src/server/daily.ts`) and never sent to a browser.
 
 ### Objectives
 
@@ -321,6 +386,26 @@ without the shop. Multiplied out, that is about a 0.07% chance of winning an eig
 run without the shop, 1.1% with it and 1.2% with every achievement, much as it was with
 the whole wall. A person who plays towards the objectives should do better; how
 much better has not been measured.
+
+Synergies, rerolls and the boss's rule came later and were measured against the version
+before them with the same player, who here only spends a gem on a win that would cost
+8 chips or more, and who buys what completes a synergy first and rerolls with chips to spare:
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before, 302 runs | 64% | 63% | 64% | 56% | 49% | 41% | 37% | 31% |
+| With synergies, rerolls and the boss, 334 runs | 64% | 64% | 64% | 57% | 55% | 45% | 37% | 31% |
+| Back Alley, 132 runs | 63% | 64% | 62% | 62% | 54% | 49% | 32% | 33% |
+| Gambling Den, 124 runs | 61% | 61% | 62% | 62% | 53% | 48% | 31% | 30% |
+| Dragon Gate, 192 runs | 62% | 64% | 60% | 59% | 52% | 48% | 27% | 22% |
+
+Good to about 5 points in the first two rows and 6 to 9 in the rest, so of the tiers only
+Dragon Gate's last two rounds are plainly harder for the computer; fewer gems and dearer
+upgrades should cost a person who uses them well more than that. Allowing the opponents 1 faan
+all run long took round 8 to 15% and no round past the first above 50%, which is why it starts
+at round 7. Without a boss's rule round 8 was cleared 35% of the time against 31% with one, and by
+story with one: The Smith’s Bargain 31%, The Vermilion Stage 34%, The Empty Throne 26%, The Borrowed Moon
+32%, each good to about 10 points.
 
 Somebody is knocked out about once a round, 0.9 to 1.3 on average, in about one hand in
 six. Half to six in ten rounds see at least one. With the whole wall it was one hand in 170.

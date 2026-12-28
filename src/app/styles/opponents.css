@@ -57,7 +57,7 @@
   aspect-ratio: 5 / 6;
 }
 
-.rack > .portrait--pixel {
+.rack__face > .portrait--pixel {
   margin-inline: 0 -2px;
 }
 

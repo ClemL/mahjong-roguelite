@@ -161,3 +161,7 @@
 2026-12-28T04:02:00Z - Sounds: a gem, a knockout, each perk at work, an objective met, a purchase and each upgrade paying on a win now have a sound of their own
 2026-12-28T06:44:00Z - Volume: one slider for the tiles and one for the effects, on each device, under Settings
 2026-12-28T06:56:00Z - Install as an app is offered on the start page and as your phone sits down, not only in the settings
+2026-12-28T11:22:00Z - The shop: owning two upgrades that go together earns a bonus, you can pay to see other upgrades, and sell one back for half
+2026-12-28T11:24:00Z - Round 8’s boss now bends one rule of the table, different in each story, and says which before the round
+2026-12-28T11:26:00Z - Harder runs: winning a run opens the next of three tiers. The daily run is the same for everybody, with your best of the day kept
+2026-12-28T11:28:00Z - Scenes: the boss’s entrance, opponents changing as they are rebuilt, a win counted line by line, a warning as the wall runs low, opponents reacting on the felt, and an ending for a run won or lost

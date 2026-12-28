@@ -3,8 +3,9 @@
 import { ACHIEVEMENTS, perksOf } from "@/game/achievements";
 import { type ObjectiveProgress, objectiveShort } from "@/game/objectives";
 import type { RunView } from "@/game/run";
+import { TIERS } from "@/game/tiers";
 import type { Progress } from "@/server/progress";
-import { objectivesMet } from "./runText";
+import { dailyText, objectivesMet } from "./runText";
 import { PerkList } from "./Achievements";
 
 const STATE: Record<ObjectiveProgress["status"], { mark: string; word: string }> = {
@@ -106,6 +107,8 @@ export function ProgressTotals({ progress }: { progress: Progress | null }) {
     ["Objectives met", totals.objectivesMet],
     ["Hands won", `${totals.handsWon} of ${totals.handsPlayed}`],
     ["Achievements", `${past.earned.length} of ${ACHIEVEMENTS.length}`],
+    ...(totals.hardestWon ? ([["Hardest run won", TIERS[totals.hardestWon].name]] as [string, string][]) : []),
+    ...(progress.daily ? ([["Today’s daily run", dailyText(progress.daily)]] as [string, string][]) : []),
     ["Best hand", totals.bestFaan > 0 ? `${totals.bestFaan} faan` : "—"],
   ];
   return (

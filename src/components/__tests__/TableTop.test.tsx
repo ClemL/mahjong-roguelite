@@ -118,7 +118,7 @@ describe("TableTop", () => {
     );
   });
 
-  it("names the winner and lists the faan their hand scored, with the tiles behind each", () => {
+  it("names the winner and lists the faan their hand scored, with the tiles behind each", async () => {
     feltSize();
     const view = tableView(dealt());
     const hand = "m1 m1 m1 p2 p2 p2 s3 s3 s3 dr dr dr we we".split(" ").map((code, i) => ({ id: `w${i}`, code }));
@@ -155,7 +155,8 @@ describe("TableTop", () => {
     expect(within(rows[1] as HTMLElement).getByRole("img").getAttribute("aria-label")).toBe(
       Array(3).fill(tileName("dr")).join(", "),
     );
-    expect(container.querySelector(".faan-ledger__total")!.textContent).toContain("Total 4 faan");
+    // Counted up to it, a line at a time.
+    expect(await screen.findByText(/Total 4 faan/, {}, { timeout: 4000 })).toBeTruthy();
 
     // The tile it went out on is ringed once, and its set says whose it was.
     const ringed = container.querySelectorAll(".result-hand .tile--won-on");

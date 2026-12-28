@@ -100,9 +100,13 @@ for (const [held, phone] of [["sideways", PHONE_LANDSCAPE], ["upright", PHONE_PO
     const notice = table.page.locator(".felt__threat");
     await expect(notice).toContainText("on your phone");
     await expect(notice).toBeInViewport({ ratio: 1 });
-    // It does not lie over the tile it is about.
-    const [box, tileBox] = await Promise.all([notice.boundingBox(), table.page.locator(".console .tile").first().boundingBox()]);
-    expect(box!.y).toBeGreaterThanOrEqual(tileBox!.y + tileBox!.height);
+    // It does not lie over the tile it is about, once that has landed.
+    await expect
+      .poll(async () => {
+        const [box, tileBox] = await Promise.all([notice.boundingBox(), table.page.locator(".console .tile").first().boundingBox()]);
+        return box!.y - (tileBox!.y + tileBox!.height);
+      })
+      .toBeGreaterThanOrEqual(0);
     if (shots) await table.page.screenshot({ path: `${shots}-threat-tablet.png` });
     // The refusals are the test's own.
     for (const { page } of [table, kris]) await page.unrouteAll({ behavior: "wait" });

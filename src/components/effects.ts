@@ -29,6 +29,8 @@ export interface Effect {
   title: string;
   detail: string;
   flights: Flight[];
+  /** Which opponent it happened to, where it was one. */
+  about?: Seat;
 }
 
 const gems = (n: number) => `+${n} ${n === 1 ? "gem" : "gems"}`;
@@ -41,8 +43,8 @@ export function effectsBetween(before: RoomView, after: RoomView, nameOf: (seat:
   const newHand = newRound || before.handNumber !== after.handNumber;
   const me = PLAYER_SEAT;
   const all: Effect[] = [];
-  const add = (key: string | number, emblem: EffectKind, title: string, detail: string, flights: Flight[] = []) =>
-    all.push({ key: `${run.id}:${run.round}:${key}`, emblem, title, detail, flights });
+  const add = (key: string | number, emblem: EffectKind, title: string, detail: string, flights: Flight[] = [], about?: Seat) =>
+    all.push({ key: `${run.id}:${run.round}:${key}`, emblem, title, detail, flights, about });
   const perk = (key: string | number, id: TableCharm, detail: string, flights?: Flight[]) => {
     if (run.charm === id) add(key, id, CHARMS[id].name, detail, flights);
   };
@@ -67,7 +69,7 @@ export function effectsBetween(before: RoomView, after: RoomView, nameOf: (seat:
       add(id, "gem", "Turned away", `${nameOf(play.denied)} does not win on ${tileName(tile)}`, [
         { from: holder, to: "wall", tiles: [tile] },
         { from: "wall", to: holder, tiles: [laid ?? "back"] },
-      ]);
+      ], play.denied);
     } else if (play.kind === "out") {
       add(id, "out", "Knocked out", `${nameOf(seat)}’s tiles are the new wall`, [{ from: seat, to: "wall", tiles: Array<TileCode>(6).fill("back") }]);
     } else if (play.kind === "trade" && play.from !== undefined) {

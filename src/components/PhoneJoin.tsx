@@ -28,6 +28,7 @@ import { Parlor } from "./Parlor";
 import { PhoneSettings } from "./PhoneSettings";
 import { SettingsMenu } from "./SettingsMenu";
 import { Shop } from "./Shop";
+import { DAILY_ABOUT, DailyRecord, TierPick } from "./RunKinds";
 import { TutorialButton } from "./Tutorial";
 
 /** Every achievement and what it unlocks, across the page under everything else. */
@@ -151,7 +152,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
       <AchievementToasts view={view} />
       <section className="phone-join__form">
         <div className="phone-join__bar">
-          <h1 className="phone-join__title">{run ? "Before round 1" : `Seated as ${name}`}</h1>
+          <h1 className="phone-join__title">{run ? (run.daily ? "Daily run" : "Before round 1") : `Seated as ${name}`}</h1>
           <TutorialButton run={run} opens />
           <CodexButton config={view.config} run={view.run} found={progress?.past.found} />
           <SettingsMenu>
@@ -176,7 +177,8 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
           <>
             <CharmPick run={run} busy={api.busy} onChoose={(charm) => void api.act({ type: "charm", charm })} />
             {/* One thing to decide at a time: there is not the height for both. */}
-            {run.charm ? <Shop run={run} busy={api.busy} onBuy={(upgrade) => void api.act({ type: "buy", upgrade })} /> : null}
+            {run.charm ? <Shop run={run} busy={api.busy} onShop={(command) => void api.act(command)} /> : null}
+            <TierPick run={run} busy={api.busy} onChoose={(tier) => void api.act({ type: "tier", tier })} />
           </>
         ) : (
           <>
@@ -193,6 +195,14 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
             >
               Start the run
             </button>
+            <div className="daily">
+              <button type="button" className="btn btn--ghost" disabled={api.busy} onClick={() => void api.act({ type: "start", daily: true })}>
+                Daily run
+              </button>
+              <span className="daily__note">
+                {DAILY_ABOUT} <DailyRecord best={progress?.daily ?? null} />
+              </span>
+            </div>
           </>
         )}
       </section>

@@ -88,7 +88,7 @@ test("the phone stretches its hand, takes a tile back and is paused, and the run
   const summary = kris.page.getByRole("region", { name: "Round summary" });
   await expect(summary).toContainText("Run given up");
   // Kept in the regular database: one run started, none won.
-  await expect(summary.locator("dl")).toContainText(/Runs\s*1/);
+  await expect(summary.locator("dl.progress")).toContainText(/Runs\s*1/);
 
   // The scores leave as a picture: saved, where there is no share sheet to hand it to.
   const saved = table.page.waitForEvent("download");

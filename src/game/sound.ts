@@ -17,6 +17,7 @@ export const SOUND_NAMES = [
   ...TILE_SOUNDS,
   "gem", "out", "trade", "redraw", "reach", "thief", "bouquet", "gems", "whisker", "umbrella",
   "objective", "round", "pays", "buy", "perk", "shop",
+  "sell", "reroll", "low", "rebuilt", "boss", "triumph", "curtain",
 ] as const;
 
 export type SoundName = (typeof SOUND_NAMES)[number];
@@ -291,6 +292,46 @@ export function soundOn(ctx: BaseAudioContext, name: SoundName, now: number, ste
       case "shop":
         // Coins dropped on the counter, the last one settling.
         [1864.66, 1661.22, 1479.98, 1396.91, 1396.91, 1396.91].forEach((f, i) => bell(desk, now + [0, 0.12, 0.21, 0.28, 0.33, 0.37][i], f, 0.12, 0.1));
+        break;
+      case "sell":
+        // The till again, the other way about.
+        bell(desk, now, 1975.53, 0.35, 0.1);
+        clack(desk, now + 0.12, 0.3, 1000);
+        clack(desk, now + 0.2, 0.4, 700);
+        break;
+      case "reroll":
+        // Boxes swept off the counter, and others set down.
+        whoosh(desk, now, 700, 2200, 0.26, 0.45);
+        [0.28, 0.38, 0.48].forEach((t, i) => clack(desk, now + t, 0.34, 900 + i * 300));
+        break;
+      case "low":
+        // A drum, twice, under the breath.
+        [0, 0.24].forEach((t) => glide(desk, now + t, 240, 165, 0.2, 0.2, "triangle"));
+        break;
+      case "rebuilt":
+        // Hammer on iron, and then something starts to hum.
+        [0, 0.2, 0.4].forEach((t, i) => {
+          clack(desk, now + t, 0.35, 2400);
+          bell(desk, now + t, 622.25 + i * 60, 0.3, 0.1);
+        });
+        glide(desk, now + 0.7, 165, 495, 0.8, 0.12, "sawtooth");
+        break;
+      case "boss":
+        // The lights go out, the door is flung open, and a gong.
+        whoosh(desk, now, 1200, 220, 0.5, 0.45);
+        clack(desk, now + 0.5, 0.5, 600);
+        [174.61, 233.08, 349.23].forEach((f) => glide(desk, now + 0.5, f, f * 0.985, 2.2, 0.08, "sawtooth"));
+        bell(desk, now + 0.5, 261.63, 2.4, 0.1);
+        break;
+      case "triumph":
+        [392, 523.25, 659.25, 783.99].forEach((f, i) => blip(desk, now + i * 0.14, f, 0.2, 0.13));
+        [523.25, 659.25, 783.99, 1046.5].forEach((f) => blip(desk, now + 0.62, f, 1.8, 0.07));
+        [1567.98, 2093, 2637.02, 3135.96].forEach((f, i) => bell(desk, now + 0.8 + i * 0.12, f, 0.7, 0.04));
+        break;
+      case "curtain":
+        // Three steps down, the last held.
+        [440, 392, 329.63].forEach((f, i) => blip(desk, now + i * 0.32, f, i === 2 ? 1.4 : 0.4, 0.12));
+        blip(desk, now + 0.64, 220, 1.4, 0.08);
         break;
     }
   } catch {

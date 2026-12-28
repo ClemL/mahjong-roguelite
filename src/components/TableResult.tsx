@@ -1,7 +1,8 @@
 "use client";
 
 import type { Remark } from "@/game/banter";
-import { LineEmblem } from "./Emblem";
+import { LineEmblem, paysAt } from "./Emblem";
+import { useTally } from "./useTally";
 import { Quote } from "./TableTalk";
 import type { CSSProperties, ReactNode } from "react";
 import type { HandResult } from "@/game/engine";
@@ -208,12 +209,13 @@ export function FaanLedger({
     dealer: view.dealer,
     roundWind: view.roundWind,
   });
-  const capped = score.limitReached && score.scoredFaan < score.faan;
+  const { faan, done } = useTally(score);
+  const capped = done && score.limitReached && score.scoredFaan < score.faan;
   return (
     <div className="faan-ledger">
       <ul className="faan-ledger__rows" aria-label="Faan breakdown">
         {score.patterns.map((p, i) => (
-          <li key={i} className="faan-ledger__row">
+          <li key={i} className="faan-ledger__row tally" style={{ "--at": `${paysAt(i)}ms` } as CSSProperties}>
             <span className="faan-ledger__name">
               <LineEmblem pattern={p.key} row={i} />
               {p.name} <span className="faan-ledger__zh">{p.chinese}</span>
@@ -237,10 +239,10 @@ export function FaanLedger({
       </ul>
       <div className="faan-ledger__total">
         <span className="faan-ledger__total-text">
-          <strong>{capped ? `Total ${score.faan}, paid at the ${score.scoredFaan} faan limit` : `Total ${score.scoredFaan} faan`}</strong>
+          <strong>{capped ? `Total ${score.faan}, paid at the ${score.scoredFaan} faan limit` : `Total ${faan} faan`}</strong>
           <span>Worth {score.value} points a share on this table</span>
         </span>
-        <span className="faan-ledger__value">{score.value}</span>
+        <span className="faan-ledger__value tally-sum" style={{ "--at": `${paysAt(score.patterns.length)}ms` } as CSSProperties}>{score.value}</span>
       </div>
     </div>
   );
