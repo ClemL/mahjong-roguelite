@@ -1,5 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
-import { finish, gather } from "./helpers";
+import { PHONE_LANDSCAPE, PHONE_PORTRAIT, expectNoSidewaysScroll, finish, gather, open, scan } from "./helpers";
+
+const shots = process.env.INSTALL_SHOTS;
 
 type Icon = { src: string; sizes?: string; type?: string; purpose?: string };
 
@@ -65,3 +67,40 @@ test("the tablet and the phone each offer to install from their settings", async
 
   await finish(table, kris);
 });
+
+for (const [held, phone] of [["sideways", PHONE_LANDSCAPE], ["upright", PHONE_PORTRAIT]] as const) {
+  test(`a phone held ${held} is offered the app on the start page and as it sits down`, async ({ browser }) => {
+    const table = await open(browser, { width: 1180, height: 820 });
+    await table.page.goto("/table");
+    const address = await scan(table.page);
+    const { page, errors, context } = await open(browser, phone, { touch: true });
+    // With a table and a hand to go back to, the start page is as tall as it gets.
+    await page.goto("/");
+    await page.evaluate(() => ["hk-mahjong.run-table", "hk-mahjong.run-seat"].forEach((key) => localStorage.setItem(key, "worn out")));
+    for (const [name, url] of [["start", "/"], ["join", address]]) {
+      await page.goto(url);
+      if (name === "start") {
+        await expect(page.getByRole("link", { name: "Go back to your hand" })).toBeVisible();
+        // Gone before the next page, which would try to take the seat up again.
+        await page.evaluate(() => localStorage.removeItem("hk-mahjong.run-seat"));
+      }
+      const row = page.getByRole("group", { name: "Install as an app" });
+      await expect(row).toContainText("Install as an app");
+      await offerInstall(page, "accepted");
+      const button = row.getByRole("button", { name: "Install" });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await expectNoSidewaysScroll(page);
+      if (shots) await page.screenshot({ path: `${shots}-${name}-${held}.png` });
+      await button.tap();
+      await expect(row).toContainText("Installed. Open Mahjong from the home screen");
+    }
+    // Chrome's own list of what stops a page from being installed. A test's browser is always a private window, which is one.
+    const cdp = await context.newCDPSession(page);
+    const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+    expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== "in-incognito")).toEqual([]);
+    expect(errors).toEqual([]);
+    await context.close();
+    await table.context.close();
+  });
+}

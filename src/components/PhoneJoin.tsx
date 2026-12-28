@@ -22,6 +22,7 @@ import { AchievementBoard, PerkList } from "./Achievements";
 import { AchievementToasts } from "./AchievementToasts";
 import { CharmPick } from "./Charms";
 import { CodexButton } from "./Codex";
+import { InstallRow } from "./InstallRow";
 import { ObjectiveList, ProgressTotals } from "./Objectives";
 import { Parlor } from "./Parlor";
 import { PhoneSettings } from "./PhoneSettings";
@@ -117,6 +118,7 @@ export function PhoneJoin({
           </p>
         )}
         {error ? <p className="lobby__error">{error}</p> : null}
+        {pane() ? null : <InstallRow device="phone" offer />}
       </section>
       <section className="phone-join__progress" aria-labelledby={`${id}-progress`}>
         <h2 className="phone-join__heading" id={`${id}-progress`}>

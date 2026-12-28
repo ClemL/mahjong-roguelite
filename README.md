@@ -488,7 +488,8 @@ There is no upright layout: a device held upright turns its page on its side.
   *Discard* / *Keep*; the second throws it.
 - **Both pick up where they were.** Reloading, or coming back through the start
   page, returns each device to its table or its hand.
-- **Installable**, except on an iPhone used as the hand: an installed app there
+- **Installable**, from the start page, as the phone sits down, or in either
+  device's settings, except on an iPhone used as the hand: an installed app there
   keeps its storage apart from Safari's and cannot open a scanned code.
 
 ### One screen
@@ -772,7 +773,11 @@ deployment stays a single static bundle with no media to fetch. Cues are derived
 by diffing consecutive game states, which keeps the engine free of presentation
 concerns. Audio is created lazily on your first action, since browsers refuse to
 start it before a gesture, and every call is wrapped so a failed cue can never
-interrupt play. Toggle it with **Sound**.
+interrupt play. Toggle it with **Sound**, and set how loud it is with two sliders
+under it, **Tile volume** and **Effects volume**, on each device for itself: tiles are
+draws, discards, claims and the end of a hand, and effects are everything in the table
+below. At 50% both are as they were written, and a slider plays a sample as it comes to
+rest. Spoken calls keep the device's own volume.
 
 What a gem, a perk or an upgrade does has a sound of its own:
 

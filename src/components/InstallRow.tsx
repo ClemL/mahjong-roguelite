@@ -33,13 +33,16 @@ async function install() {
  * dialog does the installing; where the browser has not offered one, the row says where its menu
  * keeps the option. Android shares the browser's storage with the installed app, so the seat and
  * the settings carry over.
+ *
+ * In settings it says so once it is installed. `offer` is for the pages a
+ * player passes through on the way in, where there is then nothing to say.
  */
-export function InstallRow({ device }: { device: "tablet" | "phone" }) {
+export function InstallRow({ device, offer = false }: { device: "tablet" | "phone" | "device"; offer?: boolean }) {
   // Null on the server and before hydration: only the browser knows how the page is being viewed.
   const status = useSyncExternalStore(subscribe, () => readInstallStatus(window), () => null);
   const help = useSyncExternalStore(noSubscription, () => installHelp(navigator.userAgent), () => "");
   const iphone = useSyncExternalStore(noSubscription, isIphone, () => false);
-  if (status === null || (device === "phone" && iphone)) return null;
+  if (status === null || (device !== "tablet" && iphone) || (offer && status === "installed")) return null;
 
   const hint =
     status === "installed"
@@ -50,7 +53,7 @@ export function InstallRow({ device }: { device: "tablet" | "phone" }) {
           ? `Puts Mahjong on this ${device}'s home screen. It opens on its own, without the browser's bars.`
           : help;
   return (
-    <div className="switch-row" role="group" aria-label="Install as an app">
+    <div className={`switch-row${offer ? " install-offer" : ""}`} role="group" aria-label="Install as an app">
       <span className="switch-row__text">
         <span className="switch-row__label">Install as an app</span>
         <span className="switch-row__hint" role={status === "done" ? "status" : undefined}>

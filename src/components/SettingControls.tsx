@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useId, useRef } from "react";
+import { centreWithin, screenAngle } from "./screenFrame";
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -95,6 +96,105 @@ export function SwitchRow({
       >
         <span className="switch__knob" aria-hidden="true" />
       </button>
+    </div>
+  );
+}
+
+const SLIDER_STEP = 5;
+/** `.slider`'s thumb, whose centre stops half its width short of either end. */
+const THUMB_PX = 28;
+const isTurned = (angle: number) => Math.abs(Math.sin(angle)) > 0.01;
+
+/**
+ * Where a finger is along a slider, on a page turned on its side. A browser
+ * moves its own slider there for a tap but not for a drag, so this does it; on
+ * a page the right way up there is nothing to add, and it says so.
+ */
+function draggedTo(el: HTMLInputElement, at: { clientX: number; clientY: number }): number | null {
+  if (el.disabled) return null;
+  const angle = screenAngle(el);
+  if (!isTurned(angle)) return null;
+  const { x } = centreWithin(el, new DOMRect(at.clientX, at.clientY, 0, 0), angle);
+  const share = (x - THUMB_PX / 2) / (el.clientWidth - THUMB_PX);
+  return Math.round((Math.min(1, Math.max(0, share)) * 100) / SLIDER_STEP) * SLIDER_STEP;
+}
+
+/** One setting from nothing to all of it, with where it stands said beside its name. */
+export function SliderRow({
+  label,
+  hint,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  hint?: string;
+  /** From 0 to 100. */
+  value: number;
+  onChange: (value: number) => void;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const dragging = useRef(false);
+  const follow = (el: HTMLInputElement, at: { clientX: number; clientY: number }) => {
+    const to = draggedTo(el, at);
+    if (to !== null && to !== value) onChange(to);
+  };
+  // Claimed as the browser claims it for a slider that is not turned. Unclaimed, a quick drag counts as a
+  // flick of the page, and the next tap anywhere is swallowed to stop it. React's own listener cannot claim it.
+  useEffect(() => {
+    const el = input.current;
+    const claim = (e: TouchEvent) => {
+      if (e.cancelable && isTurned(screenAngle(el))) e.preventDefault();
+    };
+    el?.addEventListener("touchmove", claim, { passive: false });
+    return () => el?.removeEventListener("touchmove", claim);
+  }, []);
+  return (
+    <div className="slider-row">
+      <label className="slider-row__label" htmlFor={id}>
+        {label}
+      </label>
+      <output className="slider-row__value" htmlFor={id}>
+        {value === 0 ? "Off" : `${value}%`}
+      </output>
+      <input
+        ref={input}
+        id={id}
+        className="slider"
+        type="range"
+        min={0}
+        max={100}
+        step={SLIDER_STEP}
+        value={value}
+        disabled={disabled}
+        aria-valuetext={value === 0 ? "Off" : `${value}%`}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        style={{ "--filled": `${value}%` } as CSSProperties}
+        onChange={(e) => onChange(Number(e.target.value))}
+        // A finger is followed by its touches: some browsers take a drag for a scroll and end its pointer
+        // events part way, but the touches go on to where it is lifted.
+        onPointerMove={(e) => {
+          if (e.pointerType !== "touch" && e.buttons !== 0) follow(e.currentTarget, e);
+        }}
+        onTouchStart={() => {
+          dragging.current = false;
+        }}
+        onTouchMove={(e) => {
+          dragging.current = true;
+          follow(e.currentTarget, e.touches[0]);
+        }}
+        onTouchEnd={(e) => {
+          if (dragging.current) follow(e.currentTarget, e.changedTouches[0]);
+          dragging.current = false;
+        }}
+      />
+      {hint ? (
+        <span className="slider-row__hint" id={`${id}-hint`}>
+          {hint}
+        </span>
+      ) : null}
     </div>
   );
 }
