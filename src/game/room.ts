@@ -144,7 +144,7 @@ export interface RoomSettings {
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
-  speed: 3,
+  speed: 5,
   rotation: 0,
   takeBack: true,
   achievements: true,
