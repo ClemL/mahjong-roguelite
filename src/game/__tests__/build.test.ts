@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { begin, dealt, lobby, phoneView, tableView } from "@/components/__tests__/fixtures";
 import { BOSS_RULES, ECLIPSE_TILES, IRON_GEMS, bossRuleOf } from "../bosses";
 import { type GameState, advanceTurn, atRisk, createGame, declareSelfDraw, discard } from "../engine";
-import type { Objective } from "../objectives";
+import { type Objective, OPENING_OBJECTIVES, STEPS, drawObjectives } from "../objectives";
 import { NO_PERKS } from "../perks";
 import { type Room, advance, buy, chooseTier, drain, play, rerollShop, sell, startRun } from "../room";
 import { DEFAULT_RULES, GEMS_PER_ROUND, MINI_WALL, minFaanFor } from "../rules";
@@ -24,7 +24,7 @@ import { emptyStats } from "../gameStats";
 import { type WinContext, scoreHand } from "../scoring";
 import { STORY_IDS, STORY_ROUNDS, storyOf, tableOf } from "../story";
 import { SYNERGIES, SYNERGY_IDS, SYNERGY_NEEDS, synergiesOf, synergyStep, synergyWith } from "../synergies";
-import { HARD_BOTS_FROM, HARD_BOT_FAAN, HARD_MARKUP, LAST_TIER, TIERS } from "../tiers";
+import { HARD_BOTS_FROM, HARD_BOT_FAAN, HARD_MARKUP, HARD_OPENING, HARD_RAISES, LAST_TIER, TIERS } from "../tiers";
 import type { Tile } from "../tiles";
 import { REROLL_CHIPS, UPGRADE_IDS, type UpgradeId, drawOffers, priceOf, salePrice } from "../upgrades";
 
@@ -201,6 +201,34 @@ describe("tiers", () => {
     expect(minFaanFor(createRound({ ...atShop(), tier: LAST_TIER, round: HARD_BOTS_FROM - 1 }, 0).config, false)).toBe(2);
     // Nothing on the shop before round 1, where the tier can still be changed after buying.
     expect(shopTerms({ status: "opening", tier: 3 }).discount).toBe(0);
+  });
+
+  it("ask more of a round from the second on, and what an easier one asks is kept", () => {
+    for (let seed = 0; seed < 60; seed += 1) {
+      const easy = drawObjectives(seed, 1);
+      const hard = drawObjectives(seed, 1, [], 1);
+      expect(easy).toHaveLength(OPENING_OBJECTIVES);
+      expect(hard).toHaveLength(OPENING_OBJECTIVES + HARD_OPENING);
+      expect(hard).toEqual(expect.arrayContaining(easy));
+      expect(new Set(hard.map((o) => o.kind)).size).toBe(hard.length);
+    }
+  });
+
+  it("raise one more in every odd round from the third", () => {
+    const last: Objective[] = (["winHands", "bigHand", "claims", "chows", "pungs", "safeHands"] as const).map((kind) => ({ kind, target: STEPS[kind][0][0] }));
+    const changed = (tier: number, round: number) => drawObjectives(5, round, last, tier).filter((o) => o.change).length;
+    expect([0, 1, 2, 3].map((tier) => changed(tier, 7))).toEqual([2, 2, 2 + HARD_RAISES, 2 + HARD_RAISES]);
+    expect([0, 1, 2, 3].map((tier) => changed(tier, 8))).toEqual([2, 2, 2, 2]);
+  });
+
+  it("change round 1 as they are chosen, and back again", () => {
+    const room = lobby();
+    startRun(room, 42, 0, { earned: [], roundsCleared: 0, handsWon: 0, tier: 1 });
+    const before = room.run!.objectives;
+    chooseTier(room, 1);
+    expect(tableView(room).run!.objectives).toHaveLength(OPENING_OBJECTIVES + HARD_OPENING);
+    chooseTier(room, 0);
+    expect(room.run!.objectives).toEqual(before);
   });
 });
 

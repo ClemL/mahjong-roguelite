@@ -55,6 +55,7 @@ import {
   rerollRefusal,
   sellRefusal,
   sellUpgrade,
+  setTier,
   tierRefusal,
   beginRounds,
   charmDue,
@@ -509,7 +510,7 @@ export function chooseTier(room: Room, tier: unknown): void {
   const run = runInHand(room);
   const refused = tierRefusal(run, tier);
   if (refused) throw new RoomError(refused);
-  run.tier = tier as number;
+  setTier(run, tier as number);
 }
 
 /** Pay for the shop to put out other upgrades. */

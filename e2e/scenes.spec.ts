@@ -170,6 +170,14 @@ for (const [held, phone, tablet] of [["sideways", PHONE_LANDSCAPE, TABLET], ["up
       await expect(page.getByRole("button", { name: "Start round 1" })).toBeInViewport({ ratio: 0.9 });
       await expectNoSidewaysScroll(page);
       await shot(page, `tier-${held}-${page === kris.page ? "phone" : "tablet"}`);
+      // The hardest has the most to say, and one more objective beside it.
+      await show(page, (v) => ({
+        run: { ...v.run, charm: "reach", tierOpen: 3, tier: 3, objectives: [...v.run!.objectives.slice(0, 3), { kind: "chips", target: 104, title: "Reach 104 chips", progress: "100 now", status: "open" }] },
+      }));
+      await expect(hard.getByRole("button", { name: /Dragon Gate/ })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { name: "Start round 1" })).toBeInViewport({ ratio: 0.9 });
+      await expectNoSidewaysScroll(page);
+      await shot(page, `tier-hardest-${held}-${page === kris.page ? "phone" : "tablet"}`);
     }
     await finish(table, kris);
   });

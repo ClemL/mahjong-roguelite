@@ -338,6 +338,12 @@ export function tierRefusal(run: Pick<Run, "status" | "past" | "daily">, tier: u
   return (tier as number) > tierOpenTo(run) ? "Win a run at the tier before it first" : null;
 }
 
+/** Set how hard the run is, and what round 1 asks with it. The caller has asked `tierRefusal` first. */
+export function setTier(run: Run, tier: number): void {
+  run.tier = tier;
+  run.objectives = drawObjectives(run.seed, 1, [], tier);
+}
+
 /** A perk is still to be chosen before round 1 can be dealt. */
 export function charmDue(run: Pick<Run, "status" | "charms" | "charm">): boolean {
   return run.status === "opening" && Boolean(run.charms?.length) && !run.charm;
@@ -403,7 +409,7 @@ export function nextRound(run: Run): void {
   run.round += 1;
   run.status = "playing";
   run.offers = [];
-  run.objectives = drawObjectives(run.seed, run.round, run.objectives);
+  run.objectives = drawObjectives(run.seed, run.round, run.objectives, run.tier);
   giveGems(run);
 }
 

@@ -14,6 +14,7 @@
 import type { GameState, HandRecord } from "./engine";
 import type { GameStats } from "./gameStats";
 import { createRng } from "./rng";
+import { extraOpening, extraRaises } from "./tiers";
 import { STARTING_CHIPS } from "./rules";
 import type { Seat } from "./tiles";
 
@@ -100,9 +101,11 @@ const inOrder = (list: Objective[]) =>
  * bring in, it does as much of that as it can.
  *
  * Drawn from the run's own seed, so the same run always asks the same things
- * and another run asks others; never two of a kind in one round.
+ * and another run asks others; never two of a kind in one round. A harder tier
+ * opens on more, and raises more: what it adds is drawn last, so the rest of
+ * round 1 is what an easier one asks.
  */
-export function drawObjectives(seed: number, round: number, last: readonly Objective[] = []): Objective[] {
+export function drawObjectives(seed: number, round: number, last: readonly Objective[] = [], tier = 0): Objective[] {
   const rng = createRng((seed ^ Math.imul(round, 0x9e3779b1)) >>> 0);
   const take = <T>(from: T[]): T[] => from.splice(Math.floor(rng.next() * from.length), 1);
   const has = (kind: ObjectiveKind) => last.some((o) => o.kind === kind);
@@ -115,11 +118,12 @@ export function drawObjectives(seed: number, round: number, last: readonly Objec
 
   if (last.length === 0) {
     // Everything is new in round 1, so nothing needs to say so.
-    return inOrder(Array.from({ length: OPENING_OBJECTIVES }, () => take(fresh)[0]).map(({ kind, target }) => ({ kind, target })));
+    return inOrder(Array.from({ length: OPENING_OBJECTIVES + extraOpening(tier) }, () => take(fresh)[0]).map(({ kind, target }) => ({ kind, target })));
   }
   const higher = last.flatMap((o) => raised(o, round) ?? []);
   const adds = fresh.length > 0 && (higher.length < 2 || rng.next() < 0.5);
   const changed = [...(adds ? take(fresh) : take(higher)), ...take(higher)];
+  for (let more = extraRaises(tier, round); more > 0; more--) changed.push(...take(higher));
   const kept = last.filter((o) => !changed.some((c) => c.kind === o.kind)).map(({ kind, target }) => ({ kind, target }));
   return inOrder([...kept, ...changed]);
 }
