@@ -214,7 +214,7 @@ describe("the end of a round", () => {
     render(<TableTop api={fakeApi(lost)} view={lost} sound={sound} />);
     expect(screen.queryByRole("region", { name: "Shop" })).toBeNull();
     // What the run had is still listed.
-    expect(within(screen.getByRole("dialog")).getByText("Fourth Wheel")).toBeTruthy();
+    expect(within(screen.getByRole("dialog")).getByText("Fourth Wheel", { selector: ".upgrade__name" })).toBeTruthy();
   });
 
   it("says an objective was missed when the run is over, and starts another", () => {
@@ -305,7 +305,7 @@ describe("the round as a picture", () => {
 describe("a phone's hand result", () => {
   it("says what the hand cost this phone and why, beside the whole table's chips", () => {
     const view = discardWin(phoneView(dealt()));
-    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onBuy={() => {}} />);
+    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onShop={() => {}} />);
     expect(document.querySelector(".phone-result__big")!.textContent).toBe("−8");
     expect(screen.getByText("You threw the winning tile, so you pay the full share.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: `${NAMES[2]} wins 食糊` })).toBeTruthy();
@@ -313,9 +313,9 @@ describe("a phone's hand result", () => {
     expect(rows.map((r) => r.querySelector(".phone-result__delta")!.textContent)).toEqual(["+16", "−4", "−4", "−8"]);
   });
 
-  it("tells the one who threw it that they pay every winner, and a winner that another won too", () => {
+  it("tells the one who threw it that they pay every winner, and a winner that another won too", async () => {
     const thrower = twoWinners(phoneView(dealt()));
-    const { unmount } = render(<PhoneResult view={thrower} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onBuy={() => {}} />);
+    const { unmount } = render(<PhoneResult view={thrower} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onShop={() => {}} />);
     expect(
       screen.getByText(`You threw the tile ${NAMES[1]} and ${NAMES[2]} both won on, so you pay each of them.`),
     ).toBeTruthy();
@@ -328,11 +328,11 @@ describe("a phone's hand result", () => {
       ...base,
       result: { ...base.result!, winner: 1, from: 3, others: [{ winner: 0, score: { ...score, faan: 4, scoredFaan: 4 } }], payments: [24, 12, -12, -24] },
     };
-    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onBuy={() => {}} />);
+    render(<PhoneResult view={view} seat={0} nameOf={(s) => NAMES[s]} onHide={() => {}} onward={null} busy={false} onShop={() => {}} />);
     expect(screen.getByRole("heading", { name: `You and ${NAMES[1]} win 食糊` })).toBeTruthy();
     expect(screen.getByText(`Off ${NAMES[3]}'s discard, which ${NAMES[1]} won on too.`)).toBeTruthy();
     // The player's own hand and faan, not the first winner's.
-    expect(screen.getByText("Yours: 4 faan")).toBeTruthy();
+    expect(await screen.findByText("Yours: 4 faan", {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText(`${NAMES[1]} won on it too · 3 faan`)).toBeTruthy();
   });
 

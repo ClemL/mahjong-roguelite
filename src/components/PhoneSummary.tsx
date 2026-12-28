@@ -10,6 +10,7 @@ import { chipsOf } from "./TableEffects";
 import { standings } from "./TableSide";
 import { AchievementBoard, PerkList } from "./Achievements";
 import { MetCount, ObjectiveList, RoundWon, RunTrack } from "./Objectives";
+import { BossNote } from "./RunKinds";
 import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
 import { roundLabel } from "./runText";
@@ -83,6 +84,7 @@ export function PhoneSummary({
                 <MetCount run={view.run} />
                 <Gems run={view.run} />
               </div>
+              <BossNote run={view.run} />
               <RoundWon run={view.run} />
               <ObjectiveList objectives={view.run.objectives} />
               <UpgradeList run={view.run} />

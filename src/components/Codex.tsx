@@ -11,6 +11,7 @@ import {
   RARITY_NAMES,
   RUN_NOTES,
   SET_NOTES,
+  SYNERGY_NOTES,
   upgradeShelves,
 } from "@/game/codex";
 import { CHARMS, CHARM_IDS } from "@/game/charms";
@@ -167,6 +168,9 @@ function UpgradesTab({ run, found }: { run: RunView | null; found: Found | null 
           </ul>
         </Section>
       ))}
+      <Section title="What goes together">
+        <NoteList notes={SYNERGY_NOTES} />
+      </Section>
       <p className="codex__lead">
         The first upgrade in every shop is a common one, and those odds are for the rest.
         {perks.luck > 0 || perks.discount > 0 ? " Odds and prices here are yours, with what your achievements and your perk do to them." : ""}

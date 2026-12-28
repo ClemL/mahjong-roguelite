@@ -6,6 +6,7 @@ import { FORM_LABELS, OPPONENTS } from "@/game/opponents";
 import type { RoomView } from "@/game/room";
 import { STORIES } from "@/game/story";
 import { Portrait } from "./Portrait";
+import { BossNote } from "./RunKinds";
 
 /** A remark as a chat bubble: who is talking, small, and what they say. */
 export function ChatBubble({ remark, style, className }: { remark: Remark; style?: CSSProperties; className?: string }) {
@@ -82,6 +83,7 @@ export function MeetOpponents({ view, on, hidden }: { view: RoomView; on: boolea
           </span>
           {said.form ? <span className="meet__form">{FORM_LABELS[said.form]}</span> : null}
         </header>
+        <BossNote run={view.run} />
         <p className="meet__line" aria-live="polite">
           {said.text}
         </p>

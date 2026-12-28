@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { handRemark, roundRemark } from "@/game/banter";
+import { handRemark, meeting, roundRemark } from "@/game/banter";
 import { useParlorClock } from "@/hooks/useParlorClock";
 import { PLAYER_SEAT, type PublicPlayer, type RoomView } from "@/game/room";
 import type { RoomApi } from "@/hooks/useRoom";
@@ -32,7 +32,7 @@ import { GameComplete } from "./GameComplete";
 import { Gems } from "./Charms";
 import { UpgradeList } from "./Shop";
 import { threatText } from "./ThreatChoice";
-import type { UpgradeId } from "@/game/upgrades";
+import type { ShopCommand } from "@/server/runs";
 import {
   ChipStack,
   DealOverlay,
@@ -67,6 +67,10 @@ import {
   positionOf,
   splitTable,
 } from "./tableLayout";
+import { ArrivalScene, useArrivals } from "./Arrivals";
+import { BossNote } from "./RunKinds";
+import type { Effect } from "./effects";
+import { moodOf, wallIsLow } from "./moods";
 import { centreWithin, screenAngle } from "./screenFrame";
 
 const SEATS: Seat[] = [0, 1, 2, 3];
@@ -162,11 +166,14 @@ function Rack({
   layout,
   position,
   flowerOrder,
+  effects,
 }: {
   player: PublicPlayer;
   view: RoomView;
   layout: TableLayout;
   position: number;
+  /** What has just happened, which its owner's picture may have something to say about. */
+  effects: readonly Effect[];
   flowerOrder: Map<string, number>;
 }) {
   const seat = player.seat;
@@ -177,6 +184,7 @@ function Rack({
   const winner = winnersOf(view.result).some((w) => w.winner === seat);
   const deciding = view.awaitingClaimSeats.includes(seat);
   const score = view.scores[seat];
+  const mood = player.occupant.sign ? moodOf(view, seat, effects) : null;
   const status = deciding
     ? "deciding…"
     : active
@@ -195,6 +203,7 @@ function Rack({
         deciding ? "rack--deciding" : "",
         winner ? "rack--winner" : "",
         player.out ? "rack--out" : "",
+        mood === "risk" ? "rack--risk" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -205,12 +214,21 @@ function Rack({
       <span className="rack__wind" aria-hidden>
         {tileGlyph(seatWind(seat, view.dealer))}
       </span>
-      {player.occupant.sign ? <Portrait sign={player.occupant.sign} form={player.occupant.form} size="pixel" /> : null}
+      {player.occupant.sign ? (
+        <span className="rack__face" data-mood={mood ?? undefined}>
+          <Portrait sign={player.occupant.sign} form={player.occupant.form} size="pixel" />
+        </span>
+      ) : null}
       <span className="rack__who">
         <span className="rack__name">
           <span className="rack__name-text">{occupantName(player)}</span>
           {view.dealer === seat ? <span className="seat__badge">Dealer</span> : null}
           {player.out ? <span className="seat__badge seat__badge--out">Out</span> : null}
+          {mood === "risk" ? (
+            <span className="seat__badge seat__badge--risk" title="Most tiles face up: out if the wall runs out">
+              At risk
+            </span>
+          ) : null}
         </span>
         <span className="rack__meta">
           {windName(seat, view.dealer)} · <ChipStack count={chipsOf(score)} />
@@ -731,7 +749,7 @@ export function Felt({
   sheet,
   onAdvance,
   onNewRun,
-  onBuy,
+  onShop,
   onSkipDeal,
   onResume,
   busy = false,
@@ -749,8 +767,8 @@ export function Felt({
   /** The next hand, the round's summary, or the next round. */
   onAdvance: () => void;
   /** Another run, once this one is over. */
-  onNewRun: () => void;
-  onBuy: (id: UpgradeId) => void;
+  onNewRun: (daily?: boolean) => void;
+  onShop: (command: ShopCommand) => void;
   /** The deal has been skipped here; whoever holds play for it should stop. */
   onSkipDeal?: () => void;
   /** Pick a paused hand back up. */
@@ -827,7 +845,10 @@ export function Felt({
     if (opening.dealKey === null) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) skipRef.current?.();
   }, [opening.dealKey]);
+  // Through the building of the wall and on past it if there are several, but never into play.
+  const arrivals = useArrivals(view, opening.dealKey !== null && meeting(view));
   const skip = () => {
+    if (arrivals.arrival) arrivals.skip();
     if (opened) {
       setSkipped(opening.dealKey);
       onSkipDeal?.();
@@ -875,6 +896,7 @@ export function Felt({
               layout={layout}
               position={position(seat)}
               flowerOrder={dealSkipped ? NO_FLOWERS : opening.flowerOrder}
+              effects={effects}
             />
           ))}
           {SEATS.map((seat) => (
@@ -931,10 +953,11 @@ export function Felt({
               style={{ top: layout.console.cy + layout.console.h / 2, maxWidth: Math.max(280, layout.console.w) }}
             >
               <strong>{threatText(view.threat, (s) => occupantName(view.players[s]))}</strong>
-              <span>Spend a gem or let it stand, on your phone.</span>
+              <span>Spend {(view.threat.gems ?? 1) === 1 ? "a gem" : `${view.threat.gems} gems`} or let it stand, on your phone.</span>
             </div>
           ) : null}
-          <MeetOpponents view={view} on={talking} hidden={opened || view.paused} />
+          {arrivals.arrival ? <ArrivalScene key={arrivals.key} arrival={arrivals.arrival} view={view} /> : null}
+          <MeetOpponents view={view} on={talking} hidden={opened || view.paused || arrivals.arrival !== null} />
           {remark ? (
             <div aria-live="polite">
               <ChatBubble key={remark.key} remark={remark} className="felt__chat" style={besideRack(layout, position(remark.seat))} />
@@ -956,7 +979,7 @@ export function Felt({
                   onHide={sheet.hide}
                   onAdvance={onAdvance}
                   onNewRun={onNewRun}
-                  onBuy={onBuy}
+                  onShop={onShop}
                   busy={busy}
                   remark={talking ? roundRemark(view) : null}
                   openedAt={talking ? shopOpenedAt : null}
@@ -994,13 +1017,13 @@ export function Felt({
           />
           <EffectFlights effects={effects} layout={layout} position={position} />
           <EffectBadges effects={effects} className="effects--felt" style={besideRack(layout, position(PLAYER_SEAT))} />
-          {opened || winLive || momentLive ? (
+          {opened || arrivals.arrival || winLive || momentLive ? (
             // Seen it before: the deal, or a win's chips and confetti, can be cut short.
             <button
               type="button"
               className="felt__skip"
               onClick={skip}
-              aria-label={opened ? "Skip the deal" : "Skip the celebration"}
+              aria-label={arrivals.arrival ? "Skip the entrance" : opened ? "Skip the deal" : "Skip the celebration"}
             >
               Skip ⏭
             </button>
@@ -1100,8 +1123,8 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
         display={display}
         sheet={sheet}
         onAdvance={() => void api.control({ type: "advance" })}
-        onNewRun={() => void api.control({ type: "start" })}
-        onBuy={(upgrade) => void api.control({ type: "buy", upgrade })}
+        onNewRun={(daily) => void api.control({ type: "start", ...(daily ? { daily } : {}) })}
+        onShop={(command) => void api.control(command)}
         onSkipDeal={() => void api.control({ type: "skipOpening" })}
         onResume={() => void api.control({ type: "resume" })}
         busy={api.busy}
@@ -1122,6 +1145,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                       </span>
                       <span className="seat__meta">{view.wallCount} tiles left</span>
                     </div>
+                    <BossNote run={view.run} />
                     {view.run ? <RoundWon run={view.run} /> : null}
                     {view.run ? <ObjectiveList objectives={view.run.objectives} compact /> : null}
                     {view.run ? <UpgradeList run={view.run} /> : null}
@@ -1143,7 +1167,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
                 br: <CornerAction api={api} view={view} sheet={sheet} />,
               }),
           tr: (
-            <span className="felt__chip" title="Tiles left in the wall">
+            <span className={wallIsLow(view) ? "felt__chip wall-low" : "felt__chip"} title="Tiles left in the wall">
               <strong className="felt__chip-big">{view.wallCount}</strong>
               <span className="felt__chip-small">left</span>
               <span className="sr-only"> in the wall</span>

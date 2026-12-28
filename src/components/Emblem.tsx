@@ -3,7 +3,7 @@ import type { CharmId } from "@/game/charms";
 import { UPGRADES, type UpgradeId } from "@/game/upgrades";
 
 /** What has a picture: every perk and upgrade, and the things a run does by itself. */
-export type EmblemId = CharmId | UpgradeId | "gem" | "out" | "objective" | "round";
+export type EmblemId = CharmId | UpgradeId | "gem" | "out" | "objective" | "round" | "synergy";
 
 const GOLD = "#e8c468";
 const RED = "#d9503f";
@@ -70,6 +70,13 @@ const PICTURES: Record<EmblemId, ReactNode> = {
     <>
       <M by="pop"><path d="M12 9h16v6a8 8 0 0 1-16 0zM18 23h4v5h-4zM14 28h12v3H14z" fill={GOLD} /></M>
       <M by="draw" at={350}><path pathLength={1} d="M12 11H8c0 6 3 8 5 8M28 11h4c0 6-3 8-5 8" {...line(GOLD)} /></M>
+    </>
+  ),
+  synergy: (
+    <>
+      <M by="right"><circle cx="15" cy="20" r="7.5" {...line(GOLD, 3.5)} /></M>
+      <M by="left"><path d="M25 12.5a7.5 7.5 0 1 1-5.3 12.8M19.7 14.7a7.5 7.5 0 0 1 5.3-2.2" {...line(JADE, 3.5)} /></M>
+      <M by="pop" at={450}><path d="M20 4v5M20 31v5" {...line(BONE)} /></M>
     </>
   ),
 
@@ -392,12 +399,15 @@ export function upgradeOf(key: string): UpgradeId | null {
   return id !== key && id in UPGRADES ? (id as UpgradeId) : null;
 }
 
-/** When the upgrade on this row of the breakdown pays, from the result coming up. Its sound goes by this too. */
+/** The picture for a line of the faan breakdown that the shop's upgrades put there, by themselves or together. */
+export const emblemOf = (key: string): EmblemId | null => (key.startsWith("synergy:") ? "synergy" : upgradeOf(key));
+
+/** When this row of the breakdown is counted, from the result coming up. The sound of an upgrade goes by this too. */
 export const paysAt = (row: number) => 300 + row * 260;
 
 /** Its picture at the head of that line, which lights up behind it as it pays: one after another down the list. */
 export function LineEmblem({ pattern, row }: { pattern: string; row: number }) {
-  const id = upgradeOf(pattern);
+  const id = emblemOf(pattern);
   if (!id) return null;
   const at = paysAt(row);
   return (

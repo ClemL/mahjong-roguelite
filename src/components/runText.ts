@@ -2,12 +2,26 @@
 import { handsLeft } from "@/game/engine";
 import type { RoomView } from "@/game/room";
 import { faanValue } from "@/game/scoring";
-import type { RunView } from "@/game/run";
+import type { DailyBest, RunView } from "@/game/run";
+import { TIERS } from "@/game/tiers";
+
+/** What sort of run it is, where it is not the usual one. */
+export function runKind({ daily, tier }: Pick<RunView, "daily" | "tier">): string | null {
+  return daily ? "Daily run" : tier > 0 ? TIERS[tier].name : null;
+}
 
 /** "Round 2 of 4", or "Round 5" for a won run carried on past its last. */
 export function roundLabel(run: RunView | null): string {
   if (!run) return "No run yet";
-  return run.round <= run.roundsToWin ? `Round ${run.round} of ${run.roundsToWin}` : `Round ${run.round}`;
+  const round = run.round <= run.roundsToWin ? `Round ${run.round} of ${run.roundsToWin}` : `Round ${run.round}`;
+  const kind = runKind(run);
+  return kind ? `${round} · ${kind}` : round;
+}
+
+/** How today's daily run stands: "5 rounds, best of 3". */
+export function dailyText({ won, roundsCleared, tries }: DailyBest): string {
+  const best = won ? "Won" : `${roundsCleared} ${roundsCleared === 1 ? "round" : "rounds"}`;
+  return tries > 1 ? `${best}, best of ${tries}` : best;
 }
 
 /** Why there is a shop before anything has been played. */

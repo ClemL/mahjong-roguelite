@@ -93,6 +93,9 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   story.ts         The storylines: who sits down each round, in what form, and what they say to each other
   parlor.ts        The chat around the shop: its exchanges, which are heard, and how far it has got
   banter.ts        What is said about a change at the table, from two views of it
+  synergies.ts     What owning two related upgrades adds
+  bosses.ts        The rule each story's boss bends in round 8
+  tiers.ts         How hard a run is: what each tier adds
   upgrades.ts      What the shop sells: each upgrade's rarity, price and when it adds faan
   achievements.ts  What can be earned, how, and what each unlocks for good
   codex.ts         What the codex says of a run, the objectives, the upgrades and the characters
@@ -160,6 +163,15 @@ public/updates.txt Changelog, oldest first
   the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
   (`GameState.upgrades`); nothing else in the engine asks about them. A new one needs a unit test, and
   measured pass rates as a new target does.
+* **A synergy is one entry in `synergies.ts`,** worked out from what is owned and never stored: any two of its upgrades add
+  its faan, after the upgrades' own, as a `synergy:` line. The shop, the codex and the count all read it from there.
+* **Rerolls and sales are commands of the shop** (`reroll`, `sell` in `ShopCommand`). A sale gives half of what the shop would
+  charge now, so nothing can be bought and sold at a profit.
+* **A boss has one rule, and it is the story's** (`bossRuleOf`), in round 8 only, through `RuleConfig.boss`. Do not say who
+  the boss is before they sit down: the shop before names the rule, never the character. Measure a new one with and without.
+* **A tier keeps what the last one asked and adds one thing.** What is open is read off the runs won (`Past.tier`). The daily run has
+  no tier and none of the player's unlocks, or it would not be the same for everybody. Its seed is made in `src/server/daily.ts` from a
+  secret and must never reach a browser, which could otherwise work out the day's walls.
 * **What a player has earned is worked out, never stored.** Each run's summary lists what it earned; `pastOf` in
   `run.ts` adds those up, with what older runs' figures show. `startRun` is given the result, and `run.perks` is
   settled there: nothing earned changes the run it was earned in. A record that cannot be read must not stop a run.
@@ -182,6 +194,9 @@ public/updates.txt Changelog, oldest first
   badge on both screens, and tiles crossing the felt. A tile nobody has shown is a `back`. Play never waits for it.
 * **Every perk and upgrade has a picture that moves once,** in `Emblem.tsx`, which will not compile without one for a new id.
   It plays when chosen or bought, and beside its line when it pays. Moves are the named ones in `emblems.css`.
+* **The big moments are read off the view too:** `arrivals.ts` who comes back changed, `moods.ts` how an opponent takes it and who is at
+  risk, `RunEnding.tsx` how a run ended, `useTally` the count of a hand. They play once, in `scenes.css`, hold nobody up, and are
+  skipped where motion is reduced, so whatever one says must be written somewhere else as well.
 * **What is seen is heard.** `soundsBetween.ts` turns the same two views into cues, and will not compile without a sound for a
   new `EffectKind`. A new sound is a name and a case in `sound.ts`; render it through `soundOn` on an `OfflineAudioContext` and
   check its peak against the others (0.1 to 0.25), and that a phone speaker can carry it (above about 150 Hz).
@@ -198,7 +213,7 @@ public/updates.txt Changelog, oldest first
 * **An achievement unlocks something small and never touches the table.** Starting chips go in the purse, since every
   round is scored from `STARTING_CHIPS` and the objectives read it. A new kind of unlock is a field of `Perks`; measure
   the pass rates with every achievement as well as with none.
-* **The opponents talk; they do not play differently.** All twelve are the same computer, so a round's pass rate
+* **The opponents talk; they do not play differently.** Bar the boss's one rule, all twelve are the same computer, so a round's pass rate
   does not depend on who sits down. A line is at most 90 characters, never hurries the player, and says
   nothing the table cannot see. What is said is chosen from the run and the log entry, never at random, so the
   tablet and the phone agree.

@@ -1,8 +1,11 @@
 "use client";
 
+import { useId, useState } from "react";
 import { CHARMS, CUTTER_CHIPS, ENVELOPE_CHIPS, HAGGLER_OFF } from "@/game/charms";
 import { type RunView, shopIsOpen } from "@/game/run";
-import { UPGRADES, type UpgradeId, priceOf } from "@/game/upgrades";
+import { SYNERGIES, SYNERGY_NEEDS, synergiesOf, synergyStep } from "@/game/synergies";
+import { UPGRADES, type UpgradeId, priceOf, salePrice } from "@/game/upgrades";
+import type { ShopCommand } from "@/server/runs";
 import { Emblem } from "./Emblem";
 
 /** What the run's perk has just done for this shop, where it is one that does. */
@@ -14,11 +17,64 @@ export function perkAtShop({ charm, status, gems }: RunView): string | null {
   return charm === "eye" ? "One more to choose from" : null;
 }
 
+/** What an offer would do for its set, if it would do anything. */
+function Together({ id, owned }: { id: UpgradeId; owned: readonly UpgradeId[] }) {
+  const step = synergyStep(id, owned);
+  if (!step) return null;
+  const { name, detail } = SYNERGIES[step.id];
+  return step.completes ? (
+    <span className="shop__synergy shop__synergy--completes">
+      Completes {name}<span className="shop__synergy-detail">: {detail}</span>
+    </span>
+  ) : (
+    <span className="shop__synergy">
+      1 of {SYNERGY_NEEDS} for {name}
+    </span>
+  );
+}
+
+/** What the run owns, each with what the shop gives for it. */
+function SellBack({ id, run, busy, onShop }: { id: string; run: RunView; busy: boolean; onShop: (command: ShopCommand) => void }) {
+  const held = synergiesOf(run.upgrades);
+  return (
+    <ul className="shop__sell" id={id} aria-label="Sell back for half the price">
+      {run.upgrades.map((u) => {
+        const left = synergiesOf(run.upgrades.filter((other) => other !== u));
+        const lost = held.filter((s) => !left.includes(s));
+        const chips = salePrice(u, run.terms.discount);
+        return (
+          <li key={u} className="shop__sale">
+            <span className="shop__text">
+              <span className="shop__name">{UPGRADES[u].name}</span>
+              <span className="shop__detail">
+                {lost.length > 0 ? `Ends ${lost.map((s) => SYNERGIES[s].name).join(" and ")}. ` : ""}
+                {UPGRADES[u].detail}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="btn shop__buy"
+              disabled={busy}
+              aria-label={`Sell ${UPGRADES[u].name} for ${chips} chips`}
+              onClick={() => onShop({ type: "sell", upgrade: u })}
+            >
+              Sell · +{chips}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * The shop between rounds, and before the first: what it has put out, what each does and costs, and
- * the chips there are to spend. The same on both screens, and either may buy.
+ * the chips there are to spend. The same on both screens, and either may buy,
+ * sell back or pay to see others.
  */
-export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy: (id: UpgradeId) => void }) {
+export function Shop({ run, busy, onShop }: { run: RunView; busy: boolean; onShop: (command: ShopCommand) => void }) {
+  const [selling, setSelling] = useState(false);
+  const sellId = useId();
   if (!shopIsOpen(run) || run.offers.length === 0) return null;
   const perk = perkAtShop(run);
   return (
@@ -36,10 +92,29 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
             </span>
           </span>
         ) : null}
+        <span className="shop__more">
+          {run.rerollCost !== null ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              disabled={busy || run.purse < run.rerollCost}
+              aria-label={`See other upgrades for ${run.rerollCost} chips`}
+              onClick={() => onShop({ type: "reroll" })}
+            >
+              <span aria-hidden>↻</span> Others · {run.rerollCost}
+            </button>
+          ) : null}
+          {run.upgrades.length > 0 ? (
+            <button type="button" className="btn btn--ghost btn--sm" aria-expanded={selling} aria-controls={sellId} onClick={() => setSelling(!selling)}>
+              {selling ? "Done selling" : "Sell…"}
+            </button>
+          ) : null}
+        </span>
         <span className="shop__purse" role="status">
           <strong>{run.purse}</strong> chips to spend
         </span>
       </div>
+      {selling && run.upgrades.length > 0 ? <SellBack id={sellId} run={run} busy={busy} onShop={onShop} /> : null}
       <ul className="shop__offers">
         {run.offers.map((id, i) => {
           const { name, chinese, detail, rarity } = UPGRADES[id];
@@ -53,7 +128,9 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
                   {name} <span className="shop__zh">{chinese}</span>
                   {rarity === "common" ? null : <span className="shop__rarity">{rarity === "rare" ? "Rare" : "Legendary"}</span>}
                 </span>
-                <span className="shop__detail">{detail}</span>
+                <span className="shop__detail">
+                  {detail} <Together id={id} owned={run.upgrades} />
+                </span>
               </span>
               {owned ? (
                 <span className="shop__bought">
@@ -65,9 +142,9 @@ export function Shop({ run, busy, onBuy }: { run: RunView; busy: boolean; onBuy:
                   className="btn shop__buy"
                   disabled={busy || short > 0}
                   aria-label={`Buy ${name} for ${price} chips${short > 0 ? `, ${short} more than you have` : ""}`}
-                  onClick={() => onBuy(id)}
+                  onClick={() => onShop({ type: "buy", upgrade: id })}
                 >
-                  {perk && run.charm === "haggler" ? <s className="shop__was">{priceOf(id, run.perks.discount)}</s> : null}
+                  {perk && run.charm === "haggler" ? <s className="shop__was">{priceOf(id, run.terms.discount - HAGGLER_OFF)}</s> : null}
                   {short > 0 ? `${price} · ${short} short` : `Buy · ${price}`}
                 </button>
               )}
@@ -113,6 +190,16 @@ export function UpgradeList({ run, compact = false }: { run: RunView; compact?: 
           </li>
         );
       })}
+      {synergiesOf(run.upgrades).map((id) => (
+        <li key={id} className="upgrade upgrade--synergy">
+          <span className="upgrade__zh" aria-hidden>
+            {SYNERGIES[id].chinese}
+          </span>
+          <span className="upgrade__text">
+            <span className="upgrade__name">{SYNERGIES[id].name}</span> <span className="upgrade__detail">Synergy · {SYNERGIES[id].detail}</span>
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

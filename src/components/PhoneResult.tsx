@@ -1,16 +1,21 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { RoomView } from "@/game/room";
-import { LineEmblem } from "./Emblem";
+import type { ScoreResult } from "@/game/scoring";
+import { LineEmblem, paysAt } from "./Emblem";
+import { useTally } from "./useTally";
+import { BossNote } from "./RunKinds";
+import { RunEnding } from "./RunEnding";
 import { type Seat, tileName } from "@/game/tiles";
 import { chipsOf } from "./TableEffects";
 import { WinningHand, isLastHand, joinNames, signed, winnersOf, winningTile, youFirst } from "./TableResult";
 import { MetCount, ObjectiveList, ProgressTotals, RunTrack } from "./Objectives";
 import { Parlor } from "./Parlor";
 import { Shop, UpgradeList } from "./Shop";
-import type { UpgradeId } from "@/game/upgrades";
+import type { ShopCommand } from "@/server/runs";
 import { nextStep, roundLabel, runHeadline } from "./runText";
+import { pane } from "@/hooks/oneScreen";
 import { useProgress } from "@/hooks/useProgress";
 import { YourGame } from "./GameStats";
 
@@ -54,6 +59,11 @@ function yourShare(view: RoomView, seat: Seat, nameOf: (s: Seat) => string): str
     : `${nameOf(from)} threw it and pays alone.`;
 }
 
+/** The hand's faan, going up as its patterns land. */
+function CountedFaan({ score }: { score: ScoreResult }) {
+  return <>{useTally(score).faan} faan</>;
+}
+
 /**
  * The end of a hand on a phone, in the space above the hand: what it cost or
  * paid you and why, the winner's hand with the tile it went out on ringed,
@@ -68,7 +78,7 @@ export function PhoneResult({
   onHide,
   onward,
   busy,
-  onBuy,
+  onShop,
   openedAt = null,
 }: {
   view: RoomView;
@@ -78,7 +88,7 @@ export function PhoneResult({
   /** The button to whatever comes next. */
   onward: ReactNode;
   busy: boolean;
-  onBuy: (id: UpgradeId) => void;
+  onShop: (command: ShopCommand) => void;
   /** When the shop opened by this screen's clock, or null to keep the parlor quiet. */
   openedAt?: number | null;
 }) {
@@ -99,8 +109,10 @@ export function PhoneResult({
           <span className="phone-result__kicker">{roundLabel(view.run)}</span>
           <span className="phone-result__big">{headline.title}</span>
           <span className="phone-result__why">{headline.detail}</span>
+          {/* On one screen the table above is showing it. */}
+          {pane() === null ? <RunEnding run={view.run} /> : null}
           {/* Before the objectives: they are all met, and this is what there is left to decide. */}
-          <Shop run={view.run} busy={busy} onBuy={onBuy} />
+          <Shop run={view.run} busy={busy} onShop={onShop} />
           <div className="phone-summary__run">
             <RunTrack run={view.run} />
             <MetCount run={view.run} />
@@ -110,6 +122,7 @@ export function PhoneResult({
         </div>
         <div className="phone-result__table">
           {onward}
+          <BossNote run={view.run} />
           <Parlor run={view.run} openedAt={openedAt} keep={4} />
           <div className="phone-result__head">
             <h2 className="phone-result__title">This round</h2>
@@ -173,7 +186,7 @@ export function PhoneResult({
             {shown.score ? (
               <span className="phone-result__faan">
                 {winners.length > 1 ? `${shown.winner === seat ? "Yours" : nameOf(shown.winner)}: ` : ""}
-                {shown.score.scoredFaan} faan
+                <CountedFaan key={view.handNumber} score={shown.score} />
               </span>
             ) : null}
           </div>
@@ -197,7 +210,7 @@ export function PhoneResult({
           {shown.score ? (
             <ul className="phone-result__patterns" aria-label="Faan breakdown">
               {shown.score.patterns.map((p, i) => (
-                <li key={i} className="phone-result__pattern">
+                <li key={i} className="phone-result__pattern tally" style={{ "--at": `${paysAt(i)}ms` } as CSSProperties}>
                   <LineEmblem pattern={p.key} row={i} />
                   {p.name} <strong>{p.faan}</strong>
                 </li>

@@ -15,9 +15,11 @@ import { PlayerStats } from "./GameStats";
 import { MetCount, ObjectiveList, RunTrack } from "./Objectives";
 import { Shop, UpgradeList } from "./Shop";
 import { Parlor } from "./Parlor";
+import { BossNote } from "./RunKinds";
+import { RunEnding } from "./RunEnding";
 import { Quote } from "./TableTalk";
 import { runHeadline } from "./runText";
-import type { UpgradeId } from "@/game/upgrades";
+import type { ShopCommand } from "@/server/runs";
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -40,7 +42,7 @@ export function GameComplete({
   onHide,
   onAdvance,
   onNewRun,
-  onBuy,
+  onShop,
   busy,
   remark = null,
   openedAt = null,
@@ -49,8 +51,8 @@ export function GameComplete({
   name: (seat: Seat) => string;
   onHide: () => void;
   onAdvance: () => void;
-  onNewRun: () => void;
-  onBuy: (id: UpgradeId) => void;
+  onNewRun: (daily?: boolean) => void;
+  onShop: (command: ShopCommand) => void;
   busy: boolean;
   /** An opponent's last word on the round. */
   remark?: Remark | null;
@@ -90,12 +92,17 @@ export function GameComplete({
               See the table
             </button>
             <ShareScores view={view} name={name} className="btn btn--ghost" />
+            {alone || cleared ? null : (
+              <button type="button" className="btn btn--ghost" disabled={busy || !view.seated} onClick={() => onNewRun(true)}>
+                Daily run
+              </button>
+            )}
             {alone ? null : (
               <button
                 type="button"
                 className="btn btn--primary"
                 disabled={busy || !view.seated}
-                onClick={cleared ? onAdvance : onNewRun}
+                onClick={() => (cleared ? onAdvance() : onNewRun())}
               >
                 {cleared ? `Start round ${run.round + 1}` : "New run"}
               </button>
@@ -104,7 +111,9 @@ export function GameComplete({
         </header>
 
         <div className="game-over__body">
-          {alone ? null : <Shop run={run} busy={busy || !view.seated} onBuy={onBuy} />}
+          <RunEnding run={run} />
+          {alone ? null : <BossNote run={run} />}
+          {alone ? null : <Shop run={run} busy={busy || !view.seated} onShop={onShop} />}
           <div className="game-over__side">
             <section className="result-sheet__panel" aria-labelledby="game-objectives">
               <div className="result-sheet__panel-head">

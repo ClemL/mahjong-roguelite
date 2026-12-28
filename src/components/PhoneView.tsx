@@ -43,6 +43,7 @@ import { PhoneSettings } from "./PhoneSettings";
 import { PlayLog } from "./PlayLog";
 import { PhoneResult } from "./PhoneResult";
 import { ObjectiveList, RoundWon } from "./Objectives";
+import { wallIsLow } from "./moods";
 import { nextStep, objectivesMet, runHeadline } from "./runText";
 import { FormingMeld, useFormingMeld } from "./FormingMeld";
 import { useTakeBackAssist } from "@/hooks/useTakeBackAssist";
@@ -752,6 +753,12 @@ export function PhoneView({
           : "New run"}
     </button>
   ) : null;
+  const daily =
+    view.phase === "gameOver" && !cleared ? (
+      <button type="button" className="btn btn--ghost btn--sm" disabled={api.busy} onClick={() => void api.act({ type: "start", daily: true })}>
+        Daily run
+      </button>
+    ) : null;
 
   const resultKey = `${view.handNumber}-${view.phase}`;
   // The end of the game has its standings to show even when it was ended mid-hand.
@@ -907,7 +914,7 @@ export function PhoneView({
             </span>
           ) : null}
         </span>
-        <span className="phone__wall">{view.wallCount} left</span>
+        <span className={wallIsLow(view) ? "phone__wall wall-low" : "phone__wall"}>{view.wallCount} left</span>
         <Gems run={view.run} />
         <span className="phone__bar-gap" />
         {/* Which screen this is, of the ones a swipe moves through. */}
@@ -1220,9 +1227,14 @@ export function PhoneView({
           seat={seat}
           nameOf={nameOf}
           onHide={() => setResultAside(resultKey)}
-          onward={onward}
+          onward={
+            <>
+              {onward}
+              {daily}
+            </>
+          }
           busy={api.busy}
-          onBuy={(upgrade) => void api.act({ type: "buy", upgrade })}
+          onShop={(command) => void api.act(command)}
           openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
         />
       ) : null}

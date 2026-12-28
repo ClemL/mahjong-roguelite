@@ -7,6 +7,7 @@
  * It gives away nothing of a story: not who is upgraded, nor who the boss is.
  */
 import { ACHIEVEMENTS } from "./achievements";
+import { BOSS_RULES } from "./bosses";
 import { CHARM_IDS, CHARM_OFFERS } from "./charms";
 import { OBJECTIVE_KINDS, OPENING_OBJECTIVES, type ObjectiveKind, STEPS, objectiveTitle } from "./objectives";
 import type { Form, Sign } from "./opponents";
@@ -14,7 +15,9 @@ import type { Perks } from "./perks";
 import { MEET_AGAIN_EVERY, STORY_IDS, STORY_ROUNDS } from "./story";
 import { DEFAULT_RULES, GEMS_PER_ROUND, MINI_WALL, type RuleNote, STARTING_CHIPS, limitFaanFor, minFaanFor } from "./rules";
 import type { TileCode } from "./tiles";
-import { type Rarity, SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, priceOf, rarityOdds } from "./upgrades";
+import { type Rarity, SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, REROLL_CHIPS, priceOf, rarityOdds } from "./upgrades";
+import { SYNERGIES, SYNERGY_IDS, SYNERGY_NEEDS } from "./synergies";
+import { TIERS, tierTerms } from "./tiers";
 
 const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
 const inWords = (n: number) => NUMBERS[n] ?? String(n);
@@ -91,7 +94,33 @@ export const RUN_NOTES: readonly RuleNote[] = [
     body:
       "Opens each time you clear a round. It also opens before round 1, beside your perks, if your achievements gave you chips enough to " +
       `buy something in it. There are ${inWords(SHOP_OFFERS)} upgrades to choose from, or more with the right ` +
-      "achievement. You may buy as many as you can pay for, on either screen, and what you do not spend is kept.",
+      "achievement. You may buy as many as you can pay for, on either screen, and what you do not spend is kept. " +
+      `Others can be put out in their place for ${REROLL_CHIPS} chips, and ${REROLL_CHIPS} more each time after that. ` +
+      "An upgrade you own sells back for half its price.",
+  },
+  {
+    title: "Synergies",
+    body:
+      `Own ${inWords(SYNERGY_NEEDS)} upgrades that go together and you get a bonus as well, for as long as you keep both. The shop ` +
+      "says so on whatever would start or complete one. They are listed with the upgrades.",
+  },
+  {
+    title: "The boss",
+    body:
+      `Round ${STORY_ROUNDS} has a boss, who bends one rule of the table. The shop before it tells you which: ` +
+      `${Object.values(BOSS_RULES).map(({ name, detail }) => `${name}: ${detail.charAt(0).toLowerCase()}${detail.slice(1)}`).join(". ")}.`,
+  },
+  {
+    title: "How hard",
+    body:
+      `The first time you win a run, a harder way to play opens: ${TIERS[1].name}. Winning that opens ${TIERS[2].name}, and that ` +
+      `${TIERS[TIERS.length - 1].name}. You choose before round 1, and each keeps what the last one asked. ${tierTerms(TIERS.length - 1).join(". ")}.`,
+  },
+  {
+    title: "The daily run",
+    body:
+      "One run a day is the same for everybody: its deals, its perks and its shop. Nothing your achievements unlock counts in it, and " +
+      "it is never at a harder setting. Try it as often as you like. Your best of the day is kept until midnight in New York.",
   },
   {
     title: "Achievements",
@@ -154,6 +183,12 @@ export function upgradeShelves(perks: Pick<Perks, "luck" | "discount">): {
   }));
 }
 
+/** What goes together, and what owning enough of it adds. */
+export const SYNERGY_NOTES: readonly RuleNote[] = SYNERGY_IDS.map((id) => {
+  const { name, chinese, of, detail } = SYNERGIES[id];
+  return { title: `${name} ${chinese}`, body: `${detail}. Any ${inWords(SYNERGY_NEEDS)} of ${of.map((u) => UPGRADES[u].name).join(", ")}.` };
+});
+
 /** Who each of them is, away from the table. */
 export const CHARACTER_NOTES: Record<Sign, string> = {
   rat: "Lends to the whole street and forgets none of it. Counts everything, starting with your chips.",
@@ -185,6 +220,7 @@ export const CAST_NOTES: readonly RuleNote[] = [
     title: "How they play",
     body:
       "All twelve play the same game, upgraded or not. An upgrade changes how they look and what they say, never their tiles. " +
+      "Only the boss of the last round has a rule of their own. " +
       `Their hands must be worth ${minFaanFor(DEFAULT_RULES, false)} faan to win. Yours need ${minFaanFor(DEFAULT_RULES, true)}.`,
   },
   {

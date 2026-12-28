@@ -12,7 +12,7 @@ import type { Moment } from "./moments";
 /** Custom properties are not in React's style typing. */
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
-function prefersStillness(): boolean {
+export function prefersStillness(): boolean {
   return (
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
