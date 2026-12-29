@@ -212,7 +212,25 @@ objectives of the round just played that it would have helped with, which the ne
 still asks, and an objective names whatever moved it. What they count is for the
 objective alone: the chips on the table, the score sheet and the achievements are as they were.
 
-@@VALUES@@
+What each upgrade is worth was measured over 124 rounds, each replayed with it and without
+for the Normal computer, which neither saves dragons nor plays towards an objective:
+
+| Upgrade | Chips a round | Per 100 chips of its price |
+| --- | --- | --- |
+| Ink Brush, Loose Change, Bamboo Grove | +18 to +21 | 17 to 19 |
+| Missing Ink | +10 | 9 |
+| Stone Garden, Weather Vane | +6 | 6, 13 |
+| Fourth Wheel | +3 | 8 |
+| Lantern Festival | +3 | 4 |
+| Red Lantern, Jade Seal, Blank Page | +1 to +2 | 3 to 4 |
+
+The three single dragons are still the least of them for this player: it seldom holds a pair.
+The dear ones are good to about 6 chips and the cheap ones to 1 or 2.
+Over rounds 5 to 8, whatever they asked for, those that help with the objectives cleared more
+of them: Family Shrine 9 points, Good Name 6, Heavy Hand and River Crossing 3, and Lucky Abacus
+1 or 2, with 14 in rounds 2 to 4. Those are good only to about 4 to 9 points, so their order is not
+settled. Benefit of the Doubt cleared the round it was used on 31 points more often in
+rounds 5 to 8, give or take 11.
 
 While it is open, all twelve opponents chat around the parlor beside it, a line
 every few seconds: general banter in small exchanges, drawn from the run's seed,
@@ -409,19 +427,26 @@ before them with the same player, who here only spends a gem on a win that would
 | Before, 302 runs | 64% | 63% | 64% | 56% | 49% | 41% | 37% | 31% |
 | With synergies, rerolls and the boss, 334 runs | 64% | 64% | 64% | 57% | 55% | 45% | 37% | 31% |
 
-Good to about 5 points in the first row and 6 in the second. The harder tiers were measured
-again once Back Alley and Gambling Den asked for more objectives, with the same player:
+Good to about 5 points in the first row and 6 in the second. All four tiers were measured
+again with the suit upgrades at 110 chips and the six that help with objectives, by the same player:
 
 | Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | All |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Teahouse, 358 runs | 65% | 61% | 58% | 62% | 58% | 43% | 35% | 27% | 51.2% |
-| Back Alley, 351 runs | 57% | 54% | 53% | 53% | 51% | 38% | 30% | 26% | 45.3% |
-| Gambling Den, 373 runs | 57% | 54% | 51% | 51% | 45% | 35% | 24% | 21% | 42.4% |
-| Dragon Gate, 199 runs | 55% | 56% | 52% | 53% | 41% | 33% | 20% | 13% | 40.4% |
+| Teahouse, the shop before, 335 runs | 65% | 61% | 57% | 63% | 58% | 43% | 33% | 28% | 50.9% |
+| Teahouse, 301 runs | 65% | 63% | 60% | 64% | 61% | 49% | 45% | 45% | 56.6% |
+| Back Alley, 289 runs | 56% | 57% | 55% | 54% | 56% | 45% | 37% | 36% | 49.5% |
+| Gambling Den, 280 runs | 56% | 56% | 52% | 50% | 43% | 40% | 30% | 30% | 44.8% |
+| Dragon Gate, 296 runs | 56% | 55% | 52% | 51% | 45% | 40% | 25% | 18% | 42.9% |
+| Dragon Gate, the shop before, 336 runs | 56% | 55% | 51% | 52% | 45% | 34% | 21% | 12% | 40.8% |
 
-Over all eight rounds each tier is harder than the one before it on the same deals: Back Alley
-by 5.6 points (give or take 2.2), Gambling Den by 3.1 more (1.1) and Dragon Gate by 1.9 more (1.2).
-Fewer gems without the extra objective cost 2.5 points (2.2), and prices up 60% on top of that
+On the same deals the new shop clears 9.7 points more of rounds 5 to 8 in the Teahouse (give or
+take 2.3) and 3.4 more in Dragon Gate (2.1), where there are fewer chips to buy with. Buying what helps with the
+objectives ahead of everything else came out the same as buying the dearest: 0.4 points less in the Teahouse (1.5),
+0.9 more in Dragon Gate (1.4).
+
+Over all eight rounds each tier is still harder than the one before it on the same deals: Back Alley
+by 7.2 points (give or take 2.7), Gambling Den by 4.4 more (1.2) and Dragon Gate by 2.1 more (1.1).
+What the tiers are made of was measured with the shop as it was. Fewer gems without the extra objective cost 2.5 points (2.2), and prices up 60% on top of that
 1.2 (1.3): this player leaves gems unspent and has chips to spare late in a run. Raising one more
 objective in every round, not every other, took Gambling Den to 15% in round 8 and Dragon Gate to 9%. Allowing the opponents 1 faan all run long, before the tiers asked for more
 objectives, took round 8 to 15%, which is why it starts at round 7. Without a boss's rule round 8 was cleared 35% of the time against 31% with one, and by
