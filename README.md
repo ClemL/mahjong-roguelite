@@ -331,8 +331,8 @@ before it asked and adds something:
 | Tier | Adds |
 | --- | --- |
 | Teahouse 茶樓 | The run as it is |
-| Back Alley 後巷 | 1 gem a round, not 2 |
-| Gambling Den 賭坊 | The shops between rounds charge 25% more |
+| Back Alley 後巷 | The run opens with one more objective, and each round brings 1 gem, not 2 |
+| Gambling Den 賭坊 | From round 3, every other round raises one more objective, and the shops between rounds charge 25% more |
 | Dragon Gate 龍門 | From round 7, opponents may win with 1 faan |
 
 ### The daily run
@@ -395,15 +395,23 @@ before them with the same player, who here only spends a gem on a win that would
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Before, 302 runs | 64% | 63% | 64% | 56% | 49% | 41% | 37% | 31% |
 | With synergies, rerolls and the boss, 334 runs | 64% | 64% | 64% | 57% | 55% | 45% | 37% | 31% |
-| Back Alley, 132 runs | 63% | 64% | 62% | 62% | 54% | 49% | 32% | 33% |
-| Gambling Den, 124 runs | 61% | 61% | 62% | 62% | 53% | 48% | 31% | 30% |
-| Dragon Gate, 192 runs | 62% | 64% | 60% | 59% | 52% | 48% | 27% | 22% |
 
-Good to about 5 points in the first two rows and 6 to 9 in the rest, so of the tiers only
-Dragon Gate's last two rounds are plainly harder for the computer; fewer gems and dearer
-upgrades should cost a person who uses them well more than that. Allowing the opponents 1 faan
-all run long took round 8 to 15% and no round past the first above 50%, which is why it starts
-at round 7. Without a boss's rule round 8 was cleared 35% of the time against 31% with one, and by
+Good to about 5 points in the first row and 6 in the second. The harder tiers were measured
+again once Back Alley and Gambling Den asked for more objectives, with the same player:
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Teahouse, 358 runs | 65% | 61% | 58% | 62% | 58% | 43% | 35% | 27% | 51.2% |
+| Back Alley, 351 runs | 57% | 54% | 53% | 53% | 51% | 38% | 30% | 26% | 45.3% |
+| Gambling Den, 373 runs | 57% | 54% | 51% | 51% | 45% | 35% | 24% | 21% | 42.4% |
+| Dragon Gate, 199 runs | 55% | 56% | 52% | 53% | 41% | 33% | 20% | 13% | 40.4% |
+
+Over all eight rounds each tier is harder than the one before it on the same deals: Back Alley
+by 5.6 points (give or take 2.2), Gambling Den by 3.1 more (1.1) and Dragon Gate by 1.9 more (1.2).
+Fewer gems without the extra objective cost 2.5 points (2.2), and prices up 60% on top of that
+1.2 (1.3): this player leaves gems unspent and has chips to spare late in a run. Raising one more
+objective in every round, not every other, took Gambling Den to 15% in round 8 and Dragon Gate to 9%. Allowing the opponents 1 faan all run long, before the tiers asked for more
+objectives, took round 8 to 15%, which is why it starts at round 7. Without a boss's rule round 8 was cleared 35% of the time against 31% with one, and by
 story with one: The Smith’s Bargain 31%, The Vermilion Stage 34%, The Empty Throne 26%, The Borrowed Moon
 32%, each good to about 10 points.
 

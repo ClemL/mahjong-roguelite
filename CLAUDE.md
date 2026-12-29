@@ -169,7 +169,8 @@ public/updates.txt Changelog, oldest first
   charge now, so nothing can be bought and sold at a profit.
 * **A boss has one rule, and it is the story's** (`bossRuleOf`), in round 8 only, through `RuleConfig.boss`. Do not say who
   the boss is before they sit down: the shop before names the rule, never the character. Measure a new one with and without.
-* **A tier keeps what the last one asked and adds one thing.** What is open is read off the runs won (`Past.tier`). The daily run has
+* **A tier keeps what the last one asked and adds to it.** What a round asks for is what makes one harder: fewer gems or dearer
+  upgrades alone cost 1 to 3 points. `setTier` redraws round 1's objectives with it. What is open is read off the runs won (`Past.tier`). The daily run has
   no tier and none of the player's unlocks, or it would not be the same for everybody. Its seed is made in `src/server/daily.ts` from a
   secret and must never reach a browser, which could otherwise work out the day's walls.
 * **What a player has earned is worked out, never stored.** Each run's summary lists what it earned; `pastOf` in

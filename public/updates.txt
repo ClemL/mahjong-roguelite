@@ -165,3 +165,4 @@
 2026-12-28T11:24:00Z - Round 8’s boss now bends one rule of the table, different in each story, and says which before the round
 2026-12-28T11:26:00Z - Harder runs: winning a run opens the next of three tiers. The daily run is the same for everybody, with your best of the day kept
 2026-12-28T11:28:00Z - Scenes: the boss’s entrance, opponents changing as they are rebuilt, a win counted line by line, a warning as the wall runs low, opponents reacting on the felt, and an ending for a run won or lost
+2026-12-28T15:49:00Z - Back Alley and Gambling Den are harder: Back Alley opens with one more objective, and Gambling Den raises one more in every other round from round 3
