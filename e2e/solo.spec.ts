@@ -42,6 +42,7 @@ async function nothingSpills(page: Page, what: string): Promise<void> {
       [".solo-coach button", ".solo-coach"],
       [".solo-coach .tile", ".solo-coach"],
       [".solo-info .objective", ".solo-info"],
+      [".solo-info .objective__text", ".objective"],
       [".solo-table", ".phone--solo"],
       [".phone__hand .tile", ".phone--solo"],
       [".phone__melds .tile", ".phone--solo"],
@@ -169,6 +170,8 @@ for (const viewport of [UPRIGHT, LYING, FOLDED, FOLDED_SHORT]) {
       wallCount: 6,
       players: real.players.map((p: View, i: number) => ({
         ...p,
+        // The longest name there is, whoever sat down.
+        occupant: i === 0 ? p.occupant : { ...p.occupant, name: "Trickster Hou" },
         melds: sets,
         flowers: [tile("f1", i), tile("f2", i)],
         ...(i === 0 ? { hand: ["m4", "m5", "p2", "p2"].map((code, n) => tile(code, 70 + n)) } : {}),
@@ -182,6 +185,10 @@ for (const viewport of [UPRIGHT, LYING, FOLDED, FOLDED_SHORT]) {
     await expect(page.locator(".solo-info .objective")).toHaveCount(6);
     await nothingSpills(page, "late in a round");
     await picture(page, `late-${viewport.height}`);
+    // And with the text as large as the settings make it.
+    await page.evaluate(() => (document.documentElement.dataset.text = "130"));
+    await nothingSpills(page, "late in a round, in large text");
+    await picture(page, `large-${viewport.height}`);
     await page.unrouteAll({ behavior: "wait" });
     await finish(solo);
   });

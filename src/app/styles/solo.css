@@ -402,7 +402,8 @@
 
 .phone--strip .solo-seat {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  /* A long name is cut short before the sets are pushed onto a third row, which would take the discards' room. */
+  grid-template: auto minmax(0, 1fr) / minmax(0, auto) minmax(min(128px, 26px + var(--laid) * 18px), 1fr);
   gap: 4px 8px;
   padding: 5px 8px 6px;
   border-radius: 14px;
@@ -437,7 +438,7 @@
   top: 37px;
   z-index: 2;
   padding: 0 3px;
-  font-size: calc(8.5px * var(--text-scale, 1));
+  font-size: min(calc(8.5px * var(--text-scale, 1)), 9px);
   letter-spacing: 0;
 }
 
@@ -449,13 +450,23 @@
   justify-content: flex-end;
   align-content: center;
   gap: 2px 3px;
-  --tile-sm: clamp(11px, calc(170px / var(--laid)), 17px);
+  --tile-sm: clamp(11px, calc(160px / var(--laid)), 16px);
 }
 
 .phone--strip .solo-seat__open > .rack__count {
   width: 20px;
   height: 28px;
   font-size: calc(13px * var(--text-scale, 1));
+}
+
+/* Three lines are all the row holds; the run so far, in the menu, has them at any size. */
+.phone--strip .solo-info .objective__text,
+.phone--strip .solo-info .objective__text > * {
+  font-size: min(calc(12px * var(--text-scale, 1)), 12px);
+}
+
+.phone--strip .solo-info .objective__text > :last-child {
+  white-space: nowrap;
 }
 
 .phone--strip .solo-pond {
@@ -797,7 +808,7 @@
 @container (max-height: 790px) and (min-height: 480px) {
   .phone--open .solo-seat--across {
     display: grid;
-    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / minmax(0, auto) minmax(min(158px, 34px + var(--laid) * 26px), 1fr);
     gap: 4px 8px;
   }
 
@@ -808,5 +819,20 @@
   .phone--open .solo-seat--across > .solo-seat__open {
     justify-content: flex-start;
     --tile-sm: clamp(14px, calc(220px / var(--laid)), 24px);
+  }
+}
+
+/* The shortest strip is the narrowest too: the picture gives the name some of its room. */
+@container (max-height: 380px) {
+  .phone--strip .solo-seat__head {
+    gap: 4px;
+  }
+
+  .phone--strip .solo-seat__head .portrait--pixel {
+    width: 30px;
+  }
+
+  .phone--strip .solo-seat__name > .seat__badge {
+    left: -5px;
   }
 }
