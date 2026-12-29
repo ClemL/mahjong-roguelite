@@ -661,6 +661,14 @@ one is still picked up on the other.
   the menu, turns it down.
 - One menu, **⋯**, has the pause, the run so far, everyone's discards sorted, the
   codex, full screen and all the settings, the table's included.
+- **Between rounds the shop has the screen to itself.** Opened out, every upgrade is
+  tried on a hand you have won in the run, the newest unless you pick another: what
+  it is worth with what you own, what it would be worth with the upgrade as well,
+  and which upgrades and synergies make the difference. It is scored by the rules of
+  the round to come, so with its limit. An upgrade that helps with objectives adds
+  no faan, and names the objectives instead. Folded, the parlor talks beside a list
+  of what is for sale. **Round summary** has the objectives, the scores and the
+  chart, and a way back. Once the last round is won, the summary comes first.
 - Its run is kept apart from the one a device has as a table or as a hand, so
   the same phone can still sit down at a tablet.
 

@@ -172,3 +172,5 @@
 2026-12-29T03:15:00Z - Playing on one screen has a layout of its own: opened out, a round table with everybody the right way up and your hand below; folded, the same game in a strip. Fold or open the phone at any point and the turn carries on
 2026-12-29T03:15:00Z - On one screen a coach’s line over your hand names the throw that leaves you ready, what you would then be waiting on, and what a win would pay
 2026-12-29T03:15:00Z - Play on this screen alone is offered on every device, an ordinary phone included
+2026-12-29T04:20:00Z - On one screen the shop has a page of its own. Opened out, it tries every upgrade on a hand you have won this run and shows its faan before and after, at the limit of the round to come
+2026-12-29T04:20:00Z - Folded, the parlor talks beside the shop. The round’s objectives, scores and chart are a tap away, under Round summary

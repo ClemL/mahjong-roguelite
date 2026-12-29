@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PhoneView } from "../PhoneView";
+import type { UpgradeId } from "@/game/upgrades";
 import { pondTile } from "../pond";
 import { NAMES, dealt, fakeApi, phoneView, sound } from "./fixtures";
 
@@ -70,6 +71,51 @@ describe("the table and the hand on one screen", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Menu/ }));
     fireEvent.click(screen.getByRole("button", { name: "Hide hand" }));
     expect(container.querySelector(".solo-coach__under")).toBeNull();
+  });
+});
+
+describe("the shop on one screen", () => {
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    // Opened out, the summary waits for the table to be measured, which nothing does here.
+    held(946, 425);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  function shopping(change: object = {}) {
+    const real = phoneView(dealt());
+    const view = { ...real, phase: "gameOver" as const, run: { ...real.run!, status: "cleared" as const, purse: 90, offers: ["kong", "pearl"] as UpgradeId[], ...change } };
+    const api = fakeApi(view);
+    render(<PhoneView api={api} view={view} sound={sound} solo />);
+    return api;
+  }
+
+  it("is the page a cleared round ends on, with the summary behind it, and buys", () => {
+    const api = shopping();
+    fireEvent.click(screen.getByRole("button", { name: "Buy Fourth Wheel for 40 chips" }));
+    expect(api.act).toHaveBeenCalledWith({ type: "buy", upgrade: "kong" });
+    expect(screen.getByRole("button", { name: /Buy Dragon’s Pearl for 150 chips, 60 more/ })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Round summary" }));
+    expect(screen.queryByRole("region", { name: "Shop" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Go to the shop" }));
+    expect(screen.getByRole("region", { name: "Shop" })).toBeTruthy();
+  });
+
+  it("waits for a run just won to be celebrated", () => {
+    shopping({ round: 8 });
+    expect(screen.queryByRole("region", { name: "Shop" })).toBeNull();
+    expect(screen.getByRole("region", { name: "The run, won" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Go to the shop" })).toBeTruthy();
+  });
+
+  it("is nowhere once a run is over", () => {
+    shopping({ status: "lost", offers: [] });
+    expect(screen.queryByRole("region", { name: "Shop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go to the shop" })).toBeNull();
   });
 });
 

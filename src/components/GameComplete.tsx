@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import type { Remark } from "@/game/banter";
 import type { RoomView } from "@/game/room";
 import { STARTING_CHIPS } from "@/game/rules";
@@ -42,6 +42,7 @@ export function GameComplete({
   onAdvance,
   onNewRun,
   onShop,
+  toShop = null,
   busy,
   remark = null,
   openedAt = null,
@@ -52,6 +53,8 @@ export function GameComplete({
   onAdvance: () => void;
   onNewRun: (daily?: boolean) => void;
   onShop: (command: ShopCommand) => void;
+  /** The way back to a shop with a page of its own, which then has no place in here. */
+  toShop?: ReactNode;
   busy: boolean;
   /** An opponent's last word on the round. */
   remark?: Remark | null;
@@ -85,6 +88,7 @@ export function GameComplete({
           </div>
           <Quote remark={remark} />
           <div className="result-sheet__head-actions">
+            {toShop}
             <button type="button" className="btn btn--ghost" onClick={onHide}>
               See the table
             </button>
@@ -108,7 +112,7 @@ export function GameComplete({
         <div className="game-over__body">
           <RunEnding run={run} />
           <BossNote run={run} />
-          <Shop run={run} busy={busy || !view.seated} onShop={onShop} />
+          {toShop ? null : <Shop run={run} busy={busy || !view.seated} onShop={onShop} />}
           <div className="game-over__side">
             <section className="result-sheet__panel" aria-labelledby="game-objectives">
               <div className="result-sheet__panel-head">

@@ -71,6 +71,11 @@ process, for local work offline.
   their box by `pondTile`, so a new thing to show has to fit a row that is there. Check it at 864×930, 930×760, 946×425 and
   880×345 with a full table (`nothingSpills` in `e2e/solo.spec.ts`). Ask `alone()` (`src/hooks/oneScreen.ts`) only where
   having no second device matters.
+* **On one screen the shop is a page, `SoloShop`,** and with two devices it is still `Shop` inside the summary; both use the same `Buy`,
+  `Reroll` and `SellBack`. Opened out it tries each offer on a hand the player won: `engine.ts` keeps those as laid down (`won`), the run
+  carries the newest twelve (`wonHands`), and `tryOn.ts` scores them again with `scoreHand` at the next round's limit. Anything new that
+  `scoreHand` reads from the table has to be in `WinContext`, or a trial would score it wrongly; `tryOn.test.ts` plays rounds to check. The table
+  stays mounted and hidden under the page, or the next deal would not be seen. Check a change to it with three, four and five offers (`shopFits`).
 * **A widescreen tablet squares the felt.** Wider than `WIDE_RATIO` (`tableLayout.ts`), the felt is
   square and the width left over is a side panel (`TableSide`): the objectives, the round, the scores,
   the rules in force and quick settings. Each pane can be
@@ -103,6 +108,7 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   upgrades.ts      What the shop sells: each upgrade's rarity, price and when it adds faan
   achievements.ts  What can be earned, how, and what each unlocks for good
   coach.ts         Which throw leaves the hand ready, what it then waits on and what a win pays
+  tryOn.ts         What an upgrade would do for a hand already won, for the shop on one screen
   codex.ts         What the codex says of a run, the objectives, the upgrades and the characters
   charms.ts        The perks a run chooses one of three from; called charms here, since perks.ts was taken
   perks.ts         The kinds of thing an achievement unlocks, and adding them up

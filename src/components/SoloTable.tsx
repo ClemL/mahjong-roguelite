@@ -284,7 +284,7 @@ export function SoloTable({
   gems: ReactNode;
   round: ReactNode;
   /** Opened out, the full account of a hand or a round. Folded, the controller has its own. */
-  sheet: { openedAt: number | null } | null;
+  sheet: { openedAt: number | null; toShop: ReactNode } | null;
   onHide: () => void;
 }) {
   useCallouts(view, {
@@ -396,6 +396,7 @@ export function SoloTable({
                 onAdvance={() => void api.act({ type: "advance" })}
                 onNewRun={(daily) => void api.act({ type: "start", ...(daily ? { daily } : {}) })}
                 onShop={(command) => void api.act(command)}
+                toShop={sheet.toShop}
                 busy={api.busy}
                 remark={talking ? roundRemark(view) : null}
                 openedAt={sheet.openedAt}

@@ -41,6 +41,8 @@ import { SettingsMenu } from "./SettingsMenu";
 import { PhoneSettings } from "./PhoneSettings";
 import { PlayLog } from "./PlayLog";
 import { PhoneResult } from "./PhoneResult";
+import { runEnding } from "./RunEnding";
+import { SoloShop } from "./SoloShop";
 import { ObjectiveList, RoundWon } from "./Objectives";
 import { wallIsLow } from "./moods";
 import { nextStep, objectivesMet, runHeadline } from "./runText";
@@ -281,6 +283,8 @@ export function PhoneView({
   const summaryOpen = page === "summary";
   // The hand's result, put aside to look at the table, by the hand and phase it was for.
   const [resultAside, setResultAside] = useState<string | null>(null);
+  /** The end of a round has two pages on one screen: which was asked for, and of which round. */
+  const [pageAsked, setPageAsked] = useState<{ round: string; page: "shop" | "summary" } | null>(null);
   // The patterns behind a win on offer, opened from the faan beside Win.
   const [faanOpen, setFaanOpen] = useState(false);
   useEffect(() => {
@@ -786,6 +790,15 @@ export function PhoneView({
   const resultKey = `${view.handNumber}-${view.phase}`;
   // The end of the game has its standings to show even when it was ended mid-hand.
   const showResult = over && (result !== null || view.phase === "gameOver") && resultAside !== resultKey;
+  // On one screen the shop has it to itself. A run just won is celebrated first, which the summary does.
+  const roundOver = solo && view.phase === "gameOver" && cleared && view.run!.offers.length > 0;
+  const roundPage = pageAsked?.round === resultKey ? pageAsked.page : runEnding(view.run) === "won" ? "summary" : "shop";
+  const shopping = roundOver && showResult && roundPage === "shop";
+  const toShop = roundOver ? (
+    <button type="button" className="btn btn--primary" onClick={() => setPageAsked({ round: resultKey, page: "shop" })}>
+      Go to the shop
+    </button>
+  ) : null;
   const promptLine = (
     <p className={`phone__prompt${yourTurn || view.claim || view.threat ? " phone__prompt--live" : ""}`}>
       {prompt}
@@ -1092,7 +1105,7 @@ export function PhoneView({
     </div>
   );
 
-  const phoneResult = showResult && !open ? (
+  const phoneResult = showResult && !open && !shopping ? (
     <PhoneResult
       view={view}
       seat={seat}
@@ -1106,6 +1119,7 @@ export function PhoneView({
       }
       busy={api.busy}
       onShop={(command) => void api.act(command)}
+      toShop={toShop}
       openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
     />
   ) : null;
@@ -1209,7 +1223,7 @@ export function PhoneView({
     );
     return (
       <div
-        className={["phone phone--landscape phone--solo", open ? "phone--open" : "phone--strip", showResult && !open ? "phone--result" : ""].filter(Boolean).join(" ")}
+        className={["phone phone--landscape phone--solo", open ? "phone--open" : "phone--strip", showResult && !open ? "phone--result" : "", shopping ? "phone--shopping" : ""].filter(Boolean).join(" ")}
         style={{ "--held": me.hand.length, "--laid": me.melds.reduce((n, m) => n + m.tiles.length, 0) + me.flowers.length } as CSSProperties}
         onPointerDownCapture={onFirstTouch}
         onPointerDown={onSwipeStart}
@@ -1238,7 +1252,7 @@ export function PhoneView({
             </span>
           }
           gems={gems}
-          sheet={showResult && open ? { openedAt: display.tableTalk === "on" ? shopOpenedAt : null } : null}
+          sheet={showResult && open && !shopping ? { openedAt: display.tableTalk === "on" ? shopOpenedAt : null, toShop } : null}
           onHide={() => setResultAside(resultKey)}
         />
         <div className="solo-info">
@@ -1307,7 +1321,7 @@ export function PhoneView({
                     <>
                       {showResult ? null : (
                         <button type="button" className="btn btn--ghost phone__result-open" onClick={() => setResultAside(null)}>
-                          {view.phase === "gameOver" ? "Round summary" : "Result"}
+                          {view.phase !== "gameOver" ? "Result" : roundOver && roundPage === "shop" ? "Shop" : "Round summary"}
                         </button>
                       )}
                       {onward}
@@ -1351,6 +1365,20 @@ export function PhoneView({
           </footer>
         ) : null}
         {phoneResult}
+        {shopping ? (
+          <SoloShop
+            run={view.run!}
+            config={view.config}
+            open={open}
+            saved={view.progressSaved}
+            busy={api.busy}
+            onShop={(command) => void api.act(command)}
+            menu={menu}
+            onSummary={() => setPageAsked({ round: resultKey, page: "summary" })}
+            onward={onward}
+            openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
+          />
+        ) : null}
         {overlays}
       </div>
     );

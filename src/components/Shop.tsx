@@ -19,7 +19,7 @@ export function perkAtShop({ charm, status, gems }: RunView): string | null {
 }
 
 /** What an offer would do for its set, if it would do anything. */
-function Together({ id, owned }: { id: UpgradeId; owned: readonly UpgradeId[] }) {
+export function Together({ id, owned }: { id: UpgradeId; owned: readonly UpgradeId[] }) {
   const step = synergyStep(id, owned);
   if (!step) return null;
   const { name, detail } = SYNERGIES[step.id];
@@ -38,14 +38,14 @@ function Together({ id, owned }: { id: UpgradeId; owned: readonly UpgradeId[] })
  * Which of the objectives just played an offer would have helped with. They only ever
  * go up from there, so the next round asks for the same or more.
  */
-function Helps({ id, run }: { id: UpgradeId; run: RunView }) {
+export function Helps({ id, run }: { id: UpgradeId; run: RunView }) {
   const { helps } = UPGRADES[id];
   const asked = helps ? run.objectives.filter((o) => helps[o.kind]) : [];
   return asked.length > 0 ? <span className="shop__helps">Helps with: {asked.map((o) => objectiveShort(o).replace(/^./, (c) => c.toLowerCase())).join(", ")}</span> : null;
 }
 
 /** What the run owns, each with what the shop gives for it. */
-function SellBack({ id, run, busy, onShop }: { id: string; run: RunView; busy: boolean; onShop: (command: ShopCommand) => void }) {
+export function SellBack({ id, run, busy, onShop }: { id: string; run: RunView; busy: boolean; onShop: (command: ShopCommand) => void }) {
   const held = synergiesOf(run.upgrades);
   return (
     <ul className="shop__sell" id={id} aria-label="Sell back for half the price">
@@ -78,12 +78,52 @@ function SellBack({ id, run, busy, onShop }: { id: string; run: RunView; busy: b
   );
 }
 
+interface AtShop {
+  run: RunView;
+  busy: boolean;
+  onShop: (command: ShopCommand) => void;
+}
+
+/** Buys an offer, or says how far short of it the purse is. */
+export function Buy({ id, run, busy, onShop }: AtShop & { id: UpgradeId }) {
+  const price = priceOf(id, run.terms.discount);
+  const short = price - run.purse;
+  return (
+    <button
+      type="button"
+      className="btn shop__buy"
+      disabled={busy || short > 0}
+      aria-label={`Buy ${UPGRADES[id].name} for ${price} chips${short > 0 ? `, ${short} more than you have` : ""}`}
+      onClick={() => onShop({ type: "buy", upgrade: id })}
+    >
+      {run.charm === "haggler" && run.status === "cleared" ? <s className="shop__was">{priceOf(id, run.terms.discount - HAGGLER_OFF)}</s> : null}
+      {short > 0 ? `${price} · ${short} short` : `Buy · ${price}`}
+    </button>
+  );
+}
+
+/** Pays to see others in their place. */
+export function Reroll({ run, busy, onShop }: AtShop) {
+  if (run.rerollCost === null) return null;
+  return (
+    <button
+      type="button"
+      className="btn btn--ghost btn--sm"
+      disabled={busy || run.purse < run.rerollCost}
+      aria-label={`See other upgrades for ${run.rerollCost} chips`}
+      onClick={() => onShop({ type: "reroll" })}
+    >
+      <span aria-hidden>↻</span> Others · {run.rerollCost}
+    </button>
+  );
+}
+
 /**
  * The shop between rounds, and before the first: what it has put out, what each does and costs, and
  * the chips there are to spend. The same on both screens, and either may buy,
  * sell back or pay to see others.
  */
-export function Shop({ run, busy, onShop }: { run: RunView; busy: boolean; onShop: (command: ShopCommand) => void }) {
+export function Shop({ run, busy, onShop }: AtShop) {
   const [selling, setSelling] = useState(false);
   const sellId = useId();
   if (!shopIsOpen(run) || run.offers.length === 0) return null;
@@ -104,17 +144,7 @@ export function Shop({ run, busy, onShop }: { run: RunView; busy: boolean; onSho
           </span>
         ) : null}
         <span className="shop__more">
-          {run.rerollCost !== null ? (
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              disabled={busy || run.purse < run.rerollCost}
-              aria-label={`See other upgrades for ${run.rerollCost} chips`}
-              onClick={() => onShop({ type: "reroll" })}
-            >
-              <span aria-hidden>↻</span> Others · {run.rerollCost}
-            </button>
-          ) : null}
+          <Reroll run={run} busy={busy} onShop={onShop} />
           {run.upgrades.length > 0 ? (
             <button type="button" className="btn btn--ghost btn--sm" aria-expanded={selling} aria-controls={sellId} onClick={() => setSelling(!selling)}>
               {selling ? "Done selling" : "Sell…"}
@@ -129,9 +159,7 @@ export function Shop({ run, busy, onShop }: { run: RunView; busy: boolean; onSho
       <ul className="shop__offers">
         {run.offers.map((id, i) => {
           const { name, chinese, detail, rarity } = UPGRADES[id];
-          const price = priceOf(id, run.terms.discount);
           const owned = run.upgrades.includes(id);
-          const short = price - run.purse;
           return (
             <li key={id} className={`shop__offer shop__offer--${rarity}${owned ? " shop__offer--owned" : ""}${perk && run.charm === "eye" && i === run.offers.length - 1 ? " shop__offer--eyed" : ""}`}>
               <span className="shop__text">
@@ -149,16 +177,7 @@ export function Shop({ run, busy, onShop }: { run: RunView; busy: boolean; onSho
                   <Emblem id={id} />✓ Bought
                 </span>
               ) : (
-                <button
-                  type="button"
-                  className="btn shop__buy"
-                  disabled={busy || short > 0}
-                  aria-label={`Buy ${name} for ${price} chips${short > 0 ? `, ${short} more than you have` : ""}`}
-                  onClick={() => onShop({ type: "buy", upgrade: id })}
-                >
-                  {perk && run.charm === "haggler" ? <s className="shop__was">{priceOf(id, run.terms.discount - HAGGLER_OFF)}</s> : null}
-                  {short > 0 ? `${price} · ${short} short` : `Buy · ${price}`}
-                </button>
+                <Buy id={id} run={run} busy={busy} onShop={onShop} />
               )}
             </li>
           );
