@@ -1,0 +1,178 @@
+/* ---- the run history page ---- */
+
+.past__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.past__title {
+  margin: 0;
+  font-size: calc(24px * var(--text-scale, 1));
+}
+
+.past__shows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.past__show {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(14px * var(--text-scale, 1));
+  cursor: pointer;
+}
+
+.past__show[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+  font-weight: 700;
+}
+
+.past__count {
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.past__back {
+  margin-left: auto;
+}
+
+.past__empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 0;
+  color: var(--ink-dim);
+}
+
+.past__runs {
+  align-items: start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+}
+
+.past__more {
+  align-self: center;
+}
+
+.past-run {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.past-run--won {
+  border-left-color: var(--gold);
+}
+
+.past-run__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.past-run__end {
+  margin: 0;
+  font-size: calc(17px * var(--text-scale, 1));
+}
+
+.past-run--won .past-run__end {
+  color: var(--gold);
+}
+
+.past-run__kind {
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.past-run__note,
+.past-run__when,
+.past-run__part,
+.past-run__none {
+  font-size: calc(12.5px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.past-run__when {
+  margin-left: auto;
+}
+
+.past-run__how,
+.past-run__none {
+  margin: 0;
+}
+
+.past-run__how {
+  font-size: calc(14px * var(--text-scale, 1));
+  line-height: 1.35;
+}
+
+.past-run__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+}
+
+.past-run__facts dt {
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.past-run__facts dd {
+  margin: 0;
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.past-run__built {
+  justify-content: flex-start;
+}
+
+/* A page of these all moving at once would say nothing: here the pictures only name what they are. */
+.past-run .em,
+.past-run__built li {
+  animation: none;
+}
+
+.progress__history {
+  margin-top: 10px;
+}
+
+/* ---- upgrades that help with the objectives ---- */
+
+.objective__by {
+  color: var(--gold);
+}
+
+.shop__helps {
+  display: block;
+  color: var(--gold);
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.35;
+}
+
+/* On the phone every line of the shop is spoken for: it runs on from what the upgrade does. */
+:is(.phone-result__you, .phone-join__form) > .shop .shop__helps {
+  display: inline;
+}

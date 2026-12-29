@@ -84,26 +84,29 @@ describe("synergies", () => {
   it("add a faan of their own, after the upgrades and only when the hand meets them", () => {
     const hand = "m1 m2 m3 p4 p5 p6 p7 p7 p7 dr dr dr s5 s5";
     const scored = win(hand, ["redDragon", "greenDragon"]);
-    expect(scored.patterns.slice(-2).map((p) => [p.key, p.faan])).toEqual([["upgrade:redDragon", 1], ["synergy:court", 1]]);
+    expect(scored.patterns.slice(-2).map((p) => [p.key, p.faan])).toEqual([["upgrade:redDragon", 3], ["synergy:court", 2]]);
     expect(win("m1 m2 m3 p4 p5 p6 p7 p7 p7 s2 s3 s4 s5 s5", ["redDragon", "greenDragon"]).patterns.some((p) => p.key.startsWith("synergy"))).toBe(false);
   });
 
   it("each pay for what they say", () => {
-    const base = { sets: [], concealed: false, claimed: 0, knockedOut: 0, selfDrawn: false, flowers: 0, east: false };
+    const base = { sets: [], pair: null, concealed: false, claimed: 0, knockedOut: 0, selfDrawn: false, flowers: 0, east: false };
     const chow = { type: "chow" as const, codes: ["m1", "m2", "m3"] };
     const pung = { type: "pung" as const, codes: ["p4", "p4", "p4"] };
     expect(SYNERGIES.kingdoms.faan({ ...base, sets: [chow, pung] })).toBe(1);
     expect(SYNERGIES.kingdoms.faan({ ...base, sets: [chow, chow] })).toBe(0);
     expect(SYNERGIES.river.faan({ ...base, sets: [chow, chow, chow, pung] })).toBe(1);
     expect(SYNERGIES.river.faan({ ...base, sets: [chow, chow, pung, pung] })).toBe(0);
-    expect(SYNERGIES.quarry.faan({ ...base, sets: [chow, pung, pung, pung] })).toBe(1);
-    expect(SYNERGIES.quarry.faan({ ...base, sets: [chow, chow, pung, pung] })).toBe(0);
+    expect(SYNERGIES.quarry.faan({ ...base, sets: [chow, chow, pung, pung] })).toBe(1);
+    expect(SYNERGIES.quarry.faan({ ...base, sets: [chow, chow, chow, pung] })).toBe(0);
+    expect(SYNERGIES.court.faan({ ...base, sets: [chow, chow, chow, pung], pair: "dw" })).toBe(2);
+    expect(SYNERGIES.court.faan({ ...base, sets: [chow, chow, chow, pung], pair: "m1" })).toBe(0);
     expect(SYNERGIES.garden.faan({ ...base, flowers: 1 })).toBe(1);
-    expect(SYNERGIES.dawn.faan({ ...base, east: true })).toBe(1);
+    expect(SYNERGIES.dawn.faan(base)).toBe(1);
+    expect(SYNERGIES.dawn.faan({ ...base, east: true })).toBe(0);
     expect(SYNERGIES.tide.faan({ ...base, selfDrawn: true })).toBe(1);
     expect(SYNERGIES.market.faan({ ...base, claimed: 1 })).toBe(1);
     expect(SYNERGIES.market.faan({ ...base, claimed: 1, selfDrawn: true })).toBe(0);
-    for (const id of ["garden", "dawn", "tide", "market"] as const) expect(SYNERGIES[id].faan(base)).toBe(0);
+    for (const id of ["garden", "tide", "market"] as const) expect(SYNERGIES[id].faan(base)).toBe(0);
   });
 });
 

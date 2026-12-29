@@ -261,7 +261,7 @@ function scoreDecomposition(ctx: WinContext, decomposition: Decomposition): Patt
 
   scoreSituational(ctx, hits, ctx.melds);
   scoreFlowers(ctx, hits);
-  return [...applyExclusions(hits), ...upgradeHits(ctx, sets)];
+  return [...applyExclusions(hits), ...upgradeHits(ctx, sets, pair)];
 }
 
 /**
@@ -285,16 +285,17 @@ function scoreSevenPairs(ctx: WinContext, codes: TileCode[]): PatternHit[] {
   }
   scoreSituational(ctx, hits, ctx.melds);
   scoreFlowers(ctx, hits);
-  return [...applyExclusions(hits), ...upgradeHits(ctx, [])];
+  return [...applyExclusions(hits), ...upgradeHits(ctx, [], null)];
 }
 
 /**
  * What the seat's upgrades add to the hand, and then their synergies. Kept apart from the patterns, which
  * can rule one another out: an upgrade is paid whatever else the hand scored.
  */
-function upgradeHits(ctx: WinContext, sets: UpgradeHand["sets"]): PatternHit[] {
+function upgradeHits(ctx: WinContext, sets: UpgradeHand["sets"], pair: UpgradeHand["pair"]): PatternHit[] {
   const hand: UpgradeHand = {
     sets,
+    pair,
     concealed: ctx.melds.every((m) => m.concealed),
     claimed: ctx.melds.filter((m) => !m.concealed).length,
     knockedOut: ctx.knockedOut ?? 0,
@@ -388,7 +389,7 @@ export function scoreHand(ctx: WinContext): ScoreResult | null {
         : [{ key: "nineGates", chinese: "九蓮寶燈", name: "Nine Gates", faan: f.nineGates }];
     scoreSituational(ctx, hits, ctx.melds);
     scoreFlowers(ctx, hits);
-    best = [...applyExclusions(hits), ...upgradeHits(ctx, [])];
+    best = [...applyExclusions(hits), ...upgradeHits(ctx, [], null)];
   } else {
     for (const decomposition of shape.decompositions) {
       const hits = scoreDecomposition(ctx, decomposition);

@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { startMockUpstash } from "../../../scripts/mock-upstash.mjs";
 import type { RunSummary } from "@/game/run";
 import { UPGRADES } from "@/game/upgrades";
-import { readProgress, saveRun, validProfile } from "../progress";
+import { readProgress, saveRun, validProfile, readHistory } from "../progress";
+import { GET as getHistory } from "@/app/api/progress/runs/route";
 import { type DeviceView, act, control, createTable, joinTable, readTable } from "../runs";
 import { open } from "../seal";
 import { dailySeed, today } from "../daily";
@@ -213,6 +214,22 @@ describe("the player's progress", () => {
     const progress = await readProgress(profile);
     expect(progress).toMatchObject({ kept: true, totals: { runs: 2, bestRound: 2, roundsCleared: 3 } });
     expect(progress.recent.map((r) => r.id)).toEqual(["run-2", "run-1"]);
+  });
+
+  it("lists every run for the history, and only to whoever holds the id", async () => {
+    online();
+    const profile = "66666666-6666-4666-8666-666666666666";
+    for (let i = 0; i < 12; i += 1) await saveRun(profile, { ...summary, id: `run-${i}`, startedAt: i, upgrades: ["dots"], daily: "2026-12-01" });
+    const history = await readHistory(profile);
+    expect(history.kept).toBe(true);
+    expect(history.runs.map((r) => r.startedAt)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(history.runs[0]).toMatchObject({ upgrades: ["dots"], daily: "2026-12-01" });
+    expect(JSON.stringify(history)).not.toContain(profile);
+    const ask = (id?: string) => getHistory(new Request("http://x/api/progress/runs", id ? { headers: { Authorization: `Bearer ${id}` } } : {}));
+    expect((await ask(profile)).status).toBe(200);
+    expect((await ask()).status).toBeGreaterThanOrEqual(400);
+    expect((await ask("*")).status).toBe(400);
+    expect(await (await ask("77777777-7777-4777-8777-777777777777")).json()).toMatchObject({ runs: [] });
   });
 
   it("is saved from the start of a run, and outlives the table's own database", async () => {

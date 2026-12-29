@@ -15,6 +15,7 @@ import {
   winsOf,
 } from "../objectives";
 import type { Seat } from "../tiles";
+import type { UpgradeId } from "../upgrades";
 
 function hand(winner: Seat, change: Partial<HandRecord> = {}): HandRecord {
   return {
@@ -193,5 +194,43 @@ describe("measuring an objective", () => {
     expect(winsOf(given, 0)).toEqual([]);
     for (const kind of ["winHands", "bigHand", "selfDraw", "eastWin", "chips", "safeHands"] as const)
       expect(at(kind, STEPS[kind][0][0], round([given]), true).status, kind).toBe("failed");
+  });
+});
+
+describe("upgrades that help with objectives", () => {
+  const helped = (kind: ObjectiveKind, target: number, state: GameState, owned: UpgradeId[], over = false) =>
+    measure({ kind, target }, 0, state, emptyStats(), over, owned);
+
+  it("count a win twice, and say whose doing it was", () => {
+    const one = round([hand(0)]);
+    expect(at("winHands", 2, one).status).toBe("open");
+    expect(helped("winHands", 2, one, ["goodName"])).toMatchObject({ status: "met", by: ["goodName"] });
+    // Nothing to double, and nothing to say.
+    expect(helped("winHands", 2, round(), ["goodName"]).by ?? []).toEqual([]);
+    // Another's win is not theirs to count.
+    expect(helped("winHands", 1, round([hand(1)]), ["goodName"]).status).toBe("open");
+  });
+
+  it("let any win stand for one drawn or one as East, even once the deal has passed", () => {
+    const passed = round([hand(0, { dealer: 2, from: 1 })]);
+    for (const kind of ["selfDraw", "eastWin"] as const) {
+      expect(at(kind, 1, passed, true).status, kind).toBe("failed");
+      expect(helped(kind, 1, passed, ["goodName"], true).status, kind).toBe("met");
+    }
+  });
+
+  it("add chips to the count and not to the purse", () => {
+    const ahead = round([hand(0), hand(0, { scores: [5, -5, 0, 0] })]);
+    const plain = at("chips", 125, ahead);
+    const counted = helped("chips", 125, ahead, ["abacus"]);
+    expect(plain.status).toBe("open");
+    expect(counted).toMatchObject({ status: "met", by: ["abacus"] });
+    expect(counted.progress).toContain("20");
+  });
+
+  it("leave every other objective alone", () => {
+    const one = round([hand(0)]);
+    for (const kind of OBJECTIVE_KINDS.filter((k) => k !== "chips"))
+      expect(helped(kind, 3, one, ["abacus", "redDragon"])).toEqual(at(kind, 3, one));
   });
 });

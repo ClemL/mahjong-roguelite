@@ -64,7 +64,7 @@ for (const [held, phone] of [["sideways", PHONE_LANDSCAPE], ["upright", PHONE_PO
       expect(bought).toEqual(["redDragon"]);
       await shop.getByRole("button", { name: "Buy Fourth Wheel for 40 chips" }).click();
       await expect(shop.getByRole("status")).toHaveText("58 chips to spend");
-      await expect(shop.getByRole("button", { name: /Buy Loose Change for 80 chips, 22 more/ })).toBeDisabled();
+      await expect(shop.getByRole("button", { name: /Buy Loose Change for 110 chips, 52 more/ })).toBeDisabled();
       // The parlor talks beside it, on the screen without scrolling, and goes on by itself.
       const parlor = page.getByRole("log", { name: /Around the parlor/ });
       await expect(parlor).toBeInViewport({ ratio: 0.95 });
@@ -96,6 +96,27 @@ test("the fullest shop a player can unlock fits both screens, rare ones named", 
     // The tablet fades it in.
     if (process.env.SHOP_SHOTS) await page.waitForTimeout(1500);
     if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-full-${page === kris.page ? "phone" : "tablet"}.png` });
+  }
+  await finish(table, kris);
+});
+
+test("offers that help with an objective say which, and still fit both screens", async ({ browser }) => {
+  const { table, kris } = await gather(browser);
+  await startRun(table.page, kris.page);
+  const met = (kind: string, target: number, title: string) => ({ kind, target, title, status: "met", progress: "done", by: kind === "honors" ? ["shrine"] : [] });
+  for (const { page } of [table, kris]) {
+    await clearRound(page, {
+      objectives: [met("honors", 1, "Make a pung or kong of Winds or Dragons"), met("claims", 3, "Make 3 sets"), met("pungs", 1, "Make a pung or kong"), met("chips", 120, "Reach 120 chips")],
+      offers: ["heavyHand", "abacus", "grace"],
+      upgrades: ["shrine"],
+    });
+    const shop = page.getByRole("region", { name: "Shop" });
+    await expect(shop.getByText("Helps with: claim 3 sets, claim a pung or kong")).toBeInViewport({ ratio: 0.9 });
+    for (const offer of await shop.getByRole("button").all()) await expect(offer).toBeInViewport({ ratio: 0.9 });
+    await expect(page.locator(".objective__by").first()).toContainText("Family Shrine");
+    await expectNoSidewaysScroll(page);
+    if (process.env.SHOP_SHOTS) await page.waitForTimeout(1500);
+    if (process.env.SHOP_SHOTS) await page.screenshot({ path: `${process.env.SHOP_SHOTS}-helps-${page === kris.page ? "phone" : "tablet"}.png` });
   }
   await finish(table, kris);
 });

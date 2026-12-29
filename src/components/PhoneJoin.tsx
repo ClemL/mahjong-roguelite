@@ -126,6 +126,12 @@ export function PhoneJoin({
           Your progress
         </h2>
         <ProgressTotals progress={progress} />
+        {/* Out of the frame, on one screen: the history is a page of its own. */}
+        {progress && progress.totals.runs > 0 ? (
+          <a className="btn btn--ghost btn--sm progress__history" href="/history" target="_top">
+            Run history
+          </a>
+        ) : null}
       </section>
       <Achievements progress={progress} />
     </div>

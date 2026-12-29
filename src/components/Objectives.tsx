@@ -2,6 +2,7 @@
 
 import { ACHIEVEMENTS, perksOf } from "@/game/achievements";
 import { type ObjectiveProgress, objectiveShort } from "@/game/objectives";
+import { UPGRADES, mayMiss } from "@/game/upgrades";
 import type { RunView } from "@/game/run";
 import { TIERS } from "@/game/tiers";
 import type { Progress } from "@/server/progress";
@@ -42,7 +43,10 @@ export function ObjectiveList({
               {compact ? objectiveShort(o) : o.title}
               {o.change && o.status === "open" ? <span className="objective__change">{CHANGE[o.change]}</span> : null}
             </span>
-            <span className="objective__progress">{o.progress}</span>
+            <span className="objective__progress">
+              {o.progress}
+              {o.by?.length ? <span className="objective__by"> · {o.by.map((id) => UPGRADES[id].name).join(", ")}</span> : null}
+            </span>
           </span>
           <span className="objective__state">{STATE[o.status].word}</span>
         </li>
@@ -79,6 +83,7 @@ export function MetCount({ run }: { run: RunView }) {
   return (
     <span className="objectives__count">
       {objectivesMet(run)} of {run.objectives.length} met
+      {run.status === "playing" && mayMiss(run.upgrades) > 0 ? " · one may be missed" : null}
     </span>
   );
 }

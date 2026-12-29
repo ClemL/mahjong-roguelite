@@ -151,12 +151,12 @@ own. They are in [`src/game/synergies.ts`](src/game/synergies.ts):
 
 | Synergy | Any two of | Adds |
 | --- | --- | --- |
-| Dragon Court 龍庭 | Red Lantern, Jade Seal, Blank Page, Lantern Festival | +1 faan with a set of any Dragon |
+| Dragon Court 龍庭 | Red Lantern, Jade Seal, Blank Page, Lantern Festival | +2 faan with a set or the pair of any Dragon |
 | Alliance 結盟 | Ink Brush, Loose Change, Bamboo Grove, Three Kingdoms | +1 faan with sets of two suits or more |
 | Three Gorges 長江 | Long River, Both Ends, Twin Dragons | +1 faan with three chows or more |
-| Quarry 石場 | Weather Vane, Bookends, Middle Path, Fourth Wheel, Stone Garden, Jade Mountain | +1 faan with three pungs or kongs or more |
+| Quarry 石場 | Weather Vane, Bookends, Middle Path, Fourth Wheel, Stone Garden, Jade Mountain | +1 faan with two pungs or kongs or more |
 | Full Garden 花園 | Flower Basket, Hundred Flowers | +1 faan with a flower or season |
-| Sunrise 日出 | Morning Sun, Dragon Throne | +1 faan while you are East |
+| Sunrise 日出 | Morning Sun, Dragon Throne | +1 faan once the deal has passed on from you |
 | Night Tide 夜潮 | Lucky Fingers, Closed Fan, Moon from the Sea | +1 faan when you draw the winning tile yourself |
 | Market Day 市集 | Open House, Much Obliged, Empty Chairs | +1 faan when you win on a discard with a claimed set |
 
@@ -166,9 +166,9 @@ against and the perks above it. Anyone else only chooses a perk.
 
 | Upgrade | Adds | Chips |
 | --- | --- | --- |
-| Red Lantern 紅中, Jade Seal 發財, Blank Page 白板 | +1 faan for a set of that dragon | 40 |
-| Fourth Wheel 槓 | +1 faan for each kong | 40 |
-| Weather Vane 風牌 | +1 faan for each set of Winds, whichever wind | 50 |
+| Red Lantern 紅中, Jade Seal 發財, Blank Page 白板 | +3 faan for a set of that dragon, or +2 for the pair | 40 |
+| Fourth Wheel 槓 | +3 faan for each kong, or +1 for two pungs without one | 40 |
+| Weather Vane 風牌 | +2 faan for each set of Winds, whichever wind, and +1 for a pair | 50 |
 | Bookends 幺九 | +1 faan for each pung or kong of 1s or 9s | 50 |
 | Long River 平糊 | +1 faan when all four sets are chows | 50 |
 | Morning Sun 莊家 | +1 faan while you are East | 50 |
@@ -181,25 +181,38 @@ against and the perks above it. Anyone else only chooses a perk.
 | Closed Fan 門前清 | +1 faan when you have claimed no set | 60 |
 | Flower Basket 花 | +1 faan with two or more flowers or seasons | 60 |
 | Much Obliged 多謝 | +1 faan when you win on somebody’s discard | 80 |
-| Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 80 |
-| **Rare** · Lantern Festival 三元 | +1 faan for each set of Dragons, whichever dragon | 100 |
-| **Rare** · Stone Garden 碰碰 | +2 faan when all four sets are pungs or kongs | 100 |
-| **Rare** · Single Ink 一色 | +2 faan when every set of a suit is of the same suit | 110 |
+| Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 110 |
+| Family Shrine 神位 | The objective for Winds or Dragons counts each set twice | 60 |
+| Heavy Hand 重手 | Objectives for sets, pungs or kongs count your pungs and kongs twice | 60 |
+| River Crossing 過江 | Objectives for sets or chows count your chows twice | 60 |
+| Lucky Abacus 算盤 | Each win counts as 10 more chips towards a chips objective | 60 |
+| **Rare** · Lantern Festival 三元 | +3 faan for each set of Dragons, whichever dragon, and +2 for a pair | 70 |
+| **Rare** · Stone Garden 碰碰 | +2 faan with two or more pungs or kongs | 100 |
+| **Rare** · Missing Ink 缺門 | +2 faan when your four sets leave out one suit or more | 110 |
 | **Rare** · Hundred Flowers 百花 | +1 faan for every two flowers or seasons | 110 |
 | **Rare** · Twin Dragons 雙龍 | +2 faan with two chows exactly alike | 100 |
 | **Rare** · Empty Chairs 空櫈 | +2 faan for each opponent knocked out of the hand | 100 |
+| **Rare** · Good Name 名聲 | Objectives count each win twice, and as one drawn and one as East | 100 |
 | **Legendary** · Dragon’s Pearl 龍珠 | +1 faan on every win | 150 |
 | **Legendary** · Moon from the Sea 撈月 | +2 faan when you draw the winning tile | 150 |
 | **Legendary** · Dragon Throne 龍椅 | +2 faan while you are East | 150 |
 | **Legendary** · Jade Mountain 玉山 | +1 faan for each pung or kong, whatever it is of | 150 |
+| **Legendary** · Benefit of the Doubt 通融 | Clears one round that ends an objective short, and is used up | 150 |
 
-The first place in the shop is always a common upgrade. Each of the others is
+The first place in the shop is always a common upgrade of 80 chips or less. Each of the others is
 rare 15% of the time and legendary 3%, and more often with the right
 achievements.
 
 The extra faan counts like any other: towards your minimum of 1, the most the round pays,
 the payout and the objectives. The computer players never have any. They are in
 [`src/game/upgrades.ts`](src/game/upgrades.ts).
+
+Six of them add no faan and help with the objectives instead. An offer names the
+objectives of the round just played that it would have helped with, which the next round
+still asks, and an objective names whatever moved it. What they count is for the
+objective alone: the chips on the table, the score sheet and the achievements are as they were.
+
+@@VALUES@@
 
 While it is open, all twelve opponents chat around the parlor beside it, a line
 every few seconds: general banter in small exchanges, drawn from the run's seed,
@@ -421,6 +434,19 @@ six. Half to six in ten rounds see at least one. With the whole wall it was one 
 Of the rounds that were cleared, a story's first turn went the first way in 38–48%
 without the shop and 35–56% with it, and its second in 49–71% with it. Too few cleared round 7
 without the shop, 25, to say more than that both ways are seen.
+
+### Run history
+
+**Run history**, on the start page and beside **Your progress** on the phone, lists every run
+this device's player has on record, newest first, twenty at a time: the tier or the day of a
+daily run, how it ended and in which round, the objectives it was lost for, the perk, upgrades
+and synergies it was built from, and its hands, best hand and final chips. A daily run says how
+it did among that day's tries. **Won**, **Daily** and **Harder** narrow it down.
+
+The history belongs to the device that plays the hand, as the rest of the progress does. Runs
+from before this page show what they had bought by the end, where that was kept, and not what
+they were lost for. A run left alone for three days, after which its table is gone, reads
+"Unfinished".
 
 ### The codex
 

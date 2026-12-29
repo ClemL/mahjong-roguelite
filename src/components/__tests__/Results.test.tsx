@@ -197,9 +197,9 @@ describe("the end of a round", () => {
     const { unmount } = render(<TableTop api={api} view={over} sound={sound} />);
     const shop = within(screen.getByRole("region", { name: "Shop" }));
     expect(shop.getByRole("status").textContent).toBe("44 chips to spend");
-    expect(shop.getByText("+1 faan for a set of Red Dragons")).toBeTruthy();
+    expect(shop.getByText(/^\+3 faan for a set of Red Dragons, or \+2 for the pair/)).toBeTruthy();
     expect(shop.getByText("✓ Bought")).toBeTruthy();
-    expect(shop.getByRole("button", { name: "Buy Loose Change for 80 chips, 36 more than you have" })).toHaveProperty("disabled", true);
+    expect(shop.getByRole("button", { name: "Buy Loose Change for 110 chips, 66 more than you have" })).toHaveProperty("disabled", true);
     fireEvent.click(shop.getByRole("button", { name: "Buy Red Lantern for 40 chips" }));
     expect(api.control).toHaveBeenLastCalledWith({ type: "buy", upgrade: "redDragon" });
     unmount();
