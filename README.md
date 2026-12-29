@@ -197,7 +197,7 @@ against and the perks above it. Anyone else only chooses a perk.
 | **Legendary** · Moon from the Sea 撈月 | +2 faan when you draw the winning tile | 150 |
 | **Legendary** · Dragon Throne 龍椅 | +2 faan while you are East | 150 |
 | **Legendary** · Jade Mountain 玉山 | +1 faan for each pung or kong, whatever it is of | 150 |
-| **Legendary** · Benefit of the Doubt 通融 | Clears one round that ends an objective short, and is used up | 150 |
+| **Legendary** · Benefit of the Doubt 通融 | Clears one round an objective short, then is used up | 150 |
 
 The first place in the shop is always a common upgrade of 80 chips or less. Each of the others is
 rare 15% of the time and legendary 3%, and more often with the right

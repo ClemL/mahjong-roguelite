@@ -179,7 +179,7 @@ export const UPGRADES: Record<UpgradeId, Upgrade> = Object.fromEntries(
       { id: "moon", chinese: "撈月", name: "Moon from the Sea", rarity: "legendary", price: 150, detail: "+2 faan when you draw the winning tile yourself", faan: twice((h) => h.selfDrawn) },
       { id: "throne", chinese: "龍椅", name: "Dragon Throne", rarity: "legendary", price: 150, detail: "+2 faan while you are East", faan: twice((h) => h.east) },
       { id: "mountain", chinese: "玉山", name: "Jade Mountain", rarity: "legendary", price: 150, detail: "+1 faan for each pung or kong, whatever it is of", ...perTriplet(() => true) },
-      { id: "grace", chinese: "通融", name: "Benefit of the Doubt", rarity: "legendary", price: 150, detail: "Clears one round that ends an objective short, and is used up", faan: none, misses: 1 },
+      { id: "grace", chinese: "通融", name: "Benefit of the Doubt", rarity: "legendary", price: 150, detail: "Clears one round an objective short, then is used up", faan: none, misses: 1 },
     ] satisfies Upgrade[]
   ).map((u) => [u.id, u]),
 ) as Record<UpgradeId, Upgrade>;

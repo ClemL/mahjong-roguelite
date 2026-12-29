@@ -176,3 +176,12 @@
 :is(.phone-result__you, .phone-join__form) > .shop .shop__helps {
   display: inline;
 }
+
+/* The line it can still add is made up for around the offers, or a wide font puts the last one off the screen. */
+:is(.phone-result__you, .phone-join__form) > .shop .shop__offers:has(.shop__helps) {
+  gap: 3px;
+}
+
+:is(.phone-result__you, .phone-join__form) > .shop .shop__offers:has(.shop__helps) > .shop__offer {
+  padding-block: 0;
+}
