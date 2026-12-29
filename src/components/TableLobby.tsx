@@ -5,7 +5,6 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useTabletDisplay } from "@/hooks/useLocalSetting";
-import { pane } from "@/hooks/oneScreen";
 import { useParlorClock } from "@/hooks/useParlorClock";
 import { useSendLook } from "@/hooks/useTableLook";
 import type { DeviceView } from "@/server/runs";
@@ -78,7 +77,6 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
   const name = view.players[0].occupant.name;
   const run = view.run?.status === "opening" ? view.run : null;
   const openedAt = useParlorClock(run);
-  const alone = pane() !== null;
   return (
     <div className={run ? "gather gather--shop" : "gather"}>
       <SkipLink />
@@ -107,9 +105,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           )}
           <p className="gather__note" role="status">
             {view.seated
-              ? alone
-                ? "Your hand is below."
-                : "Your hand is on your phone. This tablet goes in the middle."
+              ? "Your hand is on your phone. This tablet goes in the middle."
               : "Your phone holds your hand. One phone, one player: the other three seats are the computer’s."}
           </p>
         </section>
@@ -117,7 +113,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
 
       <div className="gather__side">
         <header className="gather__head">
-          <a href="/" target="_top" className="btn btn--ghost btn--sm gather__home">
+          <a href="/" className="btn btn--ghost btn--sm gather__home">
             ‹ Start page
           </a>
           <span className="topbar__spacer" />
@@ -132,25 +128,17 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           <>
             <h1 className="gather__title">{run.daily ? "The daily run, before round 1" : "Before round 1"}</h1>
             {run.perks.chips > 0 ? <p className="gather__given">{givenLine(run)}</p> : null}
-            {alone ? (
-              <p className="gather__given">
-                {run.offers.length > 0 ? "Your perks and the shop are in your hand, below." : "Your perks are in your hand, below."}
-              </p>
-            ) : (
-              <>
-                <CharmPick
-                  run={run}
-                  busy={api.busy || !view.seated}
-                  onChoose={(charm) => void api.control({ type: "charm", charm })}
-                />
-                <TierPick run={run} busy={api.busy || !view.seated} onChoose={(tier) => void api.control({ type: "tier", tier })} />
-                <Shop
-                  run={run}
-                  busy={api.busy || !view.seated}
-                  onShop={(command) => void api.control(command)}
-                />
-              </>
-            )}
+            <CharmPick
+              run={run}
+              busy={api.busy || !view.seated}
+              onChoose={(charm) => void api.control({ type: "charm", charm })}
+            />
+            <TierPick run={run} busy={api.busy || !view.seated} onChoose={(tier) => void api.control({ type: "tier", tier })} />
+            <Shop
+              run={run}
+              busy={api.busy || !view.seated}
+              onShop={(command) => void api.control(command)}
+            />
           </>
         ) : (
           <>
@@ -166,7 +154,7 @@ export function TableLobby({ api, view, sound }: { api: RoomApi; view: DeviceVie
           <span className="gather__count" id="start-note">
             {view.seated ? null : "Opens once your phone has scanned the code"}
           </span>
-          {view.seated && !alone ? (
+          {view.seated ? (
             <button
               type="button"
               className="btn btn--ghost"

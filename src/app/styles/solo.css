@@ -1,44 +1,17 @@
 /* ---------------------------------------- the table and the hand on one screen */
 
-/* The one page that is not turned on its side when held upright: near square,
-   it stacks its halves either way up, and each half is wider than it is tall. */
-.screen:has(> .solo) {
-  display: contents;
-  transform: none;
-}
+/* Opened out it is near enough square to be read whichever way up it is held,
+   so it is not turned on its side as every other page is. Folded it is. */
+@media (min-width: 560px) and (min-height: 560px) {
+  .screen:has(> .solo) {
+    display: contents;
+    transform: none;
+  }
 
-.solo {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  /* The hand gets what a phone held sideways has, and the table everything else. */
-  grid-template-rows: minmax(0, 1fr) var(--hand, clamp(322px, 40%, 380px));
-  gap: 2px;
-  background: var(--line-strong);
-}
-
-.solo[data-split="table"] {
-  --hand: clamp(300px, 34%, 330px);
-}
-
-/* Never so much that the felt above falls below what its discards need. */
-.solo[data-split="hand"] {
-  --hand: max(322px, min(48%, 100% - 372px));
-}
-
-.solo > iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: var(--felt-dark, #0d3b2e);
-}
-
-.solo--setup {
-  display: flex;
-  overflow-y: auto;
-  padding: 16px;
-  background: none;
+  .screen > .solo {
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
 }
 
 .solo__card {
@@ -56,34 +29,784 @@
   font-size: calc(14px * var(--text-scale, 1));
 }
 
-.solo__folded {
+/* A sheet on a near-square screen is narrow, and a round's heading would squeeze the last word on it to a column. */
+.result-sheet__head > .quote {
+  min-width: 240px;
+}
+
+.solo .result-sheet__head {
+  flex-wrap: wrap;
+}
+
+.solo .result-sheet__heading-block {
+  flex: 1 0 100%;
+}
+
+.solo .result-sheet__head-actions {
+  margin-left: auto;
+}
+
+/* ---- the controller, with a table over it ----
+   Every row under the table keeps its height whatever is in it, so nothing
+   moves under a finger when a choice comes up. */
+
+.phone--landscape.phone--solo,
+.phone--landscape.phone--solo:has(> .phone__dock > .helper) {
+  --coach: 78px;
+  --info: 54px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) var(--info) var(--coach) auto auto;
+  grid-template-areas:
+    "table table"
+    "info info"
+    "controls controls"
+    "hand melds"
+    "foot foot";
+  gap: 6px 10px;
+}
+
+.phone--landscape.phone--strip,
+.phone--landscape.phone--strip:has(> .phone__dock > .helper) {
+  --coach: 66px;
+  --info: 46px;
+  grid-template-rows: minmax(0, 1fr) var(--info) var(--coach) auto;
+  grid-template-areas:
+    "table table"
+    "info info"
+    "controls controls"
+    "hand melds";
+  gap: 5px 10px;
+}
+
+/* What crosses the table and what covers it. Nothing here is in the way of a finger until it is something to press. */
+.solo-fx {
   position: absolute;
   inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.solo-fx > .result-sheet,
+.solo-fx > .replay,
+.solo-fx > .meet,
+.solo-fx > .arrival,
+.solo-fx > .felt__skip,
+.solo-fx > .felt__skip * {
+  pointer-events: auto;
+}
+
+.solo-fx > .felt__skip {
+  translate: -50% -50%;
+  background: var(--modal-bg);
+  min-height: 44px;
+  padding-inline: 18px;
+  font-size: calc(14px * var(--text-scale, 1));
+  pointer-events: auto;
+}
+
+/* ---- the table ---- */
+
+.solo-table {
+  grid-area: table;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+}
+
+.phone--open > .solo-table {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr) minmax(0, 1fr);
+  grid-template-rows: 50px minmax(0, 0.95fr) minmax(0, 1.05fr) minmax(0, 0.66fr);
+  grid-template-areas:
+    "corner across gems"
+    "left across right"
+    "left middle right"
+    "left mine right";
+  gap: 6px 14px;
+}
+
+.phone--strip > .solo-table {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.solo-table__corner {
+  grid-area: corner;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.solo-table__corner > .corner-menu,
+.solo-info__side > .corner-menu {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.solo-table__gems {
+  grid-area: gems;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.solo-table__gems .gems {
+  font-size: calc(18px * var(--text-scale, 1));
+}
+
+.solo-round {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.solo-round > strong {
+  font-size: calc(16px * var(--text-scale, 1));
+  color: var(--ink);
+}
+
+.solo-round > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- an opponent ---- */
+
+.solo-seat {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  --tile-sm: 26px;
+}
+
+.phone--open .solo-seat--right { grid-area: right; }
+.phone--open .solo-seat--across { grid-area: across; }
+.phone--open .solo-seat--left { grid-area: left; }
+
+/* Clear of the corner above, which is only as wide as what is in it. */
+.phone--open .solo-seat--right,
+.phone--open .solo-seat--left {
+  padding-top: 4px;
+}
+
+.solo-seat__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 8px 2px 2px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+
+/* Whose move it is: a wash and a bar, as well as the word in the middle. */
+.solo-seat--active > .solo-seat__head {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+.solo-seat--winner > .solo-seat__head {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.solo-seat--out > :not(.solo-seat__head, .solo-seat__talk) {
+  opacity: 0.45;
+}
+
+.solo-seat__head .portrait--pixel {
+  width: 48px;
+  margin: 0;
+}
+
+.solo-seat__who {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.solo-seat__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.solo-seat__name-text,
+.solo-seat__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.solo-seat__name > .seat__badge {
+  flex: none;
+}
+
+.solo-seat__meta {
+  display: block;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.solo-seat__wind {
+  color: var(--gold);
+}
+
+.solo-seat__open {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.solo-seat__open > .rack__count {
+  width: 26px;
+  height: 36px;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+/* Laid down several sets, it takes a second line; smaller before a third. */
+.phone--open .solo-seat__open {
+  --tile-sm: clamp(17px, calc(300px / var(--laid)), 26px);
+}
+
+.solo-pond {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.solo-pond > .discards {
+  inset: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.discards__pick--newest {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.solo-seat__talk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58px;
+  z-index: 41;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.solo-seat__talk .chat > .portrait--pixel {
+  width: 56px;
+  margin-top: -20px;
+}
+
+/* Sitting across: in the middle of its column, as a person opposite is. */
+.phone--open .solo-seat--across > .solo-seat__head {
+  align-self: center;
+}
+
+.phone--open .solo-seat--across > .solo-seat__open,
+.phone--open .solo-seat--across .discards,
+.solo-mine .discards {
+  justify-content: center;
+}
+
+/* ---- the middle ---- */
+
+.solo-middle {
+  grid-area: middle;
+  justify-self: center;
+  align-self: center;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 24px;
+  gap: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--shade-1) 70%, transparent);
+  border: 1px solid var(--line);
   text-align: center;
-  background: #0d3b2e;
+  --tile-lg: clamp(34px, 8.4cqh, 72px);
 }
 
-/* What the page leaves round the felt comes off the discards. */
-.app--felt:has(> .tabletop--half) {
-  padding: 3px 6px;
+.solo-middle__tile {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--tile-lg) * 1.38);
 }
 
-.tabletop--half .console__caption {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
+.solo-middle__who {
+  max-width: 88%;
   overflow: hidden;
-  clip-path: inset(50%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
 }
 
-/* The table's half is short and wide, where a round's heading would squeeze the last word on it to a column. */
-.result-sheet__head > .quote {
-  min-width: 240px;
+.solo-middle__wall {
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.solo-mine {
+  grid-area: mine;
+  min-height: 0;
+  display: flex;
+}
+
+.solo-table__match {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  translate: -50% 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: var(--modal-bg);
+  border: 1px solid var(--line-strong);
+  font-size: calc(13px * var(--text-scale, 1));
+  white-space: nowrap;
+}
+
+.solo-table--matching .tile {
+  opacity: 0.35;
+}
+
+/* ---- folded: a card each ---- */
+
+.phone--strip .solo-seat {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  gap: 4px 8px;
+  padding: 5px 8px 6px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--shade-1) 70%, transparent);
+  border: 1px solid transparent;
+  --tile-sm: 20px;
+}
+
+.phone--strip .solo-seat--active {
+  border-color: var(--gold);
+}
+
+.phone--strip .solo-seat__head,
+.phone--strip .solo-seat--active > .solo-seat__head {
+  padding: 0;
+  border: 0;
+  background: none;
+  gap: 6px;
+}
+
+.phone--strip .solo-seat__head .portrait--pixel {
+  width: 36px;
+}
+
+.phone--strip .solo-seat__name {
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+.phone--strip .solo-seat__name > .seat__badge {
+  position: absolute;
+  left: 2px;
+  top: 37px;
+  z-index: 2;
+  padding: 0 3px;
+  font-size: calc(8.5px * var(--text-scale, 1));
+  letter-spacing: 0;
+}
+
+.phone--strip .solo-seat__meta {
+  font-size: calc(12px * var(--text-scale, 1));
+}
+
+.phone--strip .solo-seat__open {
+  justify-content: flex-end;
+  align-content: center;
+  gap: 2px 3px;
+  --tile-sm: clamp(11px, calc(170px / var(--laid)), 17px);
+}
+
+.phone--strip .solo-seat__open > .rack__count {
+  width: 20px;
+  height: 28px;
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+.phone--strip .solo-pond {
+  grid-column: 1 / -1;
+}
+
+.phone--strip .solo-seat__talk {
+  top: 44px;
+}
+
+/* ---- the objectives, or what is being asked ---- */
+
+.solo-info {
+  grid-area: info;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.solo-info > .objectives {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  flex-wrap: nowrap;
+}
+
+.solo-info .objective {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  padding: 2px 8px;
+}
+
+.solo-info .objective__text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.solo-info .objective__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.solo-info__asked {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.phone--solo .solo-info__asked {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.solo-info__side {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.solo-info__counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+  font-size: calc(13px * var(--text-scale, 1));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- the coach ---- */
+
+.phone--landscape.phone--solo .solo-coach {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--shade-1) 80%, transparent);
+  border: 1px solid var(--line);
+}
+
+.phone--landscape.phone--solo .solo-coach--live {
+  border-color: var(--gold);
+}
+
+.solo-coach > .waits {
+  flex: none;
+  max-width: 34cqw;
+  gap: 2px 8px;
+  --tile-sm: 30px;
+}
+
+/* Four waits and more, as nine gates has, go on two lines. */
+.solo-coach > .waits:has(> :nth-child(4)) {
+  --tile-sm: 20px;
+}
+
+.solo-coach__text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.phone--landscape .solo-coach__title {
+  font-size: calc(17px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+}
+
+.solo-coach__under {
+  font-size: calc(13px * var(--text-scale, 1));
+  line-height: 1.2;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.solo-coach__buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.solo-coach .btn {
+  min-height: 48px;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.solo-coach > .phone__actions {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 0;
+  flex-wrap: nowrap;
+}
+
+.phone--solo .phone__actions .btn--ghost {
+  margin-left: 0;
+}
+
+.solo-coach .claims {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.solo-coach .claim {
+  --tile-sm: 26px;
+  gap: 2px;
+  padding: 2px 10px 4px;
+}
+
+.phone--strip .solo-coach .btn {
+  --tile-sm: 22px;
+  padding-block: 2px;
+}
+
+.phone--strip .solo-coach .claim {
+  --tile-sm: 21px;
+}
+
+.solo-coach .claims:has(> :nth-child(6)) > .claim {
+  --tile-sm: 20px;
+  padding-inline: 6px;
+}
+
+/* Opened by the player over the table, never pushing it about. */
+.phone--solo .faan-preview {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 8;
+  background: var(--modal-bg);
+}
+
+.phone--landscape.phone--solo .helper {
+  grid-area: table;
+  align-self: end;
+  z-index: 7;
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--modal-bg);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  --tile-sm: 26px;
+}
+
+.phone--landscape.phone--solo > .minipond--sheet,
+.phone--landscape.phone--solo > .phone-summary {
+  grid-row: 1 / -1;
+  grid-column: 1 / -1;
+  z-index: 42;
+}
+
+/* ---- the hand, with your own sets beside it ----
+   One size worked out from how many tiles are in hand and how many are down,
+   so both always share the width. */
+
+.phone--solo > .phone__melds,
+.phone--solo .phone__hand,
+.phone--solo .hand-hidden {
+  --unit: min(
+    calc((100cqw - 34px - var(--held) * 3px - var(--laid) * 2px) / (var(--held) + 0.3 + var(--laid) * 0.62)),
+    var(--cap)
+  );
+  --cap: min(7.4cqh, 66px);
+}
+
+.phone--strip > .phone__melds,
+.phone--strip .phone__hand,
+.phone--strip .hand-hidden {
+  --cap: min(17cqh, 72px);
+}
+
+.phone--landscape.phone--solo .phone__hand {
+  grid-area: hand;
+  min-width: 0;
+  gap: 3px;
+  padding: 12px 6px 6px;
+  --tile-lg: var(--unit);
+}
+
+.phone--landscape.phone--solo > .phone__melds {
+  grid-area: melds;
+  align-self: center;
+  flex-wrap: nowrap;
+  max-width: none;
+  gap: 5px;
+  padding: 0;
+  --tile-sm: calc(var(--unit) * 0.56);
+}
+
+/* A folded screen has no header for a result to leave showing. What is said about it goes under its headline. */
+.phone--strip > .phone-result {
+  grid-row: 1 / -2;
+}
+
+.phone--strip > .phone-result--game {
+  grid-row: 1 / -1;
+}
+
+.phone--strip.phone--result > .solo-table,
+.phone--strip.phone--result > .solo-info {
+  visibility: hidden;
+}
+
+.phone--strip.phone--result .toasts {
+  top: auto;
+  bottom: 8px;
+}
+
+/* ---- the last line, opened out ---- */
+
+.solo-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+.solo-foot__me {
+  font-weight: 700;
+}
+
+.solo-foot > .helper__toggle {
+  margin-left: auto;
+}
+
+.upgrade-names {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-dim);
+}
+
+.upgrade-names + .helper__toggle {
+  margin-left: 0;
+}
+
+/* The menu opens from the corner inwards; folded, its corner is on the right and low down. */
+.solo .corner-menu:has(.corner-menu__panel) {
+  z-index: 60;
+}
+
+.phone--landscape .corner-menu .hamburger__text {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+
+.solo .corner-menu__panel {
+  z-index: 60;
+  max-width: min(560px, 88cqw);
+  max-height: 78cqh;
+  overflow-y: auto;
+}
+
+.phone--strip .corner-menu__panel {
+  left: auto;
+  right: 0;
+  top: auto;
+  bottom: auto;
+  position: fixed;
+  inset: 8px 8px auto auto;
+}
+
+/* Shorter, as with a browser's bars on, the seat across says who it is and what it has down on one line. */
+@container (max-height: 790px) and (min-height: 480px) {
+  .phone--open .solo-seat--across {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+
+  .phone--open .solo-seat--across > .solo-pond {
+    grid-column: 1 / -1;
+  }
+
+  .phone--open .solo-seat--across > .solo-seat__open {
+    justify-content: flex-start;
+    --tile-sm: clamp(14px, calc(220px / var(--laid)), 24px);
+  }
 }

@@ -14,7 +14,6 @@ import type { RoomApi } from "@/hooks/useRoom";
 import type { AppearanceApi } from "@/hooks/useAppearance";
 import type { FullscreenApi } from "@/hooks/useFullscreen";
 import type { TabletDisplay } from "@/hooks/useLocalSetting";
-import { pane } from "@/hooks/oneScreen";
 import type { SoundToggle } from "@/hooks/useRoomSound";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { isLastHand } from "./TableResult";
@@ -96,7 +95,7 @@ export function TableActions({
           Give up run
         </button>
       ) : null}
-      {view.seated && !pane() ? (
+      {view.seated ? (
         <button
           type="button"
           className="btn btn--sm btn--ghost"
@@ -175,7 +174,8 @@ export function CornerMenu({
   label: string;
   /** Something in the menu wants attention: marked on the button, and said in its name. */
   alert?: string | null;
-  children: ReactNode;
+  /** Given a way to close it, for what opens over the table in its place. */
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -214,7 +214,7 @@ export function CornerMenu({
       </button>
       {open ? (
         <div className="corner-menu__panel" role="group" aria-label={label}>
-          {children}
+          {typeof children === "function" ? children(() => setOpen(false)) : children}
         </div>
       ) : null}
     </div>

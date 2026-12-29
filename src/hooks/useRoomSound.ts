@@ -13,7 +13,6 @@ import {
 } from "@/game/sound";
 import { soundsBetween } from "@/components/soundsBetween";
 import { recall, remember } from "./device";
-import { pane } from "./oneScreen";
 
 const STORAGE_KEY = "hk-mahjong.muted";
 const VOLUME_KEYS: Record<SoundGroup, string> = {
@@ -65,15 +64,6 @@ export function useRoomSound(view: RoomView | null): SoundToggle {
       // Storage unavailable; the default (audible) stands.
     }
     setVolumeState({ tiles: volumeFrom(recall(VOLUME_KEYS.tiles)), effects: volumeFrom(recall(VOLUME_KEYS.effects)) });
-    // On one screen the switch is in two places, and either is for both.
-    const onStorage = (e: StorageEvent) => {
-      if (!pane()) return;
-      if (e.key === STORAGE_KEY) setMutedState(e.newValue === "1");
-      const group = SOUND_GROUPS.find((g) => VOLUME_KEYS[g] === e.key);
-      if (group) setVolumeState((v) => ({ ...v, [group]: volumeFrom(e.newValue) }));
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const setMuted = useCallback((value: boolean) => {
@@ -103,9 +93,6 @@ export function useRoomSound(view: RoomView | null): SoundToggle {
     const before = previous.current;
     previous.current = view;
     if (!view || !before || mutedRef.current) return;
-    // Both halves of one screen hear the same cue. The hand plays it: it is the half that gets touched,
-    // and a browser lets nothing sound in a page that has not been.
-    if (pane() === "table") return;
     for (const { name, at, step } of soundsBetween(before, view)) playSound(name, at, step);
   }, [view]);
 

@@ -21,8 +21,6 @@ import {
 } from "@/game/rules";
 import { type SegmentOption, Segmented, SwitchRow } from "./SettingControls";
 import { SoundSettings } from "./SoundSettings";
-import { SplitSetting } from "./SplitSetting";
-import { pane } from "@/hooks/oneScreen";
 import { AppearancePanel } from "./AppearancePanel";
 import { FaanPanel, RulesPanel } from "./SidePanels";
 import { positionOf } from "./tableLayout";
@@ -162,7 +160,7 @@ export function TableSettings({
     { key: "pace", name: "Pace & play", summary: `${speedLabel} computers` },
     {
       key: "tablet",
-      name: pane() ? "This screen" : "This tablet",
+      name: "This tablet",
       summary: [
         sound ? (sound.muted ? "Sound off" : "Sound on") : null,
         display && display.announce !== "off" ? "discards announced" : null,
@@ -280,8 +278,7 @@ export function TableSettings({
 
         {section === "tablet" ? (
           <div className="tset__grid tset__grid--one">
-            <Card title={pane() ? "On this screen" : "On this tablet"}>
-              <SplitSetting />
+            <Card title="On this tablet">
               {sound ? <SoundSettings sound={sound} /> : null}
               {display ? (
                 <>

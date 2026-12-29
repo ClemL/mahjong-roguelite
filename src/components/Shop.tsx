@@ -215,3 +215,15 @@ export function UpgradeList({ run, compact = false }: { run: RunView; compact?: 
     </ul>
   );
 }
+
+/** The perk and the upgrades by name alone, on one line, where there is room for no more. */
+export function UpgradeNames({ run }: { run: RunView }) {
+  const names = [...(run.charm ? [CHARMS[run.charm].name] : []), ...run.upgrades.map((id) => UPGRADES[id].name)];
+  if (names.length === 0) return null;
+  return (
+    <span className="upgrade-names" title={names.join(" · ")}>
+      <span className="sr-only">Your perk and upgrades: </span>
+      {names.join(" · ")}
+    </span>
+  );
+}

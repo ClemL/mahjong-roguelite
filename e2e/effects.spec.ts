@@ -124,21 +124,19 @@ test("a win shows each upgrade that paid beside its line of the breakdown", asyn
   }
 });
 
-test("on one screen the table's half says it, and the hand's half does not say it again", async ({ browser }) => {
+test("on one screen it is said once", async ({ browser }) => {
   const solo = await open(browser, { width: 930, height: 760 }, { touch: true });
   const { page } = solo;
   await page.goto("/");
   await page.getByRole("link", { name: "Play on this screen alone" }).tap();
   await page.getByLabel("Your name").fill("Kris");
   await page.getByRole("button", { name: "Set up the table" }).tap();
-  const table = page.frameLocator('iframe[title="The table"]');
-  const hand = page.frameLocator('iframe[title="Your hand"]');
-  await pressStart(hand);
-  await table.getByRole("button", { name: "Skip", exact: true }).tap();
-  const tell = await script([page], 2);
+  await pressStart(page);
+  await page.getByRole("button", { name: "Skip", exact: true }).tap();
+  const tell = await script([page]);
   await tell(play(0, { kind: "swap", tiles: ["p5", "m1"], from: 0, denied: 2 }));
-  await expect(table.locator(".effect")).toBeInViewport({ ratio: 1 });
-  await expect(hand.locator(".effect")).toHaveCount(0);
+  await expect(page.locator(".effect")).toHaveCount(1);
+  await expect(page.locator(".effect")).toBeInViewport({ ratio: 1 });
   if (shots) await page.screenshot({ path: `${shots}-solo.png` });
   await page.unrouteAll({ behavior: "wait" });
   await solo.context.close();

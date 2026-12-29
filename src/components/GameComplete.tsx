@@ -7,7 +7,6 @@ import { STARTING_CHIPS } from "@/game/rules";
 import { summarizeGame } from "@/game/summary";
 import type { Seat } from "@/game/tiles";
 import { ChipsChart, ChipsTable, LineKey } from "./ChipsChart";
-import { pane } from "@/hooks/oneScreen";
 import { signed } from "./TableResult";
 import { scoreCard } from "./scoreCard";
 import { ShareScores } from "./ShareScores";
@@ -69,8 +68,6 @@ export function GameComplete({
   if (!run) return null;
   const headline = runHeadline(run);
   const cleared = run.status === "cleared";
-  // On one screen the shop, the parlor and the way on are in the hand below, at the thumb: here there is room to read.
-  const alone = pane() !== null;
 
   return (
     <div className="result-sheet">
@@ -92,28 +89,26 @@ export function GameComplete({
               See the table
             </button>
             <ShareScores view={view} name={name} className="btn btn--ghost" />
-            {alone || cleared ? null : (
+            {cleared ? null : (
               <button type="button" className="btn btn--ghost" disabled={busy || !view.seated} onClick={() => onNewRun(true)}>
                 Daily run
               </button>
             )}
-            {alone ? null : (
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={busy || !view.seated}
-                onClick={() => (cleared ? onAdvance() : onNewRun())}
-              >
-                {cleared ? `Start round ${run.round + 1}` : "New run"}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy || !view.seated}
+              onClick={() => (cleared ? onAdvance() : onNewRun())}
+            >
+              {cleared ? `Start round ${run.round + 1}` : "New run"}
+            </button>
           </div>
         </header>
 
         <div className="game-over__body">
           <RunEnding run={run} />
-          {alone ? null : <BossNote run={run} />}
-          {alone ? null : <Shop run={run} busy={busy || !view.seated} onShop={onShop} />}
+          <BossNote run={run} />
+          <Shop run={run} busy={busy || !view.seated} onShop={onShop} />
           <div className="game-over__side">
             <section className="result-sheet__panel" aria-labelledby="game-objectives">
               <div className="result-sheet__panel-head">
@@ -169,7 +164,7 @@ export function GameComplete({
           </div>
 
           <div className="game-over__side">
-          {alone ? null : <Parlor run={run} openedAt={openedAt} keep={7} />}
+          <Parlor run={run} openedAt={openedAt} keep={7} />
           <section className="result-sheet__panel game-over__chart" aria-labelledby="game-chart">
             <div className="result-sheet__panel-head">
               <h3 id="game-chart" className="result-sheet__heading">

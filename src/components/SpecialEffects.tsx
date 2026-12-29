@@ -5,7 +5,7 @@ import type { RoomView } from "@/game/room";
 import type { Seat } from "@/game/tiles";
 import { Emblem } from "./Emblem";
 import { type Effect, type Place, effectsBetween } from "./effects";
-import { POSITION_ROTATION, type TableLayout } from "./tableLayout";
+import type { TableLayout } from "./tableLayout";
 import { TileFace } from "./TileView";
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
@@ -60,8 +60,8 @@ export function EffectBadges({ effects, className = "", style }: { effects: read
 /** The tiles that changed places, crossing the felt between the racks and the wall. */
 export function EffectFlights({ effects, layout, position }: { effects: readonly Effect[]; layout: TableLayout; position: (seat: Seat) => number }) {
   const at = (place: Place) => {
-    const { cx, cy } = place === "wall" ? layout.console : layout.racks[position(place)];
-    return { cx, cy, turn: place === "wall" ? 0 : POSITION_ROTATION[position(place)] };
+    const { cx, cy, rotate } = place === "wall" ? layout.console : layout.racks[position(place)];
+    return { cx, cy, turn: rotate };
   };
   return (
     <div className="flights" aria-hidden style={{ "--tile-md": `${layout.tile}px` } as Vars}>

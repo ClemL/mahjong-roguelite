@@ -7,8 +7,8 @@ import { primeAudio } from "@/game/sound";
 import { PLAYER_NAME, SEAT_HANDLE, profileId, recall, remember } from "@/hooks/device";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { usePhoneDisplay } from "@/hooks/useLocalSetting";
-import { pane } from "@/hooks/oneScreen";
+import { usePhoneDisplay, useTabletDisplay } from "@/hooks/useLocalSetting";
+import { alone } from "@/hooks/oneScreen";
 import { useParlorClock } from "@/hooks/useParlorClock";
 import { usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { useProgress } from "@/hooks/useProgress";
@@ -28,6 +28,7 @@ import { Parlor } from "./Parlor";
 import { PhoneSettings } from "./PhoneSettings";
 import { SettingsMenu } from "./SettingsMenu";
 import { Shop } from "./Shop";
+import { SoloSettings } from "./SoloSettings";
 import { DAILY_ABOUT, DailyRecord, TierPick } from "./RunKinds";
 import { TutorialButton } from "./Tutorial";
 
@@ -115,20 +116,19 @@ export function PhoneJoin({
         ) : (
           <p className="notice__text">
             Open this site on a tablet, press “Be the table”, and point this phone’s camera at the code it
-            shows. Your hand comes up here. <a href="/" target="_top">Start page</a>
+            shows. Your hand comes up here. <a href="/">Start page</a>
           </p>
         )}
         {error ? <p className="lobby__error">{error}</p> : null}
-        {pane() ? null : <InstallRow device="phone" offer />}
+        <InstallRow device="phone" offer />
       </section>
       <section className="phone-join__progress" aria-labelledby={`${id}-progress`}>
         <h2 className="phone-join__heading" id={`${id}-progress`}>
           Your progress
         </h2>
         <ProgressTotals progress={progress} />
-        {/* Out of the frame, on one screen: the history is a page of its own. */}
         {progress && progress.totals.runs > 0 ? (
-          <a className="btn btn--ghost btn--sm progress__history" href="/history" target="_top">
+          <a className="btn btn--ghost btn--sm progress__history" href="/history">
             Run history
           </a>
         ) : null}
@@ -148,9 +148,10 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
   const fullscreen = useFullscreen("landscape");
   const name = view.players[0].occupant.name ?? DEFAULT_PLAYER_NAME;
   const display = usePhoneDisplay(name);
+  const tableDisplay = useTabletDisplay();
   const wakeLock = useWakeLock(display.keepAwake === "on");
   const progress = useProgress(true);
-  useTableLook(view, appearance);
+  useTableLook(view, appearance, !alone());
   const run = view.run?.status === "opening" ? view.run : null;
   const openedAt = useParlorClock(run);
   return (
@@ -175,7 +176,8 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
               onRename={(next) => api.act({ type: "rename", name: next })}
               busy={api.busy}
               error={api.error}
-              onLeave={pane() ? undefined : () => void api.leave()}
+              onLeave={alone() ? undefined : () => void api.leave()}
+              solo={alone() ? <SoloSettings api={api} view={view} sound={sound} display={tableDisplay} /> : undefined}
             />
           </SettingsMenu>
         </div>
@@ -189,7 +191,7 @@ export function PhoneWaiting({ api, view, sound }: { api: RoomApi; view: DeviceV
         ) : (
           <>
             <p className="notice__text">
-              {pane()
+              {alone()
                 ? "You are East. Start when you are ready."
                 : "You are East. Set the tablet in the middle, hold this phone sideways, and start when you are ready."}
             </p>

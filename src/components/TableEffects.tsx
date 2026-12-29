@@ -5,7 +5,7 @@ import { DEAL_FLIGHT_MS, DEAL_STACKS, DEAL_STEP_MS, WALL_BUILD_MS } from "@/game
 import type { Seat, TileCode } from "@/game/tiles";
 import { createRng } from "@/game/rng";
 import { STARTING_CHIPS } from "@/game/rules";
-import { POSITION_ROTATION, type TableLayout } from "./tableLayout";
+import type { TableLayout } from "./tableLayout";
 import { TileFace } from "./TileView";
 import type { Moment } from "./moments";
 
@@ -88,7 +88,7 @@ export function DealOverlay({
         top: from.y,
         "--dx": `${rack.cx - from.x}px`,
         "--dy": `${rack.cy - from.y}px`,
-        "--turn": `${POSITION_ROTATION[pos]}deg`,
+        "--turn": `${rack.rotate}deg`,
         "--tile-w": `${tile}px`,
         "--lift": `${Math.round(tile * 0.3)}px`,
         animationDelay: `${WALL_BUILD_MS + i * DEAL_STEP_MS}ms`,

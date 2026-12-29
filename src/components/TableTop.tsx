@@ -22,7 +22,6 @@ import { useAppearance } from "@/hooks/useAppearance";
 import { useSendLook } from "@/hooks/useTableLook";
 import { useElementSize } from "@/hooks/useElementSize";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { pane } from "@/hooks/oneScreen";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { type TabletDensity, type TabletDisplay, useTabletDisplay } from "@/hooks/useLocalSetting";
 import { TileFace } from "./TileView";
@@ -101,7 +100,7 @@ const DENSITY: Record<TabletDensity, { capacity: number; rack: number }> = {
 const CONSOLE_CHROME = 72;
 
 /** Custom properties are not in React's style typing. */
-type Vars = CSSProperties & Record<`--${string}`, string | number>;
+export type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
 /**
  * The opening flowers of a hand, in the order the table lays them down —
@@ -109,7 +108,7 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>;
  * first seen before anything was thrown gets them, so a tablet reloaded mid-hand
  * does not replay the start.
  */
-function useOpening(view: RoomView): {
+export function useOpening(view: RoomView): {
   dealKey: string | null;
   flowerOrder: Map<string, number>;
   live: boolean;
@@ -149,7 +148,7 @@ function useOpening(view: RoomView): {
  * How many tiles a seat has drawn since this screen started watching the
  * hand: its count only ever rises on a draw. The deal is the next hand's own.
  */
-function useDrawCount(count: number, hand: number): number {
+export function useDrawCount(count: number, hand: number): number {
   const seen = useRef({ count, hand });
   const [draws, setDraws] = useState(0);
   useEffect(() => {
@@ -209,6 +208,7 @@ function Rack({
         .join(" ")}
       style={style}
       data-seat={seat}
+      data-rack={seat}
       aria-label={`${windName(seat, view.dealer)}: ${occupantName(player)}, ${player.out ? "knocked out of this hand" : `${player.handCount} tiles in hand`}`}
     >
       <span className="rack__wind" aria-hidden>
@@ -301,31 +301,31 @@ function playsFromPhone(player: PublicPlayer): boolean {
  * on the table stays in the middle until the next one is thrown or it is
  * claimed, so it is left out here while it is there.
  */
-function Discards({
+export function Discards({
   player,
   dealer,
-  layout,
-  position,
+  place,
   centreId,
+  newestId = null,
+  landing = false,
   lit,
   nameOf,
   onPick,
 }: {
   player: PublicPlayer;
   dealer: Seat;
-  layout: TableLayout;
-  position: number;
+  /** Where the pond is, and `--tile-md`, the size of a tile in it. */
+  place: Vars;
   centreId: string | null;
+  /** The newest discard, ringed where it lies in its pond rather than in the middle. */
+  newestId?: string | null;
+  /** It is thrown straight to the pond, where there is no middle for it to land in first. */
+  landing?: boolean;
   lit: boolean;
   nameOf: (seat: Seat) => string;
   /** Show every copy of this tile on the table. */
   onPick: (code: TileCode) => void;
 }) {
-  const style: Vars = {
-    ...placementStyle(layout.ponds[position]),
-    "--tile-md": `${layout.tile}px`,
-    gap: layout.gap,
-  };
   // A claimed tile leaves its space behind, so the pond still reads in the
   // order it was thrown and shows who took what from it.
   const gapsAt = (i: number) =>
@@ -348,7 +348,7 @@ function Discards({
   return (
     <div
       className={lit ? "discards discards--turn" : "discards"}
-      style={style}
+      style={place}
       data-seat={player.seat}
       aria-label={`${windName(player.seat, dealer)} discards`}
     >
@@ -358,11 +358,11 @@ function Discards({
           {t.id === centreId ? null : (
             <button
               type="button"
-              className="discards__pick"
+              className={t.id === newestId ? "discards__pick discards__pick--newest" : "discards__pick"}
               aria-label={`Show every ${tileName(t.code)} on the table`}
               onClick={() => onPick(t.code)}
             >
-              <TileFace code={t.code} size="md" />
+              <TileFace code={t.code} size="md" entry={landing && t.id === newestId ? "toss" : null} />
             </button>
           )}
         </Fragment>
@@ -395,7 +395,7 @@ function tilesInSight(view: RoomView): TileCode[] {
  * Ringed and left at full strength while everything else fades back, and
  * counted in words, so the match never rests on the ring's colour alone.
  */
-function useTileMatch(view: RoomView) {
+export function useTileMatch(view: RoomView) {
   const [code, setCode] = useState<TileCode | null>(null);
   useEffect(() => {
     if (code === null) return;
@@ -472,14 +472,14 @@ function usePondArrival(
   }, [felt, key]);
 }
 
-const MELD_VERB: Record<Meld["type"], string> = {
+export const MELD_VERB: Record<Meld["type"], string> = {
   chow: "chowed",
   pung: "punged",
   kong: "konged",
 };
 
 /** Who took a discard, and into which set. */
-function claimantOf(view: RoomView, tileId: string): { seat: Seat; meld: Meld } | null {
+export function claimantOf(view: RoomView, tileId: string): { seat: Seat; meld: Meld } | null {
   for (const player of view.players) {
     const meld = player.melds.find((m) => m.claimedTileId === tileId);
     if (meld) return { seat: player.seat, meld };
@@ -498,22 +498,23 @@ function shortestTurn(from: number, to: number): number {
  * which tile went where. The set's own tile waits out the flight in CSS
  * (`--anim-flight`) and appears as the copy lands.
  */
-function useClaimFlight(
+export function useClaimFlight(
   felt: RefObject<HTMLDivElement | null>,
   view: RoomView,
-  position: (seat: Seat) => number,
+  /** How far a seat's tiles are turned to face it, in degrees. */
+  turnOf: (seat: Seat) => number,
 ) {
   const flown = useRef<string | null>(null);
   const played = view.lastPlayed;
   const taker = played ? claimantOf(view, played.tile.id) : null;
   const key = played && taker ? played.tile.id : null;
   // Read through a ref so a fresh poll mid-flight does not re-run the effect.
-  const latest = useRef({ played, taker, position });
-  latest.current = { played, taker, position };
+  const latest = useRef({ played, taker, turnOf });
+  latest.current = { played, taker, turnOf };
 
   useLayoutEffect(() => {
     const root = felt.current;
-    const { played, taker, position } = latest.current;
+    const { played, taker, turnOf } = latest.current;
     if (!root || !key || !played || !taker || flown.current === key) return;
     flown.current = key;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -521,7 +522,7 @@ function useClaimFlight(
     const spot = root.querySelector<HTMLElement>(".console__spot");
     const source = spot?.querySelector<HTMLElement>(".tile");
     const target = root.querySelector<HTMLElement>(
-      `.rack[data-seat="${taker.seat}"] .meld--fresh .meld__taken`,
+      `[data-rack="${taker.seat}"] .meld--fresh .meld__taken`,
     );
     const duration = parseFloat(getComputedStyle(root).getPropertyValue("--anim-flight"));
     if (!spot || !source || !target || !(duration > 0) || typeof source.animate !== "function") {
@@ -539,8 +540,8 @@ function useClaimFlight(
       // The spot is not animated, so it is where the thrown tile comes to rest.
       const a = centreWithin(root, spot.getBoundingClientRect(), angle);
       const b = centreWithin(root, target.getBoundingClientRect(), angle);
-      const from = POSITION_ROTATION[position(played.from)];
-      const turn = shortestTurn(from, POSITION_ROTATION[position(taker.seat)]);
+      const from = turnOf(played.from);
+      const turn = shortestTurn(from, turnOf(taker.seat));
       // offsetWidth is the untransformed size; the rects are the rotated boxes.
       const scale = target.offsetWidth / source.offsetWidth;
 
@@ -609,7 +610,7 @@ function Console({
   /** The full result is laid over the felt, so the middle need not repeat it through it. */
   sheetOpen: boolean;
 }) {
-  const room = Math.min((layout.console.h - (pane() ? CONSOLE_CHROME - 24 : CONSOLE_CHROME)) / 1.38, layout.console.w - CONSOLE_CHROME);
+  const room = Math.min((layout.console.h - CONSOLE_CHROME) / 1.38, layout.console.w - CONSOLE_CHROME);
   const style: Vars = {
     ...placementStyle(layout.console),
     "--tile-lg": `${Math.round(Math.max(layout.tile, Math.min(layout.tile * 1.5, room)))}px`,
@@ -797,10 +798,7 @@ export function Felt({
       Math.round(POND_CAPACITY * DENSITY[display.density].capacity),
       ...view.players.map((p) => p.discards.length + (p.taken?.length ?? 0)),
     ),
-    // Over the hand the felt is short, and what the racks and the caption take comes off the discards. The hand
-    // says who threw what already.
-    caption: pane() === null,
-    scale: DENSITY[display.density].rack * (pane() ? 0.8 : 1),
+    scale: DENSITY[display.density].rack,
     // A hand turned face up at the end needs room on its rack too.
     revealed: bySeatAtPosition((seat) => {
       const p = view.players[seat];
@@ -817,7 +815,7 @@ export function Felt({
   const over = view.phase === "handOver" || view.phase === "gameOver";
   // The tile in the middle; it joins its pond when the next one is thrown.
   const centreId = !over && view.lastPlayed ? view.lastPlayed.tile.id : null;
-  useClaimFlight(felt, view, position);
+  useClaimFlight(felt, view, (seat) => POSITION_ROTATION[position(seat)]);
   usePondArrival(felt, view, position);
   const opening = useOpening(view);
   const effects = useEffects(view, (s) => occupantName(view.players[s]));
@@ -904,8 +902,7 @@ export function Felt({
               key={seat}
               player={view.players[seat]}
               dealer={view.dealer}
-              layout={layout}
-              position={position(seat)}
+              place={{ ...placementStyle(layout.ponds[position(seat)]), "--tile-md": `${layout.tile}px`, gap: layout.gap }}
               centreId={centreId}
               nameOf={(s) => occupantName(view.players[s])}
               onPick={match.pick}
@@ -945,8 +942,7 @@ export function Felt({
             }}
             enabled={display.wall === "on" && !opened}
           />
-          {/* On one screen the hand below says it, and is where it is answered. */}
-          {view.threat && !view.paused && pane() === null ? (
+          {view.threat && !view.paused ? (
             <div
               className="felt__threat"
               role="status"
@@ -1109,13 +1105,12 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
     setHost(el);
   }, []);
   const size = useElementSize(root);
-  // Above the hand the felt needs the whole width, and the hand has the objectives already.
-  const split = pane() ? null : splitTable(size.width, size.height);
+  const split = splitTable(size.width, size.height);
 
   return (
     <div
       ref={attach}
-      className={`tabletop tabletop--${display.density}${split ? " tabletop--wide" : ""}${pane() ? " tabletop--half" : ""}`}
+      className={`tabletop tabletop--${display.density}${split ? " tabletop--wide" : ""}`}
       style={split ? ({ "--felt-side": `${split.felt}px` } as Vars) : undefined}
     >
       <Felt
@@ -1181,7 +1176,7 @@ export function TableTop({ api, view, sound }: { api: RoomApi; view: RoomView; s
               </span>
               <span className="felt__chip-small">R{view.run?.round ?? 0} · hand {view.handNumber}</span>
               <span className="sr-only"> objectives met</span>
-              {pane() === null ? <Gems run={view.run} className="felt__chip-small" /> : null}
+              <Gems run={view.run} className="felt__chip-small" />
             </span>
           ),
         }}

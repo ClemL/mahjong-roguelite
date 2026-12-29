@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PhoneJoin, PhoneWaiting } from "@/components/PhoneJoin";
 import { PhoneView } from "@/components/PhoneView";
-import { recall, remember } from "@/hooks/device";
-import { pane, seatKey, tellEnded } from "@/hooks/oneScreen";
+import { SEAT_HANDLE, recall, remember } from "@/hooks/device";
 import { useRoom } from "@/hooks/useRoom";
 import { useRoomSound } from "@/hooks/useRoomSound";
 
@@ -30,7 +29,7 @@ export default function PlayPage() {
     };
     // With a fresh code in hand the join screen comes first; it hands back the
     // seat this phone already holds if the code is for the same table.
-    if (!read()) setHandle(recall(seatKey()));
+    if (!read()) setHandle(recall(SEAT_HANDLE));
     // Scanning again with the page still open changes only the fragment.
     const onHash = () => {
       if (read()) setHandle(null);
@@ -40,15 +39,12 @@ export default function PlayPage() {
   }, []);
 
   const forget = useCallback(() => {
-    remember(seatKey(), null);
+    remember(SEAT_HANDLE, null);
     setHandle(null);
   }, []);
   const api = useRoom(handle, forget);
   const { view } = api;
   const sound = useRoomSound(view);
-  useEffect(() => {
-    if (api.ended && pane()) tellEnded(api.ended);
-  }, [api.ended]);
 
   if (ticket === undefined) return <main className="app" />;
 
@@ -59,7 +55,7 @@ export default function PlayPage() {
           ticket={ticket}
           why={handle ? api.ended : null}
           onSeated={(next) => {
-            remember(seatKey(), next);
+            remember(SEAT_HANDLE, next);
             // Spent: a phone that loses this seat needs the code the tablet shows then.
             setTicket(null);
             setHandle(next);
