@@ -80,6 +80,17 @@ export async function readProgress(profile: string): Promise<Progress> {
   return { totals: totals(runs), past: pastOf(runs), recent: runs.slice(0, RECENT_RUNS), daily: dailyBest(runs, today(Date.now())), kept: progressIsKept() };
 }
 
+/** Every run on record, newest first, for the page that lists them. */
+export interface RunHistory {
+  runs: RunSummary[];
+  /** False when nothing keeps them past this server's restart. */
+  kept: boolean;
+}
+
+export async function readHistory(profile: string): Promise<RunHistory> {
+  return { runs: await readRuns(profile), kept: progressIsKept() };
+}
+
 /** What a player brings to a new run. */
 export async function readPast(profile: string): Promise<Past> {
   return pastOf(await readRuns(profile));

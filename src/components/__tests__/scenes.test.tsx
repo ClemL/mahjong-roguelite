@@ -7,6 +7,7 @@ import { STORY_IDS, sceneOf } from "@/game/story";
 import { ArrivalScene, useArrivals } from "../Arrivals";
 import { RunEnding, runEnding } from "../RunEnding";
 import { BossNote, TierPick } from "../RunKinds";
+import { MetCount, ObjectiveList } from "../Objectives";
 import { Shop } from "../Shop";
 import { ARRIVAL_MS, BOSS_MS, arrivalsOf } from "../arrivals";
 import { WALL_LOW, moodOf, seatsAtRisk } from "../moods";
@@ -121,6 +122,16 @@ describe("the shop's other business", () => {
     const run = (change: Partial<RunView>) => at({ phase: "gameOver" }, { ...open, ...change });
     expect(soundsBetween(run({}), run({ upgrades: ["redDragon"] })).map((c) => c.name)).toContain("sell");
     expect(soundsBetween(run({}), run({ rerollCost: 30 })).map((c) => c.name)).toContain("reroll");
+  });
+
+  it("says which objectives an offer helps with, and which upgrades moved one", () => {
+    const honors = { kind: "honors" as const, target: 2, title: "Honors", status: "open" as const, progress: "1 of 2", by: ["shrine" as const] };
+    const { container } = render(<Shop run={{ ...open, offers: ["shrine", "kong"], objectives: [honors] }} busy={false} onShop={() => {}} />);
+    expect([...container.querySelectorAll(".shop__helps")].map((el) => el.textContent)).toEqual(["Helps with: claim 2 Wind or Dragon sets"]);
+    const list = render(<ObjectiveList objectives={[honors]} />);
+    expect(list.container.textContent).toContain("1 of 2 · Family Shrine");
+    const count = render(<MetCount run={{ ...open, status: "playing", objectives: [honors], upgrades: ["grace"] }} />);
+    expect(count.container.textContent).toContain("one may be missed");
   });
 
   it("offers a harder run only to somebody who has won one, and names the boss’s rule only when there is one", () => {

@@ -16,6 +16,7 @@ import type { GameStats } from "./gameStats";
 import { createRng } from "./rng";
 import { extraOpening, extraRaises } from "./tiers";
 import { STARTING_CHIPS } from "./rules";
+import { type RoundTally, UPGRADES, type UpgradeId, helpersOf } from "./upgrades";
 import type { Seat } from "./tiles";
 
 export const OBJECTIVE_KINDS = [
@@ -48,6 +49,8 @@ export interface ObjectiveProgress extends Objective {
   /** Where it stands, in words: "1 of 2". */
   progress: string;
   status: ObjectiveStatus;
+  /** Upgrades that have moved it on. */
+  by?: UpgradeId[];
 }
 
 /** One step of an objective: what it asks, and the first round that may ask it. */
@@ -195,7 +198,8 @@ export function winsOf(record: HandRecord, seat: Seat): { faan: number; selfDraw
 
 /**
  * Where one objective stands. Each is met the moment it is reached. `over` is
- * whether the round has finished: anything still short is missed then.
+ * whether the round has finished: anything still short is missed then. What
+ * the player owns may count some of it again.
  */
 export function measure(
   objective: Objective,
@@ -203,44 +207,60 @@ export function measure(
   state: GameState,
   stats: GameStats,
   over: boolean,
+  owned: readonly UpgradeId[] = [],
 ): ObjectiveProgress {
   const { kind, target } = objective;
+  const played = state.history.filter((h) => !h.outright);
+  const wins = played.flatMap((h) => winsOf(h, seat));
+  const tally: RoundTally = {
+    wins: wins.length,
+    selfDrawn: wins.filter((w) => w.selfDrawn).length,
+    eastWins: played.filter((h) => h.dealer === seat).flatMap((h) => winsOf(h, seat)).length,
+    chows: stats.chows[seat],
+    pungs: stats.pungs[seat],
+    kongs: stats.kongs[seat],
+    honors: stats.honors?.[seat] ?? 0,
+  };
+  const helpers = helpersOf(kind, owned);
+  const adds = (id: UpgradeId) => UPGRADES[id].helps![kind]!(tally);
+  const extra = helpers.reduce((sum, id) => sum + adds(id), 0);
+  const by = helpers.filter((id) => adds(id) > 0);
   const reach = (value: number, progress = `${Math.min(value, target)} of ${target}`, gone = false): ObjectiveProgress => ({
     ...objective,
     title: objectiveTitle(objective),
     progress,
     status: value >= target ? "met" : over || gone ? "failed" : "open",
+    ...(by.length > 0 ? { by } : {}),
   });
-  const played = state.history.filter((h) => !h.outright);
-  const wins = played.flatMap((h) => winsOf(h, seat));
 
   switch (kind) {
     case "winHands":
-      return reach(wins.length);
+      return reach(tally.wins + extra);
     case "bigHand": {
       const best = Math.max(0, ...wins.map((w) => w.faan));
       return reach(best, wins.length > 0 ? `best so far ${best} faan` : "no win yet");
     }
     case "selfDraw":
-      return reach(wins.filter((w) => w.selfDrawn).length);
+      return reach(tally.selfDrawn + extra);
     case "eastWin": {
       // The deal does not come back within a round, so once it has passed on that was that.
-      const passed = state.dealer !== seat || (state.phase === "handOver" && !state.result?.dealerKeeps);
-      return reach(played.filter((h) => h.dealer === seat).flatMap((h) => winsOf(h, seat)).length, undefined, passed);
+      const passed = helpers.length === 0 && (state.dealer !== seat || (state.phase === "handOver" && !state.result?.dealerKeeps));
+      return reach(tally.eastWins + extra, undefined, passed);
     }
     case "chips": {
       const most = STARTING_CHIPS + Math.max(0, ...played.map((h) => h.scores[seat]));
       const now = STARTING_CHIPS + (played.at(-1)?.scores[seat] ?? 0);
-      return reach(most, most >= target ? `reached ${most}` : `${now} now`);
+      // Chips that only count here are kept apart from the ones the player can see on the table.
+      return reach(most + extra, most >= target ? `reached ${most}` : extra > 0 ? `${now} now, and ${extra} counted` : `${now} now`);
     }
     case "claims":
-      return reach(stats.pungs[seat] + stats.chows[seat] + stats.kongs[seat]);
+      return reach(tally.pungs + tally.chows + tally.kongs + extra);
     case "chows":
-      return reach(stats.chows[seat]);
+      return reach(tally.chows + extra);
     case "pungs":
-      return reach(stats.pungs[seat] + stats.kongs[seat]);
+      return reach(tally.pungs + tally.kongs + extra);
     case "honors":
-      return reach(stats.honors?.[seat] ?? 0);
+      return reach(tally.honors + extra);
     case "safeHands":
       return reach(played.filter((h) => h.type !== "win" || h.from !== seat).length);
   }

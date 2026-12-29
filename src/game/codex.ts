@@ -105,6 +105,12 @@ export const RUN_NOTES: readonly RuleNote[] = [
       "says so on whatever would start or complete one. They are listed with the upgrades.",
   },
   {
+    title: "Help with objectives",
+    body:
+      "Some upgrades add no faan. They make what you do count for more towards an objective, and the shop says which of yours one " +
+      `would help with. ${UPGRADES.grace.name} is for one round only: it lets you miss an objective, and is gone once you have.`,
+  },
+  {
     title: "The boss",
     body:
       `Round ${STORY_ROUNDS} has a boss, who bends one rule of the table. The shop before it tells you which: ` +
@@ -127,6 +133,12 @@ export const RUN_NOTES: readonly RuleNote[] = [
     body:
       `There are ${ACHIEVEMENTS.length}. The first time you earn one it unlocks something small for good: chips to ` +
       "start with, better odds in the shop, more to choose from, or a discount. It counts from your next run.",
+  },
+  {
+    title: "Run history",
+    body:
+      "Every run is kept: how hard it was, what it was built from, how it ended and what it was lost for. Run history is on the " +
+      "start page, and beside your progress on the phone.",
   },
   {
     title: "No clock",

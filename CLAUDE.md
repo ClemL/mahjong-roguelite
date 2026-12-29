@@ -106,6 +106,7 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
 src/server/        start-redis provisioning, store, sealing, progress, run service — server only
 src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
+src/app/history    Every run on record, for the device that played them
 src/app/solo       Both of those on one screen, a frame each
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
@@ -163,6 +164,11 @@ public/updates.txt Changelog, oldest first
   the faan it adds. `scoreHand` adds them after the exclusions, for the player's seat only
   (`GameState.upgrades`); nothing else in the engine asks about them. A new one needs a unit test, and
   measured pass rates as a new target does.
+* **An upgrade may help with objectives instead:** `helps` says how much more each kind counts, from the round's `RoundTally`, and
+  `measure` adds it and names it in `by`. It reaches nothing else: not the chips, the records, the achievements or a story's turn.
+  `misses` lets one round be cleared short, and `settleRound` uses the upgrade up on it.
+* **The run history is the summaries, all of them.** `/history` reads `/api/progress/runs`. A field added to `RunSummary` is optional,
+  since older runs lack it, and the page has to say something without it.
 * **A synergy is one entry in `synergies.ts`,** worked out from what is owned and never stored: any two of its upgrades add
   its faan, after the upgrades' own, as a `synergy:` line. The shop, the codex and the count all read it from there.
 * **Rerolls and sales are commands of the shop** (`reroll`, `sell` in `ShopCommand`). A sale gives half of what the shop would

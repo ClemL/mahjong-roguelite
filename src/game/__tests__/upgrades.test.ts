@@ -4,7 +4,7 @@ import { DEFAULT_RULES } from "../rules";
 import { type WinContext, scoreHand } from "../scoring";
 import { findSets } from "../sets";
 import type { Tile, TileCode } from "../tiles";
-import { SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers, priceOf, rarityOdds } from "../upgrades";
+import { FIRST_OFFER_MAX, SHOP_OFFERS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers, priceOf, rarityOdds } from "../upgrades";
 
 const tiles = (codes: string): Tile[] => codes.split(" ").map((code, i) => ({ id: `${code}-${i}`, code }));
 
@@ -38,11 +38,12 @@ const CHOWS = "m1 m2 m3 m4 m5 m6 p4 p5 p6 s1 s2 s3 p9 p9";
 
 describe("upgrades", () => {
   it("pay for a set of the dragon they name and no other", () => {
-    expect(adds("redDragon", MIXED)).toBe(1);
+    expect(adds("redDragon", MIXED)).toBe(3);
     expect(adds("greenDragon", MIXED)).toBe(0);
     expect(adds("whiteDragon", MIXED)).toBe(0);
-    // A pair is not a set.
-    expect(adds("redDragon", "m1 m2 m3 p4 p5 p6 p7 p7 p7 s2 s3 s4 dr dr")).toBe(0);
+    // The pair is worth one less.
+    expect(adds("redDragon", "m1 m2 m3 p4 p5 p6 p7 p7 p7 s2 s3 s4 dr dr")).toBe(2);
+    expect(adds("greenDragon", "m1 m2 m3 p4 p5 p6 p7 p7 p7 s2 s3 s4 dr dr")).toBe(0);
   });
 
   it("pay once for a suit however many sets of it there are, and not for its pair", () => {
@@ -54,7 +55,8 @@ describe("upgrades", () => {
   it("pay for each set of winds or of 1s and 9s, whichever they are", () => {
     // West and North are neither South's own wind nor the round's.
     const hand = "ww ww ww wn wn wn m1 m1 m1 p9 p9 p9 s5 s5";
-    expect(adds("winds", hand)).toBe(2);
+    expect(adds("winds", hand)).toBe(4);
+    expect(adds("winds", "m1 m2 m3 p4 p5 p6 p7 p7 p7 s2 s3 s4 wn wn")).toBe(1);
     expect(adds("ends", hand)).toBe(2);
     // A chow with a 1 in it is not a set of 1s.
     expect(adds("ends", CHOWS)).toBe(0);
@@ -73,19 +75,23 @@ describe("upgrades", () => {
     const claimed = [{ type: "kong" as const, tiles: tiles("p7 p7 p7 p7"), concealed: false }];
     const rest = "m1 m2 m3 p4 p5 p6 dr dr dr s5 s5";
     expect(adds("concealed", rest, { melds: claimed })).toBe(0);
-    expect(adds("kong", rest, { melds: claimed })).toBe(1);
-    expect(adds("kong", MIXED)).toBe(0);
+    expect(adds("kong", rest, { melds: claimed })).toBe(3);
+    expect(adds("kong", MIXED)).toBe(1);
+    expect(adds("kong", CHOWS)).toBe(0);
   });
 
   it("pay more for the rare ones", () => {
-    expect(adds("dragons", "dr dr dr dg dg dg m1 m2 m3 p4 p5 p6 s5 s5")).toBe(2);
+    expect(adds("dragons", "dr dr dr dg dg dg m1 m2 m3 p4 p5 p6 s5 s5")).toBe(6);
+    expect(adds("dragons", "dr dr dr dg dg dg m1 m2 m3 p4 p5 p6 dw dw")).toBe(8);
     expect(adds("dragons", CHOWS)).toBe(0);
     const pungs = "m1 m1 m1 p4 p4 p4 s7 s7 s7 ww ww ww s5 s5";
     expect(adds("stones", pungs)).toBe(2);
-    expect(adds("stones", MIXED)).toBe(0);
-    // Honors beside one suit are allowed; a second suit is not, and nor are no suits at all.
+    expect(adds("stones", MIXED)).toBe(2);
+    expect(adds("stones", CHOWS)).toBe(0);
+    // The pair may be of the suit the sets leave out, and winds and dragons are of none.
     expect(adds("oneSuit", "m1 m2 m3 m4 m5 m6 m7 m7 m7 ww ww ww dr dr")).toBe(2);
-    expect(adds("oneSuit", MIXED)).toBe(0);
+    expect(adds("oneSuit", MIXED)).toBe(2);
+    expect(adds("oneSuit", CHOWS)).toBe(0);
     expect(adds("bloom", MIXED, { flowers: tiles("f1 f3 f5 f6 f7") })).toBe(2);
     expect(adds("bloom", MIXED)).toBe(0);
     expect(adds("pearl", MIXED)).toBe(1);
@@ -137,7 +143,7 @@ describe("upgrades", () => {
       key: "upgrade:redDragon",
       chinese: "紅中",
       name: "Red Lantern (upgrade)",
-      faan: 1,
+      faan: 3,
     });
     expect(win(MIXED, [...UPGRADE_IDS]).scoredFaan).toBeLessThanOrEqual(DEFAULT_RULES.limitFaan);
     expect(win(MIXED, ["greenDragon"])).toEqual(win(MIXED, []));
@@ -167,8 +173,8 @@ describe("upgrades", () => {
   it("show in the set hints where a triplet earns them", () => {
     const value = (codes: string, owned: UpgradeId[]) => findSets(tiles(codes), "ws", "we", DEFAULT_RULES, owned)[0].faan;
     expect(value("dr dr dr", [])).toBe(1);
-    expect(value("dr dr dr", ["redDragon"])).toBe(2);
-    expect(value("ww ww ww", ["winds"])).toBe(1);
+    expect(value("dr dr dr", ["redDragon"])).toBe(4);
+    expect(value("ww ww ww", ["winds"])).toBe(2);
     expect(value("m1 m2 m3", ["ends", "characters"])).toBe(0);
   });
 });
@@ -193,7 +199,7 @@ describe("the shop's stock", () => {
     for (let seed = 0; seed < 200; seed += 1) {
       const [first] = drawOffers(seed, 1, [], { luck: 4, offers: 1 });
       expect(UPGRADES[first].rarity).toBe("common");
-      expect(UPGRADES[first].price).toBeLessThanOrEqual(80);
+      expect(UPGRADES[first].price).toBeLessThanOrEqual(FIRST_OFFER_MAX);
     }
   });
 

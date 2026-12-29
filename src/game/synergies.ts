@@ -33,9 +33,9 @@ export const SYNERGIES: Record<SynergyId, Synergy> = {
   court: {
     chinese: "龍庭",
     name: "Dragon Court",
-    detail: "+1 faan with a set of any Dragon",
+    detail: "+2 faan with a set or the pair of any Dragon",
     of: ["redDragon", "greenDragon", "whiteDragon", "dragons"],
-    faan: once((h) => h.sets.some((s) => DRAGONS.includes(s.codes[0]))),
+    faan: (h) => ([h.pair, ...h.sets.map((s) => s.codes[0])].some((code) => code !== null && DRAGONS.includes(code)) ? 2 : 0),
   },
   kingdoms: {
     chinese: "結盟",
@@ -54,9 +54,9 @@ export const SYNERGIES: Record<SynergyId, Synergy> = {
   quarry: {
     chinese: "石場",
     name: "Quarry",
-    detail: "+1 faan with three pungs or kongs or more",
+    detail: "+1 faan with two pungs or kongs or more",
     of: ["winds", "ends", "middles", "kong", "stones", "mountain"],
-    faan: once((h) => h.sets.length - chows(h) >= 3),
+    faan: once((h) => h.sets.length - chows(h) >= 2),
   },
   garden: {
     chinese: "花園",
@@ -68,9 +68,10 @@ export const SYNERGIES: Record<SynergyId, Synergy> = {
   dawn: {
     chinese: "日出",
     name: "Sunrise",
-    detail: "+1 faan while you are East",
+    detail: "+1 faan once the deal has passed on from you",
     of: ["east", "throne"],
-    faan: once((h) => h.east),
+    // They pay while the player is East, where the limit left nothing for this to add.
+    faan: once((h) => !h.east),
   },
   tide: {
     chinese: "夜潮",

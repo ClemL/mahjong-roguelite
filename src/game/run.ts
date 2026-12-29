@@ -44,7 +44,7 @@ import { type BossRuleId, ECLIPSE_TILES, bossRuleOf } from "./bosses";
 import { HARD_BOTS_FROM, HARD_BOT_FAAN, LAST_TIER, TIERS, gemsPerRound, markupAt } from "./tiers";
 import { DEFAULT_RULES, MINI_WALL, STARTING_CHIPS, limitFaanFor } from "./rules";
 import { type Seat, WINDS } from "./tiles";
-import { REROLL_CHIPS, UPGRADE_IDS, type UpgradeId, drawOffers, priceOf, salePrice } from "./upgrades";
+import { REROLL_CHIPS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers, mayMiss, priceOf, salePrice } from "./upgrades";
 
 /** Clearing this many rounds, a whole story, wins the run. It can be carried on past that for as long as it lasts. */
 export const ROUNDS_TO_WIN = STORY_ROUNDS;
@@ -60,6 +60,8 @@ export type RunStatus = "opening" | "playing" | "cleared" | "lost" | "abandoned"
 export interface RoundRecord {
   round: number;
   cleared: boolean;
+  /** Cleared one objective short, by an upgrade that was used up on it. */
+  spared?: boolean;
   objectives: ObjectiveProgress[];
   hands: number;
   wins: number;
@@ -116,7 +118,7 @@ export interface Run {
   daily?: string;
   /** How often the shop that is open has been asked for other upgrades. */
   rerolls?: number;
-  /** What has been sold back. It is still something the player has come across. */
+  /** What has been sold back or used up. It is still something the player has come across. */
   sold?: UpgradeId[];
 }
 
@@ -229,7 +231,7 @@ export function runWon(run: Run): boolean {
 
 function progress(run: Run, seat: Seat, state: GameState, stats: GameStats, over: boolean): ObjectiveProgress[] {
   // A run dealt before a kind was dropped may still ask for it; it is let off.
-  return run.objectives.filter((o) => o.kind in STEPS).map((o) => measure(o, seat, state, stats, over));
+  return run.objectives.filter((o) => o.kind in STEPS).map((o) => measure(o, seat, state, stats, over, run.upgrades));
 }
 
 /** Every objective is met, so whatever is left of the round is the player's. */
@@ -237,9 +239,9 @@ export function roundIsWon(run: Run, seat: Seat, state: GameState, stats: GameSt
   return progress(run, seat, state, stats, false).every((o) => o.status === "met");
 }
 
-/** An objective can no longer be met, however the rest of the round goes. */
+/** More objectives can no longer be met than may be missed, however the rest of the round goes. */
 export function roundIsLost(run: Run, seat: Seat, state: GameState, stats: GameStats): boolean {
-  return progress(run, seat, state, stats, false).some((o) => o.status === "failed");
+  return progress(run, seat, state, stats, false).filter((o) => o.status === "failed").length > mayMiss(run.upgrades);
 }
 
 function record(run: Run, seat: Seat, state: GameState, stats: GameStats, cleared: boolean): RoundRecord {
@@ -262,13 +264,16 @@ function record(run: Run, seat: Seat, state: GameState, stats: GameStats, cleare
 
 /** The round is over: settle every objective, and the run with them. */
 export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameStats, now: number): void {
-  const cleared = progress(run, seat, state, stats, true).every((o) => o.status === "met");
-  run.rounds = [...run.rounds, record(run, seat, state, stats, cleared)];
+  const missed = progress(run, seat, state, stats, true).filter((o) => o.status !== "met").length;
+  const cleared = missed <= mayMiss(run.upgrades);
+  const spared = cleared && missed > 0;
+  run.rounds = [...run.rounds, { ...record(run, seat, state, stats, cleared), ...(spared ? { spared } : {}) }];
   run.status = cleared ? "cleared" : "lost";
   if (!cleared) {
     run.endedAt = now;
     return;
   }
+  if (spared) for (const id of run.upgrades.filter((u) => UPGRADES[u].misses)) giveUp(run, id);
   // Finished in debt, there is nothing to bring away, but nothing is owed either.
   run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
   if (run.charm === "envelope") run.purse += ENVELOPE_CHIPS;
@@ -401,6 +406,11 @@ export function sellRefusal(run: Pick<Run, "status" | "upgrades">, id: UpgradeId
 
 export function sellUpgrade(run: Run, id: UpgradeId): void {
   run.purse += salePrice(id, shopTerms(run).discount);
+  giveUp(run, id);
+}
+
+/** It is no longer the run's, though the player has still come across it. */
+function giveUp(run: Run, id: UpgradeId): void {
   run.upgrades = run.upgrades.filter((u) => u !== id);
   run.sold = [...new Set([...(run.sold ?? []), id])];
 }
@@ -495,10 +505,19 @@ export interface RunSummary {
   tier?: number;
   /** The day it was the daily run of. */
   daily?: string;
+  /** What it was played with: its perk and what it owned at the last save. Missing, with all that follows, from runs saved before the history asked. */
+  charm?: CharmId | null;
+  upgrades?: UpgradeId[];
+  /** The round it was in, and the chips the last round it finished ended on. */
+  round?: number;
+  chips?: number;
+  /** What it was lost for. */
+  missed?: Pick<Objective, "kind" | "target">[];
 }
 
 export function summarize(run: Run, achievements: AchievementId[] = []): RunSummary {
   const sum = (of: (r: RoundRecord) => number) => run.rounds.reduce((n, r) => n + of(r), 0);
+  const last = run.rounds.at(-1);
   return {
     id: run.id,
     startedAt: run.startedAt,
@@ -513,6 +532,13 @@ export function summarize(run: Run, achievements: AchievementId[] = []): RunSumm
     found: foundIn(run),
     ...(run.tier ? { tier: run.tier } : {}),
     ...(run.daily ? { daily: run.daily } : {}),
+    charm: run.charm ?? null,
+    upgrades: run.upgrades,
+    round: run.round,
+    ...(last ? { chips: last.chips } : {}),
+    ...(run.status === "lost" && last
+      ? { missed: last.objectives.filter((o) => o.status !== "met").map(({ kind, target }) => ({ kind, target })) }
+      : {}),
   };
 }
 
@@ -544,10 +570,15 @@ export interface DailyBest {
   won: boolean;
 }
 
-/** The best of a day's tries: by rounds cleared, then by objectives met on the way. Null before the first. */
+/** The tries at one day's daily run, best first: by rounds cleared, then by objectives met on the way. */
+export function dailyTries(runs: readonly RunSummary[], day: string): RunSummary[] {
+  return runs.filter((r) => r.daily === day).sort((a, b) => b.roundsCleared - a.roundsCleared || b.objectivesMet - a.objectivesMet);
+}
+
+/** The best of a day's tries. Null before the first. */
 export function dailyBest(runs: readonly RunSummary[], day: string): DailyBest | null {
-  const tries = runs.filter((r) => r.daily === day);
-  const [best] = [...tries].sort((a, b) => b.roundsCleared - a.roundsCleared || b.objectivesMet - a.objectivesMet);
+  const tries = dailyTries(runs, day);
+  const [best] = tries;
   return best
     ? { day, tries: tries.length, roundsCleared: best.roundsCleared, objectivesMet: best.objectivesMet, won: best.outcome === "won" }
     : null;

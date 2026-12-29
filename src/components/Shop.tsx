@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { CHARMS, CUTTER_CHIPS, ENVELOPE_CHIPS, HAGGLER_OFF } from "@/game/charms";
+import { objectiveShort } from "@/game/objectives";
 import { type RunView, shopIsOpen } from "@/game/run";
 import { SYNERGIES, SYNERGY_NEEDS, synergiesOf, synergyStep } from "@/game/synergies";
 import { UPGRADES, type UpgradeId, priceOf, salePrice } from "@/game/upgrades";
@@ -31,6 +32,16 @@ function Together({ id, owned }: { id: UpgradeId; owned: readonly UpgradeId[] })
       1 of {SYNERGY_NEEDS} for {name}
     </span>
   );
+}
+
+/**
+ * Which of the objectives just played an offer would have helped with. They only ever
+ * go up from there, so the next round asks for the same or more.
+ */
+function Helps({ id, run }: { id: UpgradeId; run: RunView }) {
+  const { helps } = UPGRADES[id];
+  const asked = helps ? run.objectives.filter((o) => helps[o.kind]) : [];
+  return asked.length > 0 ? <span className="shop__helps">Helps with: {asked.map((o) => objectiveShort(o).replace(/^./, (c) => c.toLowerCase())).join(", ")}</span> : null;
 }
 
 /** What the run owns, each with what the shop gives for it. */
@@ -130,6 +141,7 @@ export function Shop({ run, busy, onShop }: { run: RunView; busy: boolean; onSho
                 </span>
                 <span className="shop__detail">
                   {detail} <Together id={id} owned={run.upgrades} />
+                  <Helps id={id} run={run} />
                 </span>
               </span>
               {owned ? (

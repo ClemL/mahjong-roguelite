@@ -151,12 +151,12 @@ own. They are in [`src/game/synergies.ts`](src/game/synergies.ts):
 
 | Synergy | Any two of | Adds |
 | --- | --- | --- |
-| Dragon Court 龍庭 | Red Lantern, Jade Seal, Blank Page, Lantern Festival | +1 faan with a set of any Dragon |
+| Dragon Court 龍庭 | Red Lantern, Jade Seal, Blank Page, Lantern Festival | +2 faan with a set or the pair of any Dragon |
 | Alliance 結盟 | Ink Brush, Loose Change, Bamboo Grove, Three Kingdoms | +1 faan with sets of two suits or more |
 | Three Gorges 長江 | Long River, Both Ends, Twin Dragons | +1 faan with three chows or more |
-| Quarry 石場 | Weather Vane, Bookends, Middle Path, Fourth Wheel, Stone Garden, Jade Mountain | +1 faan with three pungs or kongs or more |
+| Quarry 石場 | Weather Vane, Bookends, Middle Path, Fourth Wheel, Stone Garden, Jade Mountain | +1 faan with two pungs or kongs or more |
 | Full Garden 花園 | Flower Basket, Hundred Flowers | +1 faan with a flower or season |
-| Sunrise 日出 | Morning Sun, Dragon Throne | +1 faan while you are East |
+| Sunrise 日出 | Morning Sun, Dragon Throne | +1 faan once the deal has passed on from you |
 | Night Tide 夜潮 | Lucky Fingers, Closed Fan, Moon from the Sea | +1 faan when you draw the winning tile yourself |
 | Market Day 市集 | Open House, Much Obliged, Empty Chairs | +1 faan when you win on a discard with a claimed set |
 
@@ -166,9 +166,9 @@ against and the perks above it. Anyone else only chooses a perk.
 
 | Upgrade | Adds | Chips |
 | --- | --- | --- |
-| Red Lantern 紅中, Jade Seal 發財, Blank Page 白板 | +1 faan for a set of that dragon | 40 |
-| Fourth Wheel 槓 | +1 faan for each kong | 40 |
-| Weather Vane 風牌 | +1 faan for each set of Winds, whichever wind | 50 |
+| Red Lantern 紅中, Jade Seal 發財, Blank Page 白板 | +3 faan for a set of that dragon, or +2 for the pair | 40 |
+| Fourth Wheel 槓 | +3 faan for each kong, or +1 for two pungs without one | 40 |
+| Weather Vane 風牌 | +2 faan for each set of Winds, whichever wind, and +1 for a pair | 50 |
 | Bookends 幺九 | +1 faan for each pung or kong of 1s or 9s | 50 |
 | Long River 平糊 | +1 faan when all four sets are chows | 50 |
 | Morning Sun 莊家 | +1 faan while you are East | 50 |
@@ -181,25 +181,56 @@ against and the perks above it. Anyone else only chooses a perk.
 | Closed Fan 門前清 | +1 faan when you have claimed no set | 60 |
 | Flower Basket 花 | +1 faan with two or more flowers or seasons | 60 |
 | Much Obliged 多謝 | +1 faan when you win on somebody’s discard | 80 |
-| Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 80 |
-| **Rare** · Lantern Festival 三元 | +1 faan for each set of Dragons, whichever dragon | 100 |
-| **Rare** · Stone Garden 碰碰 | +2 faan when all four sets are pungs or kongs | 100 |
-| **Rare** · Single Ink 一色 | +2 faan when every set of a suit is of the same suit | 110 |
+| Ink Brush 萬子, Loose Change 筒子, Bamboo Grove 索子 | +1 faan with any set of that suit | 110 |
+| Family Shrine 神位 | The objective for Winds or Dragons counts each set twice | 60 |
+| Heavy Hand 重手 | Objectives for sets, pungs or kongs count your pungs and kongs twice | 60 |
+| River Crossing 過江 | Objectives for sets or chows count your chows twice | 60 |
+| Lucky Abacus 算盤 | Each win counts as 10 more chips towards a chips objective | 60 |
+| **Rare** · Lantern Festival 三元 | +3 faan for each set of Dragons, whichever dragon, and +2 for a pair | 70 |
+| **Rare** · Stone Garden 碰碰 | +2 faan with two or more pungs or kongs | 100 |
+| **Rare** · Missing Ink 缺門 | +2 faan when your four sets leave out one suit or more | 110 |
 | **Rare** · Hundred Flowers 百花 | +1 faan for every two flowers or seasons | 110 |
 | **Rare** · Twin Dragons 雙龍 | +2 faan with two chows exactly alike | 100 |
 | **Rare** · Empty Chairs 空櫈 | +2 faan for each opponent knocked out of the hand | 100 |
+| **Rare** · Good Name 名聲 | Objectives count each win twice, and as one drawn and one as East | 100 |
 | **Legendary** · Dragon’s Pearl 龍珠 | +1 faan on every win | 150 |
 | **Legendary** · Moon from the Sea 撈月 | +2 faan when you draw the winning tile | 150 |
 | **Legendary** · Dragon Throne 龍椅 | +2 faan while you are East | 150 |
 | **Legendary** · Jade Mountain 玉山 | +1 faan for each pung or kong, whatever it is of | 150 |
+| **Legendary** · Benefit of the Doubt 通融 | Clears one round an objective short, then is used up | 150 |
 
-The first place in the shop is always a common upgrade. Each of the others is
+The first place in the shop is always a common upgrade of 80 chips or less. Each of the others is
 rare 15% of the time and legendary 3%, and more often with the right
 achievements.
 
 The extra faan counts like any other: towards your minimum of 1, the most the round pays,
 the payout and the objectives. The computer players never have any. They are in
 [`src/game/upgrades.ts`](src/game/upgrades.ts).
+
+Six of them add no faan and help with the objectives instead. An offer names the
+objectives of the round just played that it would have helped with, which the next round
+still asks, and an objective names whatever moved it. What they count is for the
+objective alone: the chips on the table, the score sheet and the achievements are as they were.
+
+What each upgrade is worth was measured over 124 rounds, each replayed with it and without
+for the Normal computer, which neither saves dragons nor plays towards an objective:
+
+| Upgrade | Chips a round | Per 100 chips of its price |
+| --- | --- | --- |
+| Ink Brush, Loose Change, Bamboo Grove | +18 to +21 | 17 to 19 |
+| Missing Ink | +10 | 9 |
+| Stone Garden, Weather Vane | +6 | 6, 13 |
+| Fourth Wheel | +3 | 8 |
+| Lantern Festival | +3 | 4 |
+| Red Lantern, Jade Seal, Blank Page | +1 to +2 | 3 to 4 |
+
+The three single dragons are still the least of them for this player: it seldom holds a pair.
+The dear ones are good to about 6 chips and the cheap ones to 1 or 2.
+Over rounds 5 to 8, whatever they asked for, those that help with the objectives cleared more
+of them: Family Shrine 9 points, Good Name 6, Heavy Hand and River Crossing 3, and Lucky Abacus
+1 or 2, with 14 in rounds 2 to 4. Those are good only to about 4 to 9 points, so their order is not
+settled. Benefit of the Doubt cleared the round it was used on 31 points more often in
+rounds 5 to 8, give or take 11.
 
 While it is open, all twelve opponents chat around the parlor beside it, a line
 every few seconds: general banter in small exchanges, drawn from the run's seed,
@@ -396,19 +427,26 @@ before them with the same player, who here only spends a gem on a win that would
 | Before, 302 runs | 64% | 63% | 64% | 56% | 49% | 41% | 37% | 31% |
 | With synergies, rerolls and the boss, 334 runs | 64% | 64% | 64% | 57% | 55% | 45% | 37% | 31% |
 
-Good to about 5 points in the first row and 6 in the second. The harder tiers were measured
-again once Back Alley and Gambling Den asked for more objectives, with the same player:
+Good to about 5 points in the first row and 6 in the second. All four tiers were measured
+again with the suit upgrades at 110 chips and the six that help with objectives, by the same player:
 
 | Round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | All |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Teahouse, 358 runs | 65% | 61% | 58% | 62% | 58% | 43% | 35% | 27% | 51.2% |
-| Back Alley, 351 runs | 57% | 54% | 53% | 53% | 51% | 38% | 30% | 26% | 45.3% |
-| Gambling Den, 373 runs | 57% | 54% | 51% | 51% | 45% | 35% | 24% | 21% | 42.4% |
-| Dragon Gate, 199 runs | 55% | 56% | 52% | 53% | 41% | 33% | 20% | 13% | 40.4% |
+| Teahouse, the shop before, 335 runs | 65% | 61% | 57% | 63% | 58% | 43% | 33% | 28% | 50.9% |
+| Teahouse, 301 runs | 65% | 63% | 60% | 64% | 61% | 49% | 45% | 45% | 56.6% |
+| Back Alley, 289 runs | 56% | 57% | 55% | 54% | 56% | 45% | 37% | 36% | 49.5% |
+| Gambling Den, 280 runs | 56% | 56% | 52% | 50% | 43% | 40% | 30% | 30% | 44.8% |
+| Dragon Gate, 296 runs | 56% | 55% | 52% | 51% | 45% | 40% | 25% | 18% | 42.9% |
+| Dragon Gate, the shop before, 336 runs | 56% | 55% | 51% | 52% | 45% | 34% | 21% | 12% | 40.8% |
 
-Over all eight rounds each tier is harder than the one before it on the same deals: Back Alley
-by 5.6 points (give or take 2.2), Gambling Den by 3.1 more (1.1) and Dragon Gate by 1.9 more (1.2).
-Fewer gems without the extra objective cost 2.5 points (2.2), and prices up 60% on top of that
+On the same deals the new shop clears 9.7 points more of rounds 5 to 8 in the Teahouse (give or
+take 2.3) and 3.4 more in Dragon Gate (2.1), where there are fewer chips to buy with. Buying what helps with the
+objectives ahead of everything else came out the same as buying the dearest: 0.4 points less in the Teahouse (1.5),
+0.9 more in Dragon Gate (1.4).
+
+Over all eight rounds each tier is still harder than the one before it on the same deals: Back Alley
+by 7.2 points (give or take 2.7), Gambling Den by 4.4 more (1.2) and Dragon Gate by 2.1 more (1.1).
+What the tiers are made of was measured with the shop as it was. Fewer gems without the extra objective cost 2.5 points (2.2), and prices up 60% on top of that
 1.2 (1.3): this player leaves gems unspent and has chips to spare late in a run. Raising one more
 objective in every round, not every other, took Gambling Den to 15% in round 8 and Dragon Gate to 9%. Allowing the opponents 1 faan all run long, before the tiers asked for more
 objectives, took round 8 to 15%, which is why it starts at round 7. Without a boss's rule round 8 was cleared 35% of the time against 31% with one, and by
@@ -421,6 +459,19 @@ six. Half to six in ten rounds see at least one. With the whole wall it was one 
 Of the rounds that were cleared, a story's first turn went the first way in 38–48%
 without the shop and 35–56% with it, and its second in 49–71% with it. Too few cleared round 7
 without the shop, 25, to say more than that both ways are seen.
+
+### Run history
+
+**Run history**, on the start page and beside **Your progress** on the phone, lists every run
+this device's player has on record, newest first, twenty at a time: the tier or the day of a
+daily run, how it ended and in which round, the objectives it was lost for, the perk, upgrades
+and synergies it was built from, and its hands, best hand and final chips. A daily run says how
+it did among that day's tries. **Won**, **Daily** and **Harder** narrow it down.
+
+The history belongs to the device that plays the hand, as the rest of the progress does. Runs
+from before this page show what they had bought by the end, where that was kept, and not what
+they were lost for. A run left alone for three days, after which its table is gone, reads
+"Unfinished".
 
 ### The codex
 

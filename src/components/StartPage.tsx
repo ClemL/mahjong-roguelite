@@ -144,6 +144,11 @@ export function StartPage() {
             How to play
           </button>
           <CodexButton className="bench__film" found={progress?.past.found} />
+          {held.player ? (
+            <a className="bench__film" href="/history">
+              Run history
+            </a>
+          ) : null}
         </div>
 
         <InstallRow device="device" offer />

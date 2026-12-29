@@ -166,3 +166,6 @@
 2026-12-28T11:26:00Z - Harder runs: winning a run opens the next of three tiers. The daily run is the same for everybody, with your best of the day kept
 2026-12-28T11:28:00Z - Scenes: the boss’s entrance, opponents changing as they are rebuilt, a win counted line by line, a warning as the wall runs low, opponents reacting on the felt, and an ending for a run won or lost
 2026-12-28T15:49:00Z - Back Alley and Gambling Den are harder: Back Alley opens with one more objective, and Gambling Den raises one more in every other round from round 3
+2026-12-29T01:40:00Z - The shop is rebalanced: the three suit upgrades cost 110 chips, and Red Lantern, Jade Seal, Blank Page, Lantern Festival, Weather Vane, Fourth Wheel and Stone Garden all pay more. Missing Ink takes Single Ink’s place
+2026-12-29T01:40:00Z - Six new upgrades help with objectives rather than faan, for the later rounds, and one of them forgives a missed objective once. The shop says which of yours each would help with
+2026-12-29T01:40:00Z - Run history: every past run with its tier or daily result, how it ended, and the perk, upgrades and synergies it was built from. It is on the start page and beside your progress on the phone

@@ -355,6 +355,40 @@ const PICTURES: Record<EmblemId, ReactNode> = {
     </>
   ),
   // Legendary.
+  shrine: (
+    <>
+      <M by="rise"><path d="M10 33V17h20v16z" fill={WOOD} /><path d="M15 33V21h10v12z" fill={INK} /></M>
+      <M by="drop" at={200}><path d="M6 18L20 8l14 10z" fill={RED} /></M>
+      <M by="pop" at={500}><circle cx="17" cy="28" r="2" fill={GOLD} /><circle cx="23" cy="28" r="2" fill={GOLD} /></M>
+    </>
+  ),
+  heavyHand: (
+    <>
+      <M by="stamp"><path d="M12 24V13a2.5 2.5 0 015 0v-2a2.5 2.5 0 015 0v2a2.5 2.5 0 015 0v11a7 7 0 01-7 7h-1a7 7 0 01-7-7z" fill={BONE} /></M>
+      <M by="pop" at={300}><path d="M7 33h26M6 20l3 2M34 20l-3 2" {...line(GOLD)} /></M>
+    </>
+  ),
+  crossing: (
+    <>
+      <M by="draw"><path pathLength={1} d="M5 29q4-4 8 0t8 0 8 0 6-1" {...line(SKY)} /></M>
+      <M by="right" at={200}><path d="M9 23h22l-4 5H13z" fill={WOOD} /><path d="M20 22V9l8 11z" fill={BONE} /></M>
+    </>
+  ),
+  abacus: (
+    <>
+      <path d="M9 9h22v22H9zM9 17h22M9 24h22" {...line(WOOD)} />
+      <M by="left" at={150}><circle cx="14" cy="13" r="2.5" fill={RED} /><circle cx="19" cy="13" r="2.5" fill={RED} /></M>
+      <M by="right" at={350}><circle cx="21" cy="20.5" r="2.5" fill={GOLD} /><circle cx="26" cy="20.5" r="2.5" fill={GOLD} /></M>
+      <M by="left" at={550}><circle cx="14" cy="27.5" r="2.5" fill={JADE} /></M>
+    </>
+  ),
+  goodName: (
+    <>
+      <M by="open"><path d="M9 12h22v14H9z" fill={RED} /><path d="M9 12h22v14H9z" {...line(GOLD)} /></M>
+      <M by="stamp" at={300}><path d="M20 14l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill={GOLD} /></M>
+      <M by="swing" at={100}><path d="M13 26v7M27 26v7" {...line(GOLD)} /></M>
+    </>
+  ),
   pearl: (
     <>
       <M by="draw"><path pathLength={1} d="M8 31c-8-20 26-28 26-8 0 11-16 12-17 3" {...line(JADE, 3)} /></M>
@@ -372,6 +406,13 @@ const PICTURES: Record<EmblemId, ReactNode> = {
     <>
       <M by="grow"><path d="M12 32V11l4 3 4-7 4 7 4-3v21z" fill={GOLD} /><path d="M15 32V21h10v11z" fill={RED} /></M>
       <M by="pop" at={400}><path d="M7 27h7M26 27h7" {...line(GOLD, 3)} /></M>
+    </>
+  ),
+  grace: (
+    <>
+      <M by="swing"><path d="M20 9v4M9 14h22" {...line(GOLD)} /><path d="M5 22l4-8 4 8zM27 22l4-8 4 8z" fill={BONE} /></M>
+      <M by="rise" at={200}><path d="M20 13v18M13 32h14" {...line(GOLD, 3)} /></M>
+      <M by="pop" at={500}>{gem(31, 25, 3, JADE)}</M>
     </>
   ),
   mountain: (

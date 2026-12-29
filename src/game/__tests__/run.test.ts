@@ -180,6 +180,39 @@ describe("a run", () => {
   });
 });
 
+describe("Benefit of the Doubt", () => {
+  const over = (run: Run) => settleRound(run, 0, { ...createRound(run, 0), phase: "gameOver" }, emptyStats(), 10);
+
+  it("lets one round end an objective short, and is used up on it", () => {
+    const run = newRun(1, null, 0);
+    run.upgrades = ["dots", "grace"];
+    run.objectives = [...EASY, HARD[0]];
+    over(run);
+    expect(run).toMatchObject({ status: "cleared", upgrades: ["dots"], sold: ["grace"] });
+    expect(run.rounds[0]).toMatchObject({ cleared: true, spared: true });
+    nextRound(run);
+    run.objectives = [...EASY, HARD[0]];
+    over(run);
+    expect(run.status).toBe("lost");
+    // The history says what it was lost for, and what it was played with.
+    expect(summarize(run)).toMatchObject({
+      outcome: "lost", round: 2, upgrades: ["dots"], charm: run.charm ?? null, missed: [{ kind: HARD[0].kind, target: HARD[0].target }],
+    });
+  });
+
+  it("is kept when nothing was missed, and no help when two were", () => {
+    const run = newRun(1, null, 0);
+    run.upgrades = ["grace"];
+    clear(run);
+    expect(run.upgrades).toEqual(["grace"]);
+    expect(run.rounds[0].spared).toBeUndefined();
+    nextRound(run);
+    run.objectives = [...EASY, HARD[0], { ...HARD[0], kind: HARD[0].kind === "honors" ? "pungs" : "honors", target: 9 }];
+    over(run);
+    expect(run.status).toBe("lost");
+  });
+});
+
 describe("the shop", () => {
   it("opens once a round is cleared, on the chips it was finished with, and shuts when the next is dealt", () => {
     const run = newRun(5, null, 0);
