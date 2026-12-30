@@ -238,37 +238,34 @@ test("a wall running low, a blocked win and a winning count are acted out on the
   await finish(table, kris);
 });
 
-test("on one screen the table’s half stages the boss and the run’s end, and the hand’s has the shop", async ({ browser }) => {
+test("one screen stages the boss, the shop and the run’s end", async ({ browser }) => {
   const solo = await open(browser, { width: 930, height: 760 }, { touch: true });
   const { page } = solo;
   await page.goto("/solo");
   await page.getByLabel("Your name").fill("Kris");
   await page.getByRole("button", { name: "Set up the table" }).tap();
-  const table = page.frameLocator('iframe[title="The table"]');
-  const hand = page.frameLocator('iframe[title="Your hand"]');
-  await pressStart(hand);
-  await expect(table.locator(".tabletop")).toBeVisible();
+  await pressStart(page);
+  await expect(page.locator(".solo-table")).toBeVisible();
   const told = await show(page, (v) => ({
     gameId: v.gameId + 7,
     handNumber: 1,
     players: v.players.map((p: View, i: number) => (i ? { ...p, occupant: { ...p.occupant, ...[{ sign: "ox", form: "demon" }, { sign: "tiger" }, { sign: "dog" }][i - 1] } } : p)),
     run: { ...v.run, round: 8, chapter: { story: "smith", round: 8, first: true, second: true }, boss: "iron" },
   }));
-  const boss = table.locator(".arrival--boss");
+  const boss = page.locator(".arrival--boss");
   await expect(boss).toContainText("Cold Iron", { timeout: 20_000 });
   if (shots) await page.waitForTimeout(1800);
   await shot(page, "solo-boss");
   const rule = (await boss.locator(".arrival__rule").boundingBox())!;
-  const felt = (await table.locator(".felt").boundingBox())!;
-  expect(rule.y + rule.height).toBeLessThanOrEqual(felt.y + felt.height);
+  expect(rule.y + rule.height).toBeLessThanOrEqual(760);
   const over = (change: View) => (v: View) => ({ phase: "gameOver", run: { ...v.run, charm: "reach", upgrades: ["redDragon", "greenDragon"], ...change } });
   told.next(over({ status: "cleared", round: 7, boss: "iron", purse: 90, rerollCost: 10, terms: { chips: 0, luck: 0, offers: 0, discount: 0 }, offers: ["kong", "dots", "ends"] }));
-  await expect(hand.getByRole("button", { name: "See other upgrades for 10 chips" })).toBeInViewport({ ratio: 0.9 });
+  await expect(page.getByRole("button", { name: "See other upgrades for 10 chips" })).toBeInViewport({ ratio: 0.9 });
   await page.waitForTimeout(shots ? 1500 : 0);
   await shot(page, "solo-shop");
   told.next(over({ status: "lost", round: 2, offers: [], rounds: [record(1, 3), record(2, 2, false)] }));
-  await expect(table.getByRole("region", { name: "The run, at its end" })).toBeInViewport({ ratio: 0.6 });
-  await expect(hand.getByRole("region", { name: "The run, at its end" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "The run, at its end" })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "The run, at its end" })).toBeInViewport({ ratio: 0.6 });
   await page.waitForTimeout(shots ? 2500 : 0);
   await shot(page, "solo-lost");
   await expectNoSidewaysScroll(page);

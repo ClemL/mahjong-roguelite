@@ -25,7 +25,8 @@ import {
 import { type Meld, chowPartners, removeTiles, takeTiles } from "./melds";
 import { analyzeShape, waitingTiles } from "./winning";
 import { thrownBy } from "./waits";
-import { type PatternHit, type ScoreResult, faanValue, scoreHand } from "./scoring";
+import { type PatternHit, type ScoreResult, type WinContext, faanValue, scoreHand } from "./scoring";
+import type { WonHand } from "./tryOn";
 import {
   DEFAULT_RULES,
   type RuleConfig,
@@ -199,6 +200,8 @@ export interface GameState {
   result: HandResult | null;
   /** Completed hands, oldest first. */
   history: HandRecord[];
+  /** The player's wins as they were laid down, for the shop to try upgrades on. Missing from a table saved before they were kept. */
+  won?: Omit<WonHand, "round">[];
   log: LogEntry[];
   logSeq: number;
 }
@@ -932,6 +935,8 @@ export function declareSelfDraw(previous: GameState, seat: Seat): GameState {
   const state = clone(previous);
   const score = selfDrawScore(state, seat);
   if (!score) return state;
+  const drawn = player(state, seat).hand.find((t) => t.id === state.drawnTileId)!;
+  keepWin(state, seat, buildWinContext(state, seat, drawn.code, true, false));
   settleWin(state, seat, null, score, true);
   return state;
 }
@@ -1264,7 +1269,7 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
   const wins: { winner: Seat; score: ScoreResult }[] = [];
   for (const seat of [...seats].sort((a, b) => distance(a) - distance(b))) {
     const p = player(state, seat);
-    const score = scoreHand({
+    const ctx: WinContext = {
       concealed: [...p.hand.filter((t) => !isFlower(t.code)), tile],
       melds: p.melds,
       flowers: p.flowers,
@@ -1281,7 +1286,9 @@ function settleDiscardWins(state: GameState, seats: Seat[], discarder: Seat, til
       upgrades: upgradesOf(state, seat),
       knockedOut: state.players.filter((p) => p.out).length,
       config: state.config,
-    });
+    };
+    const score = scoreHand(ctx);
+    if (score) keepWin(state, seat, ctx);
     if (score) wins.push({ winner: seat, score: { ...score, value: bossValue(state.config, seat, score.value) } });
   }
 
@@ -1402,6 +1409,12 @@ function settleWin(
       from: selfDrawn ? undefined : (from ?? undefined),
     },
   );
+}
+
+/** Keep a win of the player's. What the computer wins with is not theirs to try anything on. */
+function keepWin(state: GameState, seat: Seat, { config: _, upgrades: __, ...won }: WinContext): void {
+  if (!player(state, seat).isHuman) return;
+  state.won = [...(state.won ?? []), structuredClone({ ...won, handNumber: state.handNumber })];
 }
 
 /** Append the settled hand to the history. */

@@ -1,0 +1,608 @@
+/* ---------------------------------------- the shop, with the one screen to itself */
+
+/* The table stays where it is underneath, so the next round is dealt onto it as any other is. Hidden
+   rather than covered, or the keyboard and a screen reader would still find everything on it. */
+.phone--shopping > :is(.skip-link, .solo-table, .solo-info, .phone__melds, .phone__dock, .solo-foot) {
+  visibility: hidden;
+}
+
+.solo-shop {
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.solo-shop--open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.solo-shop--open > .solo-shop__goods {
+  flex: 1;
+}
+
+.solo-shop--strip {
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "aside head" "aside goods" "aside foot";
+  gap: 6px 14px;
+}
+
+/* More to choose from need the width more than the parlor does. */
+.solo-shop--strip:has([data-offers="4"], [data-offers="5"]) {
+  grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
+}
+
+/* With the table talk off and no boss to come, there is nothing to put beside the shop. */
+.solo-shop--strip:not(:has(> .solo-shop__aside > *)) {
+  grid-template-columns: 0 minmax(0, 1fr);
+  column-gap: 0;
+}
+
+.solo-shop__head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 46px;
+}
+
+.solo-shop__title {
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto 0 0;
+  min-width: 0;
+  font-size: min(calc(26px * var(--text-scale, 1)), 30px);
+  line-height: 1.1;
+}
+
+.solo-shop__round {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+
+.solo-shop__head > .corner-menu {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+/* It opens from the corner it is in, which here is the right one whichever way the phone is. */
+.solo-shop__head .corner-menu__panel {
+  left: auto;
+  right: 0;
+}
+
+/* Folded, it is under its button and not over it: the table has that low down, and the shop at the top. */
+.phone--strip .solo-shop__head .corner-menu__panel {
+  top: 58px;
+  max-height: calc(100cqh - 66px);
+}
+
+.solo-shop__head > .shop__perk {
+  flex: none;
+  white-space: nowrap;
+}
+
+.solo-shop .shop__purse {
+  flex: none;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.solo-shop .shop__purse strong {
+  font-size: calc(25px * var(--text-scale, 1));
+}
+
+.solo-shop__aside {
+  grid-area: aside;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.solo-shop__aside:empty {
+  display: none;
+}
+
+.solo-shop__aside > .parlor {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* Opened out there is only room for them where it is taller than it is wide, and then they go under what is for sale. */
+.solo-shop--open .parlor,
+.solo-shop--open > .solo-shop__aside:not(:has(> .boss-note)) {
+  display: none;
+}
+
+.solo-shop--strip .boss-note {
+  margin: 0;
+}
+
+/* ---- the hand things are tried on ---- */
+
+.solo-shop__hand {
+  grid-area: hand;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.solo-shop__none {
+  grid-area: hand;
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--raise-0);
+  color: var(--ink-dim);
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.solo-shop__picks {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.solo-shop__pick {
+  flex: none;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raise-1);
+  color: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.solo-shop__pick[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.solo-shop__laid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--raise-0);
+  /* Everything it was laid down with on one line, however many sets and flowers that was. */
+  --tile-sm: min(44px, calc((100cqw - 220px - var(--groups) * 10px) / var(--tiles) - 3px));
+}
+
+.solo-shop__tiles {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.solo-shop__worth {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.solo-shop__worth strong {
+  font-size: calc(24px * var(--text-scale, 1));
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+/* ---- what is for sale ---- */
+
+.solo-shop__goods {
+  grid-area: goods;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.solo-shop__offers {
+  list-style: none;
+  display: grid;
+}
+
+.solo-shop--open > .solo-shop__offers {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.solo-shop--strip > .solo-shop__offers {
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.offer {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--raise-0);
+}
+
+.offer__zh {
+  font-family: "Noto Serif TC", "Noto Serif CJK TC", "Songti TC", serif;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--gold);
+}
+
+.offer__name {
+  font-size: calc(17px * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.offer__rarity {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+
+.offer__detail {
+  font-size: calc(13.5px * var(--text-scale, 1));
+  line-height: 1.3;
+  color: var(--ink-dim);
+}
+
+.offer :is(.shop__helps, .shop__synergy) {
+  font-size: inherit;
+}
+
+.solo-shop--open .offer :is(.shop__helps, .shop__synergy) {
+  display: block;
+}
+
+.offer > .shop__buy:enabled {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.offer > .shop__bought {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+}
+
+.solo-shop--open .offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.solo-shop--open .offer__zh {
+  font-size: 34px;
+}
+
+.solo-shop--open .offer__rarity {
+  display: block;
+}
+
+.solo-shop--open .offer__detail {
+  order: 2;
+  /* In the largest text it is the words that scroll, never the button under them. */
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The words come together in the tree and folded; here what the hand would be worth goes between them. */
+.solo-shop--open .offer__text {
+  display: contents;
+}
+
+.solo-shop--open .fitting {
+  order: 1;
+}
+
+.solo-shop--open .offer > :is(.shop__buy, .shop__bought) {
+  order: 3;
+}
+
+.solo-shop--open .offer > .shop__buy {
+  flex: none;
+  width: 100%;
+  min-height: 50px;
+  padding-inline: 6px;
+  font-size: calc(16px * var(--text-scale, 1));
+}
+
+.fitting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fitting__faan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.fitting__before {
+  font-size: calc(32px * var(--text-scale, 1));
+}
+
+.fitting__arrow {
+  font-size: calc(22px * var(--text-scale, 1));
+  color: var(--ink-dim);
+}
+
+.fitting__after {
+  font-size: calc(48px * var(--text-scale, 1));
+}
+
+.fitting--more .fitting__after {
+  color: var(--gold);
+}
+
+.fitting__meter {
+  display: flex;
+  gap: 4px;
+}
+
+.fitting__meter > span {
+  flex: 1;
+  height: 20px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
+.fitting__meter > .fitting__had {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.fitting__meter > .fitting__new {
+  background: var(--gold);
+  box-shadow: none;
+}
+
+.fitting__sum {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.fitting__why {
+  font-size: calc(13.5px * var(--text-scale, 1));
+  line-height: 1.3;
+}
+
+/* Four or five across leave each about 160px. */
+.solo-shop--open > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) {
+  gap: 8px;
+}
+
+.solo-shop--open > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) > .offer {
+  padding: 10px;
+  gap: 5px;
+}
+
+.solo-shop--open > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) .offer__zh {
+  font-size: 28px;
+}
+
+.solo-shop--open > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) .fitting__after {
+  font-size: calc(38px * var(--text-scale, 1));
+}
+
+/* What the synergy adds is counted on the hand already. */
+.solo-shop--open > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) .shop__synergy-detail,
+.solo-shop--strip .shop__synergy-detail {
+  display: none;
+}
+
+/* Folded: a row each, whose picture, words and price line up. */
+.solo-shop--strip .offer {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 6px 2px 12px;
+}
+
+.solo-shop--strip .offer__zh {
+  font-size: 32px;
+}
+
+/* Every row has to be in sight at once, so there is only so large folded text can be, and past that it scrolls beside its button. */
+.solo-shop--strip .offer__text {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.solo-shop--strip .offer__name {
+  display: block;
+  font-size: min(calc(17px * var(--text-scale, 1)), 2cqw);
+}
+
+.solo-shop--strip .offer__detail {
+  display: block;
+  font-size: min(calc(13px * var(--text-scale, 1)), 1.6cqw);
+}
+
+.solo-shop--strip .offer :is(.shop__helps, .shop__synergy--completes) {
+  display: inline;
+}
+
+/* Four or five to a column leave two lines each, so the name leads the first of them. */
+.solo-shop--strip > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) {
+  gap: 4px;
+}
+
+.solo-shop--strip > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) :is(.offer__name, .offer__detail) {
+  display: inline;
+  font-size: min(calc(12.5px * var(--text-scale, 1)), 1.45cqw);
+}
+
+.solo-shop--strip > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) .offer__text {
+  line-height: 1.25;
+}
+
+.solo-shop--strip > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) .offer__zh {
+  font-size: 26px;
+}
+
+.solo-shop--strip > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) > .offer {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  padding-block: 0;
+}
+
+.solo-shop--strip > .solo-shop__offers:is([data-offers="4"], [data-offers="5"]) > .offer > .shop__buy {
+  min-height: 34px;
+}
+
+.solo-shop--strip .offer > :is(.shop__buy, .shop__bought) {
+  min-width: 104px;
+  padding-inline: 8px;
+}
+
+/* ---- the way on ---- */
+
+/* Buying is in gold on this page, so the way out of it is not. */
+.solo-shop__foot > .btn--primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--felt-edge);
+}
+
+.solo-shop__foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.solo-shop__foot > .btn {
+  flex: none;
+  min-height: 50px;
+  white-space: nowrap;
+}
+
+.solo-shop__foot > .btn:last-child {
+  margin-left: auto;
+}
+
+/* Half the width of the screen is all four of them have, however large the text is set. */
+.solo-shop--strip > .solo-shop__foot {
+  gap: 6px;
+}
+
+.solo-shop--strip > .solo-shop__foot > .btn {
+  padding-inline: 10px;
+  font-size: min(calc(14px * var(--text-scale, 1)), 1.6cqw);
+}
+
+.solo-shop--strip > .solo-shop__foot > .btn:last-child {
+  flex: 1;
+}
+
+.solo-shop__unsaved {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.25;
+  color: var(--ink-dim);
+}
+
+@container (min-height: 860px) {
+  .solo-shop--open > .solo-shop__aside:is(.solo-shop__aside):has(> *) {
+    display: flex;
+    order: 1;
+  }
+
+  .solo-shop--open .parlor {
+    display: flex;
+    flex: none;
+    height: 150px;
+  }
+
+  /* Five narrow cards need the height more than an older line does. */
+  .solo-shop--open:has([data-offers="5"]) .parlor {
+    height: 122px;
+  }
+
+  .solo-shop--open > .solo-shop__foot {
+    order: 2;
+  }
+}
+
+/* A cover screen with the browser's bars over it is under 350px high, and the shop needs all of them. */
+@container (max-height: 380px) {
+  .solo-shop--strip {
+    grid-template-columns: minmax(0, 0.46fr) minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .solo-shop--strip .offer__name {
+    font-size: min(calc(15px * var(--text-scale, 1)), 1.8cqw);
+    line-height: 1.15;
+  }
+
+  .solo-shop--strip .offer__detail {
+    font-size: min(calc(12.5px * var(--text-scale, 1)), 1.45cqw);
+    line-height: 1.2;
+  }
+
+  .solo-shop--strip > .solo-shop__offers[data-offers="5"] :is(.offer__name, .offer__detail) {
+    font-size: 11.5px;
+  }
+
+  .solo-shop--strip:has([data-offers="5"]) {
+    grid-template-columns: minmax(0, 0.38fr) minmax(0, 1fr);
+  }
+
+  .solo-shop--strip > .solo-shop__offers[data-offers="5"] > .offer {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .solo-shop--strip > .solo-shop__offers[data-offers="5"] .offer__zh {
+    font-size: 22px;
+  }
+
+  .solo-shop--strip > .solo-shop__offers[data-offers="5"] > .offer > .shop__buy {
+    min-width: 92px;
+    min-height: 30px;
+    padding-block: 0;
+    font-size: 13px;
+  }
+
+  .solo-shop--strip > .solo-shop__foot > .btn {
+    min-height: 44px;
+  }
+}

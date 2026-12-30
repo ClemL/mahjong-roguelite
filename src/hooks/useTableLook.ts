@@ -12,14 +12,15 @@ const ADOPTED_KEY = "hk-mahjong.look-adopted";
 /**
  * Take on the look of the table — its felt, tile faces, body, backs and suit
  * colours — once each time the tablet changes it. Whatever the player changes
- * on the phone after that is theirs until the tablet's changes again.
+ * on the phone after that is theirs until the tablet's changes again. A screen
+ * that is both has only its own look, and does not `follow`.
  */
-export function useTableLook(view: RoomView, appearance: Pick<AppearanceApi, "replace">): void {
+export function useTableLook(view: RoomView, appearance: Pick<AppearanceApi, "replace">, follow = true): void {
   const look = view.look;
   const stamp = look ? `${view.roomId}:${look.id}` : null;
   const replace = appearance.replace;
   useEffect(() => {
-    if (!look || !stamp) return;
+    if (!follow || !look || !stamp) return;
     try {
       if (window.localStorage.getItem(ADOPTED_KEY) === stamp) return;
       window.localStorage.setItem(ADOPTED_KEY, stamp);
@@ -28,7 +29,7 @@ export function useTableLook(view: RoomView, appearance: Pick<AppearanceApi, "re
     }
     replace(validAppearance(look));
     // Only a change on the tablet brings a new look.
-  }, [stamp]);
+  }, [stamp, follow]);
 }
 
 /**

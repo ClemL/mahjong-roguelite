@@ -1,8 +1,8 @@
 # Mahjong Roguelite
 
 Hong Kong old-style mahjong as a solo run. A tablet is the table, your phone
-holds your hand, and three computer players fill the other seats; a foldable
-opened out, like a OnePlus Open, can be both at once. A run is a
+holds your hand, and three computer players fill the other seats; or one screen
+is both, such as a foldable like the OnePlus Open, open or folded. A run is a
 series of rounds; every round asks for more than the last, and missing an
 objective ends the run. Built with Next.js and deployed to Vercel.
 
@@ -19,8 +19,8 @@ there, and everything about playing with other people is gone.
 2. Scan it with your phone, type a name and sit down. One phone, one player: the
    code is spent, and a second phone is refused. **Change phone** on the tablet
    frees the seat and shows a new code; the hand waits as it is.
-   Or, on a foldable opened out or on a tablet, press **Play on this screen
-   alone**: no code and no second device ([One screen](#one-screen)).
+   Or press **Play on this screen alone** on any device: no code and no second
+   device ([One screen](#one-screen)).
 3. Start the run, from either screen, and choose one of three [perks](#perks).
 4. **You open every round as East, and the round ends when the deal comes back
    to you**: it has passed all four seats. A dealer who wins keeps the deal, so
@@ -638,24 +638,37 @@ There is no upright layout: a device held upright turns its page on its side.
 
 ### One screen
 
-**Play on this screen alone** is on the start page of any screen at least 560 px
-on its short side, such as a OnePlus Open opened out. The table is the top half
-and your hand the bottom half, whichever way up the phone is held.
+**Play on this screen alone** is on the start page of every device. The table and
+your hand share the screen, and a foldable such as a OnePlus Open changes between
+two layouts when it is folded or opened, with nothing lost: a tile picked up on
+one is still picked up on the other.
 
-- It is the same game: `/solo` holds the table's page and the hand's page in a
-  frame each, so rules, settings and what either may see are the ones above. A
-  throw below is on the table above at once.
-- The hand is dealt face up, since nobody else is at the screen. The eye in its
-  header still turns it down.
-- The shop, the parlor chat and the button to the next round are in the lower
-  half only; the upper one keeps the round's objectives, chips and chart.
-- **Share of the screen**, in either half's settings, gives the table or the hand
-  the larger part. At 930×760, a OnePlus Open on its side with the browser's bars,
-  a discard is 32 px wide balanced, 36 with the bigger table and 26 with the
-  bigger hand.
-- Folded, the phone asks to be opened out, and the run waits where it was.
-- **Full screen**, in the table's corner menu, gives the discards more room than
-  the browser's bars leave them.
+- **Opened out** (560 px or more on the short side, so a tablet too) it is a
+  round table with everybody the right way up: the three opponents in their
+  places, each with their discards, and the last tile thrown in the middle.
+- **Folded** (and on an ordinary phone) it is a strip: a card for each opponent
+  with their discards, in the order they play. Your own discards are behind the
+  discards button. Held upright, it is turned on its side like every other page.
+- Under the table, in both, are the objectives, the coach's line and your hand
+  with your sets beside it. Discards are drawn as large as their space allows:
+  50 px wide at most opened out and 38 folded.
+- **The coach's line** names the throw that leaves you ready, what you would then
+  be waiting on, how many are left, and the faan and chips a win would pay. Its
+  button picks the tile up; throwing it is a second press. It reads your own
+  tiles and the open table only, never hurries you, and goes with the helper
+  setting. A claim, or an opponent's win to turn away, takes its place.
+- The hand is dealt face up, since nobody else is at the screen. **Hide hand**, in
+  the menu, turns it down.
+- One menu, **⋯**, has the pause, the run so far, everyone's discards sorted, the
+  codex, full screen and all the settings, the table's included.
+- **Between rounds the shop has the screen to itself.** Opened out, every upgrade is
+  tried on a hand you have won in the run, the newest unless you pick another: what
+  it is worth with what you own, what it would be worth with the upgrade as well,
+  and which upgrades and synergies make the difference. It is scored by the rules of
+  the round to come, so with its limit. An upgrade that helps with objectives adds
+  no faan, and names the objectives instead. Folded, the parlor talks beside a list
+  of what is for sale. **Round summary** has the objectives, the scores and the
+  chart, and a way back. Once the last round is won, the summary comes first.
 - Its run is kept apart from the one a device has as a table or as a hand, so
   the same phone can still sit down at a tablet.
 

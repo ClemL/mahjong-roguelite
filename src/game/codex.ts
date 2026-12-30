@@ -96,7 +96,8 @@ export const RUN_NOTES: readonly RuleNote[] = [
       `buy something in it. There are ${inWords(SHOP_OFFERS)} upgrades to choose from, or more with the right ` +
       "achievement. You may buy as many as you can pay for, on either screen, and what you do not spend is kept. " +
       `Others can be put out in their place for ${REROLL_CHIPS} chips, and ${REROLL_CHIPS} more each time after that. ` +
-      "An upgrade you own sells back for half its price.",
+      "An upgrade you own sells back for half its price. Playing on one opened-out screen, each is tried on a hand you have won, " +
+      "with its faan before and after.",
   },
   {
     title: "Synergies",

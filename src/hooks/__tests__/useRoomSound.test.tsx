@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dealt, tableView } from "@/components/__tests__/fixtures";
 import type { RoomView } from "@/game/room";
 import { playSound, setVolume } from "@/game/sound";
-import { pane } from "../oneScreen";
 import { useRoomSound } from "../useRoomSound";
 
 vi.mock("@/game/sound", async (original) => ({
@@ -13,7 +12,6 @@ vi.mock("@/game/sound", async (original) => ({
   primeAudio: vi.fn(),
   setVolume: vi.fn(),
 }));
-vi.mock("../oneScreen", () => ({ pane: vi.fn(() => null) }));
 
 const before = tableView(dealt(3, 1_000_000), 1_000_000);
 const after: RoomView = {
@@ -37,17 +35,11 @@ describe("the sound of a table", () => {
     expect(vi.mocked(playSound).mock.calls).toEqual([["out", 0, undefined]]);
   });
 
-  it("plays none of it muted, or in the table's half of one screen", () => {
+  it("plays none of it muted", () => {
     const { result, rerender } = renderHook(({ v }) => useRoomSound(v), { initialProps: { v: before } });
     act(() => result.current.setMuted(true));
     rerender({ v: after });
-    act(() => result.current.setMuted(false));
-    rerender({ v: before });
-    vi.mocked(playSound).mockClear();
-    vi.mocked(pane).mockReturnValue("table");
-    rerender({ v: after });
     expect(playSound).not.toHaveBeenCalled();
-    vi.mocked(pane).mockReturnValue(null);
   });
 
   it("sets the two volumes apart, remembers them, and plays one sample once the slider rests", () => {
@@ -77,11 +69,4 @@ describe("the sound of a table", () => {
     expect(vi.mocked(setVolume).mock.calls.slice(2)).toEqual([["tiles", 20], ["effects", 50]]);
   });
 
-  it("follows the other half of one screen", () => {
-    vi.mocked(pane).mockReturnValue("hand");
-    const { result } = renderHook(() => useRoomSound(null));
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "hk-mahjong.volume-effects", newValue: "15" })));
-    expect(result.current.volume).toEqual({ tiles: 50, effects: 15 });
-    vi.mocked(pane).mockReturnValue(null);
-  });
 });

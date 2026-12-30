@@ -15,7 +15,6 @@ import { Parlor } from "./Parlor";
 import { Shop, UpgradeList } from "./Shop";
 import type { ShopCommand } from "@/server/runs";
 import { nextStep, roundLabel, runHeadline } from "./runText";
-import { pane } from "@/hooks/oneScreen";
 import { useProgress } from "@/hooks/useProgress";
 import { YourGame } from "./GameStats";
 
@@ -79,6 +78,7 @@ export function PhoneResult({
   onward,
   busy,
   onShop,
+  toShop = null,
   openedAt = null,
 }: {
   view: RoomView;
@@ -89,6 +89,8 @@ export function PhoneResult({
   onward: ReactNode;
   busy: boolean;
   onShop: (command: ShopCommand) => void;
+  /** The way back to a shop with a page of its own, which then has no place in here. */
+  toShop?: ReactNode;
   /** When the shop opened by this screen's clock, or null to keep the parlor quiet. */
   openedAt?: number | null;
 }) {
@@ -109,10 +111,9 @@ export function PhoneResult({
           <span className="phone-result__kicker">{roundLabel(view.run)}</span>
           <span className="phone-result__big">{headline.title}</span>
           <span className="phone-result__why">{headline.detail}</span>
-          {/* On one screen the table above is showing it. */}
-          {pane() === null ? <RunEnding run={view.run} /> : null}
+          <RunEnding run={view.run} />
           {/* Before the objectives: they are all met, and this is what there is left to decide. */}
-          <Shop run={view.run} busy={busy} onShop={onShop} />
+          {toShop ?? <Shop run={view.run} busy={busy} onShop={onShop} />}
           <div className="phone-summary__run">
             <RunTrack run={view.run} />
             <MetCount run={view.run} />

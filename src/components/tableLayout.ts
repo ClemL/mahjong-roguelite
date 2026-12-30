@@ -27,8 +27,6 @@ export interface TableLayoutInput {
   groups: readonly number[];
   /** How thick the racks are against the usual, for a roomier or a tighter table. */
   scale?: number;
-  /** Whether the console keeps a line under the last discard naming who threw it. */
-  caption?: boolean;
 }
 
 /** A box positioned by its centre, then rotated to face a seat. */
@@ -128,12 +126,12 @@ interface Candidate {
  * between the across ponds. A pinwheel is taken whenever one fits: it leaves
  * the middle square and every pond the same distance from it.
  */
-function fitPonds(tile: number, width: number, height: number, capacity: number, caption: number): Candidate | null {
+function fitPonds(tile: number, width: number, height: number, capacity: number): Candidate | null {
   const pitch = rowPitch(tile);
   // Room for the last discard, at pond size, turned whichever way it faces.
   const minInner = TILE_RATIO * tile + 8;
   const minW = Math.max(170, 2 * CONSOLE_BAND + minInner);
-  const minH = Math.max(96 + caption, 2 * CONSOLE_BAND + caption + minInner);
+  const minH = Math.max(96 + CAPTION, 2 * CONSOLE_BAND + CAPTION + minInner);
   let best: Candidate | null = null;
 
   for (let acrossRows = 1; acrossRows <= MAX_ROWS; acrossRows++) {
@@ -175,7 +173,6 @@ export function layoutTable({
   revealed,
   groups,
   scale = 1,
-  caption = true,
 }: TableLayoutInput): TableLayout {
   const rack = Math.round(Math.min(84, Math.max(58, Math.min(width, height) * 0.1)) * scale);
   // The middle of the felt, inside the racks.
@@ -188,7 +185,7 @@ export function layoutTable({
   let fit: Candidate | null = null;
   for (let t = MAX_TILE; t >= MIN_TILE; t -= 1) {
     if (fit && (fit.pinwheel || t < tile * PINWHEEL_GIVE)) break;
-    const found = fitPonds(t, midW, midH, capacity, caption ? CAPTION : 0);
+    const found = fitPonds(t, midW, midH, capacity);
     if (!found) continue;
     if (!fit || found.pinwheel) {
       fit = found;

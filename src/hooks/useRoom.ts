@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomView } from "@/game/room";
-import { VERSIONS_CHANNEL, pane } from "./oneScreen";
 import type { DeviceView, PhoneAction, TableCommand } from "@/server/runs";
 
 /** While a hand is being played: every move shows up within about a second. */
@@ -50,9 +49,10 @@ export interface RoomApi {
  * (`pollDelay`).
  *
  * There is no table to look up by name: the sealed handle is both the address
- * and the key.
+ * and the key. One screen playing alone holds two: it watches from the seat,
+ * whose view carries everything, and gives the table's commands as `table`.
  */
-export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
+export function useRoom(handle: string | null, onLeft?: () => void, table?: string | null): RoomApi {
   const [view, setView] = useState<DeviceView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
@@ -64,8 +64,6 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
   const quietSinceRef = useRef(Date.now());
   const idleRef = useRef(false);
   const handleRef = useRef(handle);
-  // The other half of one screen, told of every change this half hears of first.
-  const beside = useRef<BroadcastChannel | null>(null);
   const left = useRef(onLeft);
   left.current = onLeft;
 
@@ -84,20 +82,6 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
     viewRef.current = next;
     quietSinceRef.current = Date.now();
     setView(next);
-    beside.current?.postMessage(next.version);
-  }, []);
-
-  useEffect(() => {
-    if (!pane() || typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel(VERSIONS_CHANNEL);
-    channel.onmessage = ({ data }) => {
-      if (viewRef.current && typeof data === "number" && data > viewRef.current.version) setNonce((n) => n + 1);
-    };
-    beside.current = channel;
-    return () => {
-      beside.current = null;
-      channel.close();
-    };
   }, []);
 
   useEffect(() => {
@@ -174,11 +158,12 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
     async (path: "action" | "control", payload: object): Promise<DeviceView | null | undefined> => {
       const mine = handleRef.current;
       if (!mine) return undefined;
+      const theTables = path === "control" && table ? table : null;
       setBusy(true);
       try {
         const response = await fetch(`/api/runs/${path}`, {
           method: "POST",
-          headers: { "content-type": "application/json", Authorization: `Bearer ${mine}` },
+          headers: { "content-type": "application/json", Authorization: `Bearer ${theTables ?? mine}` },
           body: JSON.stringify(payload),
         });
         const body = (await response.json()) as (DeviceView & { error?: string }) | null;
@@ -190,7 +175,9 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
           return undefined;
         }
         setError(null);
-        if (body) take(body);
+        // What came back is the table's view, with no hand in it: ask again from the seat.
+        if (theTables) setNonce((n) => n + 1);
+        else if (body) take(body);
         return body;
       } catch {
         setError("Could not reach the table");
@@ -199,7 +186,7 @@ export function useRoom(handle: string | null, onLeft?: () => void): RoomApi {
         setBusy(false);
       }
     },
-    [take],
+    [take, table],
   );
 
   return {

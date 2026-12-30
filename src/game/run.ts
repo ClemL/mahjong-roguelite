@@ -44,6 +44,7 @@ import { type BossRuleId, ECLIPSE_TILES, bossRuleOf } from "./bosses";
 import { HARD_BOTS_FROM, HARD_BOT_FAAN, LAST_TIER, TIERS, gemsPerRound, markupAt } from "./tiers";
 import { DEFAULT_RULES, MINI_WALL, STARTING_CHIPS, limitFaanFor } from "./rules";
 import { type Seat, WINDS } from "./tiles";
+import { WON_HANDS_KEPT, type WonHand } from "./tryOn";
 import { REROLL_CHIPS, UPGRADES, UPGRADE_IDS, type UpgradeId, drawOffers, mayMiss, priceOf, salePrice } from "./upgrades";
 
 /** Clearing this many rounds, a whole story, wins the run. It can be carried on past that for as long as it lasts. */
@@ -118,6 +119,8 @@ export interface Run {
   daily?: string;
   /** How often the shop that is open has been asked for other upgrades. */
   rerolls?: number;
+  /** The hands the player has won in it, oldest first, for the shop to try upgrades on. Missing from runs begun before they were kept. */
+  wonHands?: WonHand[];
   /** What has been sold back or used up. It is still something the player has come across. */
   sold?: UpgradeId[];
 }
@@ -139,6 +142,8 @@ export interface RunView {
   purse: number;
   upgrades: UpgradeId[];
   offers: UpgradeId[];
+  /** Hands won in the run, oldest first, to try them on. Only while the shop is open. */
+  wonHands: WonHand[];
   /** What is being said around the shop, while it is open. */
   parlor: ParlorView | null;
   /** What the player's achievements gave this run. */
@@ -278,6 +283,7 @@ export function settleRound(run: Run, seat: Seat, state: GameState, stats: GameS
   run.purse += Math.max(0, STARTING_CHIPS + state.scores[seat]);
   if (run.charm === "envelope") run.purse += ENVELOPE_CHIPS;
   if (run.charm === "cutter") run.purse += CUTTER_CHIPS * (run.gems ?? 0);
+  run.wonHands = [...(run.wonHands ?? []), ...(state.won ?? []).map((hand) => ({ ...hand, round: run.round }))].slice(-WON_HANDS_KEPT);
   run.shopOpenedAt = now;
   run.rerolls = 0;
   run.offers = drawOffers(run.seed, run.round, run.upgrades, shopTerms(run));
@@ -445,6 +451,7 @@ export function runView(run: Run, seat: Seat, state: GameState, stats: GameStats
     purse: run.purse,
     upgrades: run.upgrades,
     offers: shopIsOpen(run) ? run.offers : [],
+    wonHands: shopIsOpen(run) ? (run.wonHands ?? []) : [],
     // Before round 1 there is only talk if there is a shop for it to be about.
     parlor: shopIsOpen(run) && run.offers.length > 0
       ? {

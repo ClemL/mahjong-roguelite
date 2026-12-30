@@ -16,7 +16,7 @@ import type { ClaimOption } from "@/game/engine";
 import { PLAYER_SEAT, TAKE_BACK_MS, type RoomView } from "@/game/room";
 import { findSets } from "@/game/sets";
 import type { RoomApi } from "@/hooks/useRoom";
-import { SEAT_NAMES, type Seat, type Tile, type TileCode, seatWind, suitOf, tileGlyph, tileName, windName } from "@/game/tiles";
+import { SEAT_NAMES, type Seat, type Tile, type TileCode, roundName, seatWind, suitOf, tileGlyph, tileName, windName } from "@/game/tiles";
 import { useAppearance } from "@/hooks/useAppearance";
 import { useCoarsePointer } from "@/hooks/useCoarsePointer";
 import { usePhoneLayout } from "@/hooks/usePhoneLayout";
@@ -27,7 +27,6 @@ import { useHandOrder } from "@/hooks/useHandOrder";
 import { useFlip } from "@/hooks/useFlip";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useDealIn } from "@/hooks/useDealIn";
-import { pane } from "@/hooks/oneScreen";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { useTableLook } from "@/hooks/useTableLook";
 import { HelperButton, HelperPanel, sacredWaits } from "./HelperPanel";
@@ -42,6 +41,8 @@ import { SettingsMenu } from "./SettingsMenu";
 import { PhoneSettings } from "./PhoneSettings";
 import { PlayLog } from "./PlayLog";
 import { PhoneResult } from "./PhoneResult";
+import { runEnding } from "./RunEnding";
+import { SoloShop } from "./SoloShop";
 import { ObjectiveList, RoundWon } from "./Objectives";
 import { wallIsLow } from "./moods";
 import { nextStep, objectivesMet, runHeadline } from "./runText";
@@ -49,7 +50,7 @@ import { FormingMeld, useFormingMeld } from "./FormingMeld";
 import { useTakeBackAssist } from "@/hooks/useTakeBackAssist";
 import { FaanPreview, FaanToggle } from "./FaanPreview";
 import { isLastHand, joinNames, winnersOf, youFirst } from "./TableResult";
-import { usePhoneDisplay } from "@/hooks/useLocalSetting";
+import { usePhoneDisplay, useTabletDisplay } from "@/hooks/useLocalSetting";
 import { ClaimChoices } from "./ClaimChoices";
 import { intoFrame, screenAngle } from "./screenFrame";
 import { MiniPonds } from "./MiniPonds";
@@ -62,6 +63,11 @@ import { Gems } from "./Charms";
 import { EffectBadges, useEffects } from "./SpecialEffects";
 import { ThreatChoice, threatText } from "./ThreatChoice";
 import { SkipLink, SkipTarget } from "./SkipLink";
+import { CoachLine, useCoach, useReadyWithout } from "./SoloCoach";
+import { SoloMenu } from "./SoloMenu";
+import { SoloTable } from "./SoloTable";
+import { SoloSettings } from "./SoloSettings";
+import { UpgradeNames } from "./Shop";
 
 /** How far a finger has to travel before a press on a tile becomes a drag. */
 const DRAG_THRESHOLD = 10;
@@ -185,22 +191,30 @@ const SET_SPOKEN: Record<SetMark["kind"], string> = {
 };
 
 /** A discard on its way from this phone up to the table. */
-type Sent = { id: string; code: TileCode; x: number; y: number; w: number; h: number };
+type Sent = { id: string; code: TileCode; x: number; y: number; w: number; h: number; rise: number };
 
 /**
  * The player's own view: their hand and the decisions that are theirs, on a
  * phone held sideways. The pond, the scores and everyone's melds are on the
  * tablet in the middle, so the phone gives its whole width to the hand and the
  * choices, full screen where the browser allows it.
+ *
+ * With `solo` there is no tablet: the table is drawn over the same hand, round
+ * on a screen opened out and as a strip of three on a folded one. It is one
+ * controller either way, so a tile picked up on one is still picked up on the
+ * other when the phone is folded in the middle of a turn.
  */
 export function PhoneView({
   api,
   view,
   sound,
+  solo = false,
 }: {
   api: RoomApi;
   view: RoomView;
   sound?: SoundToggle;
+  /** This screen is the table as well. */
+  solo?: boolean;
 }) {
   const seat = PLAYER_SEAT;
   const me = view.players[seat];
@@ -209,16 +223,20 @@ export function PhoneView({
   const fullscreen = useFullscreen("landscape");
   const layout = usePhoneLayout();
   const display = usePhoneDisplay(me.occupant.name);
-  const remark = useRemarks(view, { on: display.tableTalk === "on", settled: true });
+  const tableDisplay = useTabletDisplay();
+  const roomy = useRoomyScreen();
+  const open = solo && roomy;
+  // The full account of a hand, opened out, quotes what was said about it.
+  const remark = useRemarks(view, { on: display.tableTalk === "on", settled: !open });
   const shopOpenedAt = useParlorClock(view.run);
   useHaptics(view, display.vibrate === "on");
   const wakeLock = useWakeLock(display.keepAwake === "on");
-  useTableLook(view, appearance);
+  useTableLook(view, appearance, !solo);
   useTakeBackAssist(view, api, display.takeBack === "on");
   const [helperOpen, setHelperOpen] = useState(false);
   const takeBackLeft = useCountdown(view.takeBackIn > 0 ? view.takeBackIn : null, true, view.version);
   const order = useHandOrder(me.hand, view.drawnTileId, `${view.roomId}:${view.gameId}:${view.handNumber}`);
-  const shelves = layout.layout === "shelves";
+  const shelves = !solo && layout.layout === "shelves";
   // A tile is armed by the first tap or click and thrown by the second, so a
   // double-click or double-tap discards and a single stray touch never does.
   const [armed, setArmed] = useState<string | null>(null);
@@ -232,11 +250,12 @@ export function PhoneView({
   }, [flung]);
   // Face down for when the phone is set on the table or someone is looking
   // over — and at every deal, so a hand is turned up by its owner, not
-  // shown to whoever is next to the phone when the tiles arrive.
-  const [hidden, setHidden] = useState(() => pane() === null);
+  // shown to whoever is next to the phone when the tiles arrive. Playing
+  // alone there is nobody else, and it stays up.
+  const [hidden, setHidden] = useState(!solo);
   useEffect(() => {
-    setHidden(pane() === null);
-  }, [view.handNumber]);
+    setHidden(!solo);
+  }, [view.handNumber, solo]);
   const rootRef = useRef<HTMLDivElement>(null);
   const dealIn = useDealIn(view, seat, rootRef, hidden);
   // A set just made from this hand: shown forming in the middle of the
@@ -249,8 +268,7 @@ export function PhoneView({
   const [zoomed, setZoomed] = useState(false);
   // Everyone's discards: kept in the middle right where the screen has room
   // and the player asked for them, otherwise a screen of their own under the header.
-  const roomy = useRoomyScreen();
-  const docked = roomy && display.ponds === "on";
+  const docked = !solo && roomy && display.ponds === "on";
   // The screens a swipe right moves through: the hand, everyone's discards
   // (unless they are already kept beside it), then the objectives, chips and achievements.
   // A swipe left goes back one.
@@ -265,6 +283,8 @@ export function PhoneView({
   const summaryOpen = page === "summary";
   // The hand's result, put aside to look at the table, by the hand and phase it was for.
   const [resultAside, setResultAside] = useState<string | null>(null);
+  /** The end of a round has two pages on one screen: which was asked for, and of which round. */
+  const [pageAsked, setPageAsked] = useState<{ round: string; page: "shop" | "summary" } | null>(null);
   // The patterns behind a win on offer, opened from the faan beside Win.
   const [faanOpen, setFaanOpen] = useState(false);
   useEffect(() => {
@@ -338,7 +358,7 @@ export function PhoneView({
   };
 
   // Paused, the turn is still yours, but nothing can be played until the
-  // tablet picks the hand up.
+  // table picks the hand up.
   const yourTurn = view.turn === seat && view.phase === "action" && view.actions?.canDiscard && !view.paused;
 
   // ---- dragging tiles into your own order, or flicking one away ---------
@@ -550,6 +570,9 @@ export function PhoneView({
     const tile = me.hand.find((t) => t.id === tileId);
     const at = root && el ? offsetWithin(el, root) : null;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    // Off the top edge to the tablet, or as far as the middle of a table that is on this screen.
+    const middle = root?.querySelector<HTMLElement>(".solo-middle__tile");
+    const landing = root && middle ? offsetWithin(middle, root) : null;
     if (tile && el && at && !still) {
       setSent({
         id: tileId,
@@ -558,6 +581,7 @@ export function PhoneView({
         y: at.y + from.y,
         w: el.offsetWidth,
         h: el.offsetHeight,
+        rise: at.y + from.y - (landing?.y ?? -el.offsetHeight - 24),
       });
     }
     if (from.x !== 0 || from.y !== 0) setFlung(tileId);
@@ -619,6 +643,9 @@ export function PhoneView({
     }
   }
   const armedTile = me.hand.find((t) => t.id === armed);
+  const coached = solo && display.helper === "on" && !hidden;
+  const coaching = useCoach(view, seat, coached, Boolean(yourTurn));
+  const withoutPicked = useReadyWithout(view, seat, coached, armedTile?.id ?? null);
   const previewed = view.claim?.options.find((o) => o.id === preview?.id);
   const using = new Set(previewed?.tileIds ?? []);
 
@@ -651,7 +678,7 @@ export function PhoneView({
   let prompt: string;
   if (view.phase === "gameOver") prompt = view.run ? `${runHeadline(view.run).title}. ${runHeadline(view.run).detail}` : "The round is over.";
   else if (view.phase === "handOver") prompt = winText;
-  else if (view.paused) prompt = "Paused. Press Resume on the tablet to carry on.";
+  else if (view.paused) prompt = solo ? "Paused. The hand waits as it is." : "Paused. Press Resume on the tablet to carry on.";
   else if (view.threat) prompt = threatText(view.threat, nameOf);
   else if (view.claim && view.claim.declared.length > 0)
     prompt = `${joinNames(view.claim.declared.map(nameOf))} won on ${tileName(view.lastDiscard!.tile.code)} — you can win on it too`;
@@ -763,6 +790,15 @@ export function PhoneView({
   const resultKey = `${view.handNumber}-${view.phase}`;
   // The end of the game has its standings to show even when it was ended mid-hand.
   const showResult = over && (result !== null || view.phase === "gameOver") && resultAside !== resultKey;
+  // On one screen the shop has it to itself. A run just won is celebrated first, which the summary does.
+  const roundOver = solo && view.phase === "gameOver" && cleared && view.run!.offers.length > 0;
+  const roundPage = pageAsked?.round === resultKey ? pageAsked.page : runEnding(view.run) === "won" ? "summary" : "shop";
+  const shopping = roundOver && showResult && roundPage === "shop";
+  const toShop = roundOver ? (
+    <button type="button" className="btn btn--primary" onClick={() => setPageAsked({ round: resultKey, page: "shop" })}>
+      Go to the shop
+    </button>
+  ) : null;
   const promptLine = (
     <p className={`phone__prompt${yourTurn || view.claim || view.threat ? " phone__prompt--live" : ""}`}>
       {prompt}
@@ -795,7 +831,7 @@ export function PhoneView({
   );
   const hasSets = me.melds.length > 0 || me.flowers.length > 0;
   const exposed =
-    hasSets || takeBackButton ? (
+    hasSets || (takeBackButton && !solo) ? (
       <div className="seat__row phone__melds">
         {hasSets ? (
           <button
@@ -809,7 +845,7 @@ export function PhoneView({
         ) : null}
         {/* To the right of the flowers: up out of the way of the hand and the
             buttons for the next move, where a hurried tap cannot find it. */}
-        {takeBackButton}
+        {solo ? null : takeBackButton}
       </div>
     ) : null;
   // Recent plays fill the space the buttons use, only while nothing there is
@@ -868,6 +904,485 @@ export function PhoneView({
       </TileButton>
     );
   };
+
+  const settings = sound ? (
+    <PhoneSettings
+      sound={sound}
+      config={view.config}
+      appearance={appearance}
+      fullscreen={fullscreen}
+      wakeLock={display.keepAwake === "on" ? wakeLock : undefined}
+      tableTakeBack={view.settings.takeBack !== false}
+      layout={layout}
+      display={display}
+      sort={order}
+      name={me.occupant.name ?? ""}
+      onRename={(next) => api.act({ type: "rename", name: next })}
+      busy={api.busy}
+      error={api.error}
+      onLeave={solo ? undefined : () => void api.leave()}
+      solo={solo ? <SoloSettings api={api} view={view} sound={sound} display={tableDisplay} /> : undefined}
+    />
+  ) : null;
+
+  const ponds =
+    docked || pondsOpen ? (
+      <MiniPonds
+        players={view.players}
+        dealer={view.dealer}
+        you={seat}
+        newestId={view.lastPlayed?.tile.id ?? null}
+        order={display.pondOrder}
+        // Sorting the discards counts what has gone for you, so it is one of the helper's assists.
+        onOrder={display.helper === "on" ? display.setPondOrder : undefined}
+        nameOf={nameOf}
+        onClose={docked ? undefined : () => setPage("hand")}
+      />
+    ) : null;
+
+  const summary = summaryOpen ? (
+    <PhoneSummary view={view} you={seat} nameOf={nameOf} onClose={() => setPage("hand")} />
+  ) : null;
+
+  // Everything there is to decide but which tile to throw.
+  const choices = view.threat ? (
+    <ThreatChoice
+      threat={view.threat}
+      gems={view.run?.gems ?? 0}
+      busy={api.busy || view.paused}
+      onAnswer={(dismiss) => void api.act({ type: "threat", dismiss })}
+    />
+  ) : view.claim && view.lastDiscard ? (
+    <ClaimChoices
+      options={view.claim.options}
+      discard={view.lastDiscard.tile.code}
+      busy={api.busy || view.paused}
+      onClaim={(optionId) => {
+        setPreview(null);
+        void api.act({ type: "claim", optionId });
+      }}
+      onPreview={setPreview}
+      faan={faanToggle}
+      concealed={hidden}
+    />
+  ) : (
+    <>
+      {onward}
+      {view.actions?.canWin ? (
+        <button
+          type="button"
+          className="btn btn--win phone__win"
+          disabled={api.busy || view.paused}
+          onClick={() => void api.act({ type: "win" })}
+        >
+          Win 自摸
+        </button>
+      ) : null}
+      {faanToggle}
+      {trades.length > 0 ? (
+        <div className="claims trades" role="group" aria-label="Swap your chow for a set on show, or just discard">
+          {trades.map(({ seat: from, index, meld }) => (
+            <button
+              key={`${from}-${index}`}
+              type="button"
+              className="claim"
+              disabled={api.busy || view.paused}
+              aria-label={`Swap your chow for ${nameOf(from)}’s ${meld.type} of ${meld.tiles.map((t) => tileName(t.code)).join(", ")}`}
+              onClick={() => void api.act({ type: "trade", seat: from, index })}
+            >
+              <span className="claim__label">Swap · {nameOf(from)}</span>
+              <span className="claim__meld" aria-hidden>
+                {meld.tiles.map((t) => (
+                  <TileFace key={t.id} code={t.code} size="sm" />
+                ))}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {redrawn && !armed ? (
+        <button
+          type="button"
+          className="btn"
+          disabled={api.busy || view.paused}
+          onClick={() => void api.act({ type: "redraw" })}
+        >
+          Draw again instead
+          {hidden ? null : (
+            <span className="btn__preview">
+              <TileFace code={redrawn.code} size="sm" />
+            </span>
+          )}
+        </button>
+      ) : null}
+      {(view.actions?.kongs ?? []).map((kong) => (
+        <button
+          key={`${kong.kind}-${kong.code}`}
+          type="button"
+          className="btn btn--primary"
+          disabled={api.busy || view.paused}
+          onClick={() => void api.act({ type: "kong", kind: kong.kind, code: kong.code })}
+        >
+          {kong.kind === "concealed" ? "Kong" : "Add to kong"}
+          {/* Which four you hold is the hand's business while it is face down. */}
+          {hidden ? null : (
+            <span className="btn__preview">
+              <TileFace code={kong.code} size="sm" />
+            </span>
+          )}
+        </button>
+      ))}
+    </>
+  );
+
+  const helper = showHelper ? (
+          <HelperPanel
+            seat={seat}
+            hand={me.hand}
+            melds={me.melds}
+            seats={view.players}
+            seatWind={seatWind(seat, view.dealer)}
+            roundWind={view.roundWind}
+            config={view.config}
+          />
+        ) : null;
+
+  const hint = (
+    <span id={keysHint} className="sr-only">
+      Alt and the left or right arrow move a tile along your hand.
+    </span>
+  );
+  const handRow = hidden ? (
+    <button
+      type="button"
+      className="phone__hand phone__hand--hidden"
+      style={handFill(me.hand.length, false, hiddenAt)}
+      aria-label={`Hand hidden, ${me.hand.length} tiles. Show hand`}
+      onClick={() => setHidden(false)}
+    >
+      {me.hand.map((t, i) => (
+        <Fragment key={t.id}>
+          {shelfGap(i, hiddenAt, me.hand.length)}
+          <TileBack size="lg" />
+        </Fragment>
+      ))}
+      <span className="phone__hidden-label" aria-hidden>
+        Tap to show
+      </span>
+    </button>
+  ) : (
+    <div
+      ref={handRef}
+      className={[
+        "phone__hand",
+        dragging ? "phone__hand--dragging" : "",
+        canThrow ? "phone__hand--throw" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={handFill(order.tiles.length + (order.drawn ? 1 : 0), order.drawn !== undefined, shelfLong)}
+      role="group"
+      aria-label="Your hand"
+      aria-describedby={keysHint}
+      onPointerDown={onHandPointerDown}
+      onPointerMove={onHandPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onKeyDown={onHandKeyDown}
+    >
+      {order.tiles.map((t, i) => (
+        <Fragment key={t.id}>
+          {shelfGap(i, shelfAt, order.tiles.length)}
+          {handTile(t, t.id === view.drawnTileId)}
+        </Fragment>
+      ))}
+      {order.drawn ? (
+        <>
+          <span className="hand__gap" aria-hidden />
+          {handTile(order.drawn, true)}
+        </>
+      ) : null}
+    </div>
+  );
+
+  const phoneResult = showResult && !open && !shopping ? (
+    <PhoneResult
+      view={view}
+      seat={seat}
+      nameOf={nameOf}
+      onHide={() => setResultAside(resultKey)}
+      onward={
+        <>
+          {onward}
+          {daily}
+        </>
+      }
+      busy={api.busy}
+      onShop={(command) => void api.act(command)}
+      toShop={toShop}
+      openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
+    />
+  ) : null;
+
+  const overlays = (
+    <>
+      {zoomed && hasSets ? (
+        <button
+          type="button"
+          className="phone__zoom"
+          aria-label="Close the enlarged sets"
+          onClick={() => setZoomed(false)}
+        >
+          <span className="phone__zoom-sets">{sets}</span>
+          {me.flowers.some((t) => bonusClass(t.code, me, view.dealer)) ? (
+            <span className="phone__zoom-note">Faded flowers score nothing for your seat.</span>
+          ) : null}
+        </button>
+      ) : null}
+      {yourWin ? (
+        <Confetti
+          key={`confetti-${view.handNumber}`}
+          count={confettiCount(yourWin.scoredFaan)}
+          seed={view.handNumber * 7919 + seat}
+          spread={260}
+          style={{ left: "50%", top: "45%" }}
+        />
+      ) : null}
+      <AchievementToasts view={view}>
+        <EffectBadges effects={effects} />
+        {/* With the table on this screen it comes from their place at it, unless a result is over that. */}
+        {remark && (!solo || phoneResult) ? <ChatBubble key={remark.key} remark={remark} /> : null}
+      </AchievementToasts>
+      {forming && !forming.landed ? (
+        <FormingMeld key={forming.key} meld={forming.meld} onDone={forming.land} />
+      ) : null}
+      {sent ? (
+        <span
+          key={sent.id}
+          className="phone__sent"
+          aria-hidden
+          style={
+            {
+              left: sent.x,
+              top: sent.y,
+              "--tile-lg": `${sent.w}px`,
+              "--send-rise": `${sent.rise}px`,
+            } as CSSProperties
+          }
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) setSent(null);
+          }}
+        >
+          <TileFace code={sent.code} size="lg" />
+          {solo ? null : <span className="phone__sent-label">To the table</span>}
+        </span>
+      ) : null}
+    </>
+  );
+
+
+  if (solo) {
+    const picked = armedTile && yourTurn ? armedTile : null;
+    const live = view.phase === "action" || view.phase === "claiming";
+    // Something other than a throw to decide: it takes the whole of the coach's line, and what is being asked is said
+    // where the objectives were, so nothing on the screen moves to make room.
+    const asked = !view.paused && Boolean(view.threat || view.claim || view.actions?.canWin || trades.length > 0);
+    const upgrades = view.run ? <UpgradeNames run={view.run} /> : null;
+    const gems = <Gems run={view.run} />;
+    const menu = (
+      <SoloMenu
+        view={view}
+        api={api}
+        fullscreen={fullscreen}
+        wakeLock={display.keepAwake === "on" ? wakeLock : null}
+        discards={() => setPage("discards")}
+        summary={() => setPage("summary")}
+        hand={{
+          hidden,
+          toggle: () => {
+            setArmed(null);
+            setHidden((h) => !h);
+          },
+        }}
+      >
+        <SettingsMenu>{settings}</SettingsMenu>
+      </SoloMenu>
+    );
+    const helperButton = helperAvailable ? (
+      <HelperButton open={helperOpen} onToggle={() => setHelperOpen((o) => !o)} className="btn btn--sm btn--ghost phone__toggle" sacred={sacredWait} />
+    ) : null;
+    const chips = (
+      <span className="phone__chips">
+        {chipsOf(view.scores[seat])} chips
+        {settled !== null && settled !== 0 ? (
+          <span key={`delta-${view.handNumber}`} className={`chip-delta ${settled > 0 ? "chip-delta--up" : "chip-delta--down"}`}>
+            {settled > 0 ? ` +${settled}` : ` ${settled}`}
+          </span>
+        ) : null}
+      </span>
+    );
+    return (
+      <div
+        className={["phone phone--landscape phone--solo", open ? "phone--open" : "phone--strip", showResult && !open ? "phone--result" : "", shopping ? "phone--shopping" : ""].filter(Boolean).join(" ")}
+        style={{ "--held": me.hand.length, "--laid": me.melds.reduce((n, m) => n + m.tiles.length, 0) + me.flowers.length } as CSSProperties}
+        onPointerDownCapture={onFirstTouch}
+        onPointerDown={onSwipeStart}
+        onPointerMove={onSwipeMove}
+        onPointerUp={onSwipeEnd}
+        onPointerCancel={onSwipeEnd}
+        ref={rootRef}
+      >
+        <SkipLink />
+        <SoloTable
+          root={rootRef}
+          view={view}
+          api={api}
+          open={open}
+          display={tableDisplay}
+          voiced={sound?.muted !== true}
+          effects={effects}
+          remark={phoneResult ? null : remark}
+          corner={menu}
+          round={
+            <span className="solo-round">
+              <strong>{view.run ? `Round ${view.run.round} of ${view.run.roundsToWin}` : ""}</strong>
+              <span>
+                Hand {view.handNumber} · {roundName(view.roundWind)} wind
+              </span>
+            </span>
+          }
+          gems={gems}
+          sheet={showResult && open && !shopping ? { openedAt: display.tableTalk === "on" ? shopOpenedAt : null, toShop } : null}
+          onHide={() => setResultAside(resultKey)}
+        />
+        <div className="solo-info">
+          {asked ? (
+            <p className="phone__prompt phone__prompt--live solo-info__asked">{prompt}</p>
+          ) : view.run && objectivesMet(view.run) === view.run.objectives.length && view.run.status === "playing" ? (
+            <RoundWon run={view.run} />
+          ) : view.run ? (
+            <ObjectiveList objectives={view.run.objectives} compact />
+          ) : null}
+          {open ? null : (
+            <span className="solo-info__side">
+              <span className="solo-info__counts">
+                {chips}
+                <span>
+                  {gems} · <span className={wallIsLow(view) ? "phone__wall wall-low" : "phone__wall"}>{view.wallCount} left</span>
+                </span>
+              </span>
+              {helperButton}
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost phone__toggle phone__ponds-btn"
+                aria-pressed={pondsOpen}
+                aria-label={pondsOpen ? "Put away everyone's discards" : "Show everyone's discards"}
+                onClick={() => setPage((current) => (current === "discards" ? "hand" : "discards"))}
+              >
+                <PondsIcon />
+              </button>
+              {menu}
+            </span>
+          )}
+        </div>
+        {exposed}
+        {ponds}
+        {summary}
+        <div className="phone__dock">
+          <SkipTarget />
+          <div className={`phone__controls solo-coach${yourTurn || view.claim || view.threat ? " solo-coach--live" : ""}`}>
+            {faanOpen && winOnOffer ? <FaanPreview score={winOnOffer} /> : null}
+            {asked && !picked ? (
+              <div className="actions phone__actions">{choices}</div>
+            ) : (
+              <>
+                <CoachLine
+                  view={view}
+                  seat={seat}
+                  coaching={live && !view.paused ? coaching : null}
+                  prompt={prompt}
+                  picked={picked ? { tile: picked, ready: withoutPicked } : null}
+                />
+                <span className="solo-coach__buttons">
+                  {picked ? (
+                    <>
+                      <button type="button" className="btn btn--ghost" onClick={() => setArmed(null)}>
+                        Keep
+                      </button>
+                      <button type="button" className="btn btn--win" disabled={api.busy} onClick={() => discard(picked.id)}>
+                        Discard
+                      </button>
+                    </>
+                  ) : view.paused ? (
+                    <button type="button" className="btn btn--primary" disabled={api.busy} onClick={() => void api.control({ type: "resume" })}>
+                      Resume
+                    </button>
+                  ) : over ? (
+                    <>
+                      {showResult ? null : (
+                        <button type="button" className="btn btn--ghost phone__result-open" onClick={() => setResultAside(null)}>
+                          {view.phase !== "gameOver" ? "Result" : roundOver && roundPage === "shop" ? "Shop" : "Round summary"}
+                        </button>
+                      )}
+                      {onward}
+                    </>
+                  ) : yourTurn ? (
+                    <>
+                      {/* A kong, or the perk's second draw: offered beside the throw, which is as good an answer. */}
+                      {choices}
+                      {coaching?.best ? (
+                        // Picks the tile rather than throwing it, as a tap on it would: this appears under a finger
+                        // that may still be answering the last thing asked here.
+                        <button type="button" className="btn btn--primary" disabled={api.busy} onClick={() => setArmed(coaching.best!.tile.id)}>
+                          Throw {tileName(coaching.best.tile.code)}
+                        </button>
+                      ) : null}
+                    </>
+                  ) : (
+                    takeBackButton
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+            {hint}
+          {helper}
+          {handRow}
+        </div>
+        {open ? (
+          <footer className="solo-foot">
+            <span className="solo-foot__me">
+              <span className="phone__wind" aria-hidden>
+                {tileGlyph(seatWind(seat, view.dealer))}
+              </span>
+              <span className="phone__name">{nameOf(seat)}</span>
+              <span className="sr-only">, {windName(seat, view.dealer)}</span>
+            </span>
+            {chips}
+            {view.dealer === seat ? <span>· dealer</span> : null}
+            {upgrades}
+            {helperButton}
+          </footer>
+        ) : null}
+        {phoneResult}
+        {shopping ? (
+          <SoloShop
+            run={view.run!}
+            config={view.config}
+            open={open}
+            saved={view.progressSaved}
+            busy={api.busy}
+            onShop={(command) => void api.act(command)}
+            menu={menu}
+            onSummary={() => setPageAsked({ round: resultKey, page: "summary" })}
+            onward={onward}
+            openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
+          />
+        ) : null}
+        {overlays}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -976,22 +1491,7 @@ export function PhoneView({
         </button>
         {sound ? (
           <SettingsMenu codex={<CodexButton className="btn btn--sm" config={view.config} run={view.run} />}>
-            <PhoneSettings
-              sound={sound}
-              config={view.config}
-              appearance={appearance}
-              fullscreen={fullscreen}
-              wakeLock={display.keepAwake === "on" ? wakeLock : undefined}
-              tableTakeBack={view.settings.takeBack !== false}
-              layout={layout}
-              display={display}
-              sort={order}
-              name={me.occupant.name ?? ""}
-              onRename={(next) => api.act({ type: "rename", name: next })}
-              busy={api.busy}
-              error={api.error}
-              onLeave={pane() ? undefined : () => void api.leave()}
-            />
+            {settings}
           </SettingsMenu>
         ) : null}
       </header>
@@ -1004,22 +1504,8 @@ export function PhoneView({
 
       {exposed}
 
-      {docked || pondsOpen ? (
-        <MiniPonds
-          players={view.players}
-          dealer={view.dealer}
-          you={seat}
-          newestId={view.lastPlayed?.tile.id ?? null}
-          order={display.pondOrder}
-          // Sorting the discards counts what has gone for you, so it is one of the helper's assists.
-          onOrder={display.helper === "on" ? display.setPondOrder : undefined}
-          nameOf={nameOf}
-          onClose={docked ? undefined : () => setPage("hand")}
-        />
-      ) : null}
-      {summaryOpen ? (
-        <PhoneSummary view={view} you={seat} nameOf={nameOf} onClose={() => setPage("hand")} />
-      ) : null}
+      {ponds}
+      {summary}
 
       {/* The hand is always last, with the choices and the helper above it, so
           nothing that comes and goes can push it off the bottom or cover it. */}
@@ -1061,233 +1547,17 @@ export function PhoneView({
           ) : null}
 
           <div className="actions phone__actions">
-            {view.threat ? (
-              <ThreatChoice
-                threat={view.threat}
-                gems={view.run?.gems ?? 0}
-                busy={api.busy || view.paused}
-                onAnswer={(dismiss) => void api.act({ type: "threat", dismiss })}
-              />
-            ) : view.claim && view.lastDiscard ? (
-              <ClaimChoices
-                options={view.claim.options}
-                discard={view.lastDiscard.tile.code}
-                busy={api.busy || view.paused}
-                onClaim={(optionId) => {
-                  setPreview(null);
-                  void api.act({ type: "claim", optionId });
-                }}
-                onPreview={setPreview}
-                faan={faanToggle}
-                concealed={hidden}
-              />
-            ) : (
-              <>
-                {onward}
-                {view.actions?.canWin ? (
-                  <button
-                    type="button"
-                    className="btn btn--win phone__win"
-                    disabled={api.busy || view.paused}
-                    onClick={() => void api.act({ type: "win" })}
-                  >
-                    Win 自摸
-                  </button>
-                ) : null}
-                {faanToggle}
-                {trades.length > 0 ? (
-                  <div className="claims trades" role="group" aria-label="Swap your chow for a set on show, or just discard">
-                    {trades.map(({ seat: from, index, meld }) => (
-                      <button
-                        key={`${from}-${index}`}
-                        type="button"
-                        className="claim"
-                        disabled={api.busy || view.paused}
-                        aria-label={`Swap your chow for ${nameOf(from)}’s ${meld.type} of ${meld.tiles.map((t) => tileName(t.code)).join(", ")}`}
-                        onClick={() => void api.act({ type: "trade", seat: from, index })}
-                      >
-                        <span className="claim__label">Swap · {nameOf(from)}</span>
-                        <span className="claim__meld" aria-hidden>
-                          {meld.tiles.map((t) => (
-                            <TileFace key={t.id} code={t.code} size="sm" />
-                          ))}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {redrawn && !armed ? (
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={api.busy || view.paused}
-                    onClick={() => void api.act({ type: "redraw" })}
-                  >
-                    Draw again instead
-                    {hidden ? null : (
-                      <span className="btn__preview">
-                        <TileFace code={redrawn.code} size="sm" />
-                      </span>
-                    )}
-                  </button>
-                ) : null}
-                {(view.actions?.kongs ?? []).map((kong) => (
-                  <button
-                    key={`${kong.kind}-${kong.code}`}
-                    type="button"
-                    className="btn btn--primary"
-                    disabled={api.busy || view.paused}
-                    onClick={() => void api.act({ type: "kong", kind: kong.kind, code: kong.code })}
-                  >
-                    {kong.kind === "concealed" ? "Kong" : "Add to kong"}
-                    {/* Which four you hold is the hand's business while it is face down. */}
-                    {hidden ? null : (
-                      <span className="btn__preview">
-                        <TileFace code={kong.code} size="sm" />
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </>
-            )}
+            {choices}
           </div>
         </div>
 
-        <span id={keysHint} className="sr-only">
-          Alt and the left or right arrow move a tile along your hand.
-        </span>
-        {showHelper ? (
-          <HelperPanel
-            seat={seat}
-            hand={me.hand}
-            melds={me.melds}
-            seats={view.players}
-            seatWind={seatWind(seat, view.dealer)}
-            roundWind={view.roundWind}
-            config={view.config}
-          />
-        ) : null}
+          {hint}
+          {helper}
 
-        {hidden ? (
-          <button
-            type="button"
-            className="phone__hand phone__hand--hidden"
-            style={handFill(me.hand.length, false, hiddenAt)}
-            aria-label={`Hand hidden, ${me.hand.length} tiles. Show hand`}
-            onClick={() => setHidden(false)}
-          >
-            {me.hand.map((t, i) => (
-              <Fragment key={t.id}>
-                {shelfGap(i, hiddenAt, me.hand.length)}
-                <TileBack size="lg" />
-              </Fragment>
-            ))}
-            <span className="phone__hidden-label" aria-hidden>
-              Tap to show
-            </span>
-          </button>
-        ) : (
-          <div
-            ref={handRef}
-            className={[
-              "phone__hand",
-              dragging ? "phone__hand--dragging" : "",
-              canThrow ? "phone__hand--throw" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            style={handFill(order.tiles.length + (order.drawn ? 1 : 0), order.drawn !== undefined, shelfLong)}
-            role="group"
-            aria-label="Your hand"
-            aria-describedby={keysHint}
-            onPointerDown={onHandPointerDown}
-            onPointerMove={onHandPointerMove}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-            onKeyDown={onHandKeyDown}
-          >
-            {order.tiles.map((t, i) => (
-              <Fragment key={t.id}>
-                {shelfGap(i, shelfAt, order.tiles.length)}
-                {handTile(t, t.id === view.drawnTileId)}
-              </Fragment>
-            ))}
-            {order.drawn ? (
-              <>
-                <span className="hand__gap" aria-hidden />
-                {handTile(order.drawn, true)}
-              </>
-            ) : null}
-          </div>
-        )}
+        {handRow}
       </div>
-      {showResult ? (
-        <PhoneResult
-          view={view}
-          seat={seat}
-          nameOf={nameOf}
-          onHide={() => setResultAside(resultKey)}
-          onward={
-            <>
-              {onward}
-              {daily}
-            </>
-          }
-          busy={api.busy}
-          onShop={(command) => void api.act(command)}
-          openedAt={display.tableTalk === "on" ? shopOpenedAt : null}
-        />
-      ) : null}
-      {zoomed && hasSets ? (
-        <button
-          type="button"
-          className="phone__zoom"
-          aria-label="Close the enlarged sets"
-          onClick={() => setZoomed(false)}
-        >
-          <span className="phone__zoom-sets">{sets}</span>
-          {me.flowers.some((t) => bonusClass(t.code, me, view.dealer)) ? (
-            <span className="phone__zoom-note">Faded flowers score nothing for your seat.</span>
-          ) : null}
-        </button>
-      ) : null}
-      {yourWin ? (
-        <Confetti
-          key={`confetti-${view.handNumber}`}
-          count={confettiCount(yourWin.scoredFaan)}
-          seed={view.handNumber * 7919 + seat}
-          spread={260}
-          style={{ left: "50%", top: "45%" }}
-        />
-      ) : null}
-      <AchievementToasts view={view}>
-        <EffectBadges effects={effects} />
-        {remark ? <ChatBubble key={remark.key} remark={remark} /> : null}
-      </AchievementToasts>
-      {forming && !forming.landed ? (
-        <FormingMeld key={forming.key} meld={forming.meld} onDone={forming.land} />
-      ) : null}
-      {sent ? (
-        <span
-          key={sent.id}
-          className="phone__sent"
-          aria-hidden
-          style={
-            {
-              left: sent.x,
-              top: sent.y,
-              "--tile-lg": `${sent.w}px`,
-              "--send-rise": `${sent.y + sent.h + 24}px`,
-            } as CSSProperties
-          }
-          onAnimationEnd={(e) => {
-            if (e.target === e.currentTarget) setSent(null);
-          }}
-        >
-          <TileFace code={sent.code} size="lg" />
-          <span className="phone__sent-label">To the table</span>
-        </span>
-      ) : null}
+      {phoneResult}
+      {overlays}
     </div>
   );
 }

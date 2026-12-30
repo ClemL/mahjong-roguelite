@@ -42,7 +42,7 @@ These apply to every request in this repo.
 ## What this project is
 
 A solo roguelite on Hong Kong old-style mahjong: a tablet acts as the table, one phone holds the
-player's hand, held sideways, and the computer plays the other three seats. A foldable opened out can be both. A run is a series of
+player's hand, held sideways, and the computer plays the other three seats. One screen can be both: a foldable, open or folded, a phone or a tablet. A run is a series of
 rounds, each one wind long: the player opens as East and the round ends when the deal comes back.
 Round 1 asks for three objectives; every later round raises two of them, or adds one and raises another.
 Missing one ends the run, and clearing eight, the length of a story, wins it. Between
@@ -62,11 +62,20 @@ process, for local work offline.
   frame in the root layout (`layout.css`). Inside a page, size things in `cqw`/`cqh` rather than
   `vw`/`vh`, write a width media query for both orientations, and turn screen rectangles back with
   `screenFrame.ts`, or a turned page measures the glass the wrong way round.
-* **One screen is the two pages, not a third layout.** `/solo` stacks `/table` over `/play`, each in a frame, for a
-  foldable opened out (a OnePlus Open is about 864×930) or a tablet. Do not write a combined view: change the
-  page, and ask `pane()` (`src/hooks/oneScreen.ts`) only where being next to the other half matters. It is not
-  turned on its side, needs `ROOMY_SHORT_SIDE`, and keeps its handles under keys of their own. The felt's half is
-  short: under about 350px the ponds collapse, so check it at 930×760 as well as upright, at each `Split`.
+* **One screen is one page, drawn from the seat's view.** `/solo` is for one device and nobody else: `PhoneView` with `solo`
+  puts `SoloTable` over the hand, a round table opened out (`phone--open`, from `ROOMY_SHORT_SIDE`) and a strip of three
+  folded (`phone--strip`). It is one tree, so folding in the middle of a turn keeps the tile picked up: never split it into
+  two components. The seat's view already carries everything the table shows; `useRoom`'s third argument is the table's
+  handle, for the commands that are the table's. Nothing on it is turned to face a chair, and it is turned on its side only
+  when folded and held upright. The rows under the table keep their height whatever is in them, and discards are sized to
+  their box by `pondTile`, so a new thing to show has to fit a row that is there. Check it at 864×930, 930×760, 946×425 and
+  880×345 with a full table (`nothingSpills` in `e2e/solo.spec.ts`). Ask `alone()` (`src/hooks/oneScreen.ts`) only where
+  having no second device matters.
+* **On one screen the shop is a page, `SoloShop`,** and with two devices it is still `Shop` inside the summary; both use the same `Buy`,
+  `Reroll` and `SellBack`. Opened out it tries each offer on a hand the player won: `engine.ts` keeps those as laid down (`won`), the run
+  carries the newest twelve (`wonHands`), and `tryOn.ts` scores them again with `scoreHand` at the next round's limit. Anything new that
+  `scoreHand` reads from the table has to be in `WinContext`, or a trial would score it wrongly; `tryOn.test.ts` plays rounds to check. The table
+  stays mounted and hidden under the page, or the next deal would not be seen. Check a change to it with three, four and five offers (`shopFits`).
 * **A widescreen tablet squares the felt.** Wider than `WIDE_RATIO` (`tableLayout.ts`), the felt is
   square and the width left over is a side panel (`TableSide`): the objectives, the round, the scores,
   the rules in force and quick settings. Each pane can be
@@ -98,6 +107,8 @@ src/game/          Rules engine — no React, no DOM, no browser APIs
   tiers.ts         How hard a run is: what each tier adds
   upgrades.ts      What the shop sells: each upgrade's rarity, price and when it adds faan
   achievements.ts  What can be earned, how, and what each unlocks for good
+  coach.ts         Which throw leaves the hand ready, what it then waits on and what a win pays
+  tryOn.ts         What an upgrade would do for a hand already won, for the shop on one screen
   codex.ts         What the codex says of a run, the objectives, the upgrades and the characters
   charms.ts        The perks a run chooses one of three from; called charms here, since perks.ts was taken
   perks.ts         The kinds of thing an achievement unlocks, and adding them up
@@ -107,7 +118,7 @@ src/server/        start-redis provisioning, store, sealing, progress, run servi
 src/app/api/       runs (set up, join, state, action, control) and progress
 src/app/table, play  The tablet's page and the phone's
 src/app/history    Every run on record, for the device that played them
-src/app/solo       Both of those on one screen, a frame each
+src/app/solo       Both of those on one screen, as one page
 src/hooks/         React bindings for a table, and what each device remembers (device.ts)
 scripts/           mock-upstash.mjs: start-redis and the REST API in front of a real redis-server
   portraits/       Draws the opponents: ink.js the pen, zodiac.js the twelve heads, poses.js the bodies, arms.js the arms and each animal's own hands, evil.js the two upgrades and the demon, styles.js the four printings, pixel.js the sprites

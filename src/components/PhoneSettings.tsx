@@ -12,7 +12,6 @@ import type { FullscreenApi } from "@/hooks/useFullscreen";
 import type { WakeLockState } from "@/hooks/useWakeLock";
 import { type SegmentOption, Segmented, SwitchRow } from "./SettingControls";
 import { SoundSettings } from "./SoundSettings";
-import { SplitSetting } from "./SplitSetting";
 import { TEXT_SIZE_OPTIONS, useTextSize } from "@/hooks/textSize";
 import { AppearancePanel } from "./AppearancePanel";
 import { FaanPanel, RulesPanel } from "./SidePanels";
@@ -68,6 +67,9 @@ const POND_ORDER: SegmentOption<PondOrder>[] = [
     hint: "Everyone's discards together, without names: a row a suit, each tile beside its copies",
   },
 ];
+
+const HELPER =
+  "A wheelchair button that shows what finishes each set you've started; how many of the last tile thrown have been seen; everyone's discards sorted by suit or by tile; and, where the table plays sacred discard, a 現打 warning when you wait on a tile you threw";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -136,7 +138,7 @@ function YourName({
         </span>
       ) : (
         <span className="name-row__hint">
-          How the tablet shows you
+          How the table shows you
         </span>
       )}
     </form>
@@ -163,6 +165,7 @@ export function PhoneSettings({
   busy = false,
   error = null,
   onLeave,
+  solo,
 }: {
   sound: SoundToggle;
   config: RuleConfig;
@@ -186,6 +189,11 @@ export function PhoneSettings({
   error?: string | null;
   /** Give up the seat. */
   onLeave?: () => void;
+  /**
+   * The table's own settings, on a screen that is the table as well. It has one layout, or two that it chooses
+   * between by whether it is folded, so the choices about a controller's layout go.
+   */
+  solo?: ReactNode;
 }) {
   const vibrates = canVibrate();
   const roomy = useRoomyScreen();
@@ -216,7 +224,11 @@ export function PhoneSettings({
         {display ? (
           <SwitchRow
             label="Table talk"
-            hint="What your opponents say about a claim or a win, popped up at the top of the screen, and the chat around the shop"
+            hint={
+              solo
+                ? "Your opponents’ story as each round opens, what they say about a claim or a win, and the chat around the shop"
+                : "What your opponents say about a claim or a win, popped up at the top of the screen, and the chat around the shop"
+            }
             checked={display.tableTalk === "on"}
             onChange={(on) => display.setTableTalk(on ? "on" : "off")}
           />
@@ -241,7 +253,9 @@ export function PhoneSettings({
             label="Full screen"
             hint={
               fullscreen.supported
-                ? "Hides the browser bars and holds the phone sideways"
+                ? solo
+                  ? "Hides the browser bars, which leaves the tiles more room"
+                  : "Hides the browser bars and holds the phone sideways"
                 : "This browser cannot go full screen"
             }
             checked={fullscreen.active}
@@ -252,51 +266,56 @@ export function PhoneSettings({
         <InstallRow device="phone" />
       </Group>
 
+      {solo ? <Group title="The table">{solo}</Group> : null}
+
       {sort || layout || display ? (
         <Group title="Your hand">
-          <SplitSetting />
           {sort ? <Segmented label="Sort tiles" options={SORT} value={sort.mode} onChange={sort.setMode} /> : null}
-          {layout ? (
+          {layout && !solo ? (
             <Segmented label="Layout" options={LAYOUT} value={layout.layout} onChange={layout.setLayout} />
           ) : null}
           {display ? (
             <>
-              <Segmented label="Button size" options={SIZE} value={display.size} onChange={display.setSize} />
               <Segmented label="Text size" options={TEXT_SIZE_OPTIONS} value={textSize} onChange={setTextSize} />
-              <Segmented
-                label="Zoom out"
-                options={ZOOM_OUT}
-                value={display.zoomOut}
-                onChange={display.setZoomOut}
-              />
-              <SwitchRow
-                label="Stretch to the edges"
-                hint={
-                  layout?.layout === "shelves"
-                    ? "Rail only: shelves already size their tiles to fill the space"
-                    : "The hand runs to the edges of the screen and its tiles grow to fill it — the fewer in hand, the larger"
-                }
-                checked={layout?.layout !== "shelves" && display.stretch === "on"}
-                disabled={layout?.layout === "shelves"}
-                onChange={(on) => display.setStretch(on ? "on" : "off")}
-              />
-              <SwitchRow
-                label="Play log"
-                hint="The last four plays where your buttons go, while there is nothing to decide: discards, chows, pungs and kongs"
-                checked={display.playLog === "on"}
-                onChange={(on) => display.setPlayLog(on ? "on" : "off")}
-              />
-              <SwitchRow
-                label="Discards beside your hand"
-                hint={
-                  roomy
-                    ? "Everyone's discards, small, in the middle right of the screen"
-                    : "A phone has no room to keep them there. Swipe right across the middle of the screen to see them, or tap Discards"
-                }
-                checked={roomy && display.ponds === "on"}
-                disabled={!roomy}
-                onChange={(on) => display.setPonds(on ? "on" : "off")}
-              />
+              {solo ? null : (
+                <>
+                  <Segmented label="Button size" options={SIZE} value={display.size} onChange={display.setSize} />
+                  <Segmented
+                    label="Zoom out"
+                    options={ZOOM_OUT}
+                    value={display.zoomOut}
+                    onChange={display.setZoomOut}
+                  />
+                  <SwitchRow
+                    label="Stretch to the edges"
+                    hint={
+                      layout?.layout === "shelves"
+                        ? "Rail only: shelves already size their tiles to fill the space"
+                        : "The hand runs to the edges of the screen and its tiles grow to fill it — the fewer in hand, the larger"
+                    }
+                    checked={layout?.layout !== "shelves" && display.stretch === "on"}
+                    disabled={layout?.layout === "shelves"}
+                    onChange={(on) => display.setStretch(on ? "on" : "off")}
+                  />
+                  <SwitchRow
+                    label="Play log"
+                    hint="The last four plays where your buttons go, while there is nothing to decide: discards, chows, pungs and kongs"
+                    checked={display.playLog === "on"}
+                    onChange={(on) => display.setPlayLog(on ? "on" : "off")}
+                  />
+                  <SwitchRow
+                    label="Discards beside your hand"
+                    hint={
+                      roomy
+                        ? "Everyone's discards, small, in the middle right of the screen"
+                        : "A phone has no room to keep them there. Swipe right across the middle of the screen to see them, or tap Discards"
+                    }
+                    checked={roomy && display.ponds === "on"}
+                    disabled={!roomy}
+                    onChange={(on) => display.setPonds(on ? "on" : "off")}
+                  />
+                </>
+              )}
               <Segmented
                 label="Discard order"
                 options={POND_ORDER}
@@ -324,7 +343,7 @@ export function PhoneSettings({
           />
           <SwitchRow
             label="Helper"
-            hint="A wheelchair button that shows what finishes each set you've started; how many of the last tile thrown have been seen; everyone's discards sorted by suit or by tile; and, where the table plays sacred discard, a 現打 warning when you wait on a tile you threw"
+            hint={solo ? `The line over your hand that says which throw leaves you ready, what you are waiting on and what it would pay. ${HELPER}` : HELPER}
             checked={display.helper === "on"}
             onChange={(on) => display.setHelper(on ? "on" : "off")}
           />
@@ -335,7 +354,7 @@ export function PhoneSettings({
                 ? "Take back is switched off on the tablet"
                 : display.takeBackLocked
                   ? "Always on for Louis"
-                  : "For five seconds after you throw a tile, a button beside your flowers puts it back in your hand. The table waits those seconds out"
+                  : "For five seconds after you throw a tile, a button puts it back in your hand. The table waits those seconds out"
             }
             checked={tableTakeBack && display.takeBack === "on"}
             disabled={!tableTakeBack || display.takeBackLocked}

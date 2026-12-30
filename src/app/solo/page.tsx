@@ -1,12 +1,15 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { PhoneWaiting } from "@/components/PhoneJoin";
+import { PhoneView } from "@/components/PhoneView";
 import { savedLook } from "@/hooks/savedLook";
 import { PLAYER_NAME, profileId, recall, remember } from "@/hooks/device";
-import { PANE_NAMES, SOLO_SEAT, SOLO_TABLE, SPLIT_KEY, SPLITS, type Split, isEnded } from "@/hooks/oneScreen";
-import { useLocalSetting } from "@/hooks/useLocalSetting";
-import { useRoomyScreen } from "@/hooks/useRoomyScreen";
+import { SOLO_SEAT, SOLO_TABLE } from "@/hooks/oneScreen";
+import { useRoom } from "@/hooks/useRoom";
+import { useRoomSound } from "@/hooks/useRoomSound";
 import { DEFAULT_PLAYER_NAME, NAME_LENGTH } from "@/game/room";
+import { primeAudio } from "@/game/sound";
 import type { DeviceView } from "@/server/runs";
 
 async function ask<T>(path: string, bearer: string | null, payload?: object): Promise<T> {
@@ -22,64 +25,87 @@ async function ask<T>(path: string, bearer: string | null, payload?: object): Pr
 }
 
 /** What two devices do between them: set a table up, then sit down at it with the ticket its code would carry. */
-async function setUp(name: string): Promise<void> {
+async function setUp(name: string): Promise<Held> {
   const { handle: table } = await ask<{ handle: string }>("/api/runs", null, { look: savedLook() });
   const { ticket } = await ask<DeviceView>("/api/runs/state", table);
   const { handle: seat } = await ask<{ handle: string }>("/api/runs/join", ticket, { name, profile: profileId(), current: null });
   remember(SOLO_TABLE, table);
   remember(SOLO_SEAT, seat);
+  return { table, seat };
+}
+
+/** What this screen holds: the seat, whose view has the hand in it, and the table it sits at. */
+interface Held {
+  table: string;
+  seat: string;
+}
+
+/** The run itself, from the lobby on. */
+function SoloGame({ held, onEnded }: { held: Held; onEnded: (reason: string) => void }) {
+  const api = useRoom(held.seat, undefined, held.table);
+  const { view, ended } = api;
+  const sound = useRoomSound(view);
+  useEffect(() => {
+    if (ended) onEnded(ended);
+  }, [ended, onEnded]);
+  if (!view) {
+    return (
+      <main className="app solo notice">
+        <p className="notice__text" role="status">
+          {api.error ?? "Setting up the table…"}
+        </p>
+      </main>
+    );
+  }
+  return (
+    <main
+      className={view.started ? "app solo app--paced app--handset" : "app solo"}
+      data-speed={view.started ? view.settings.speed : undefined}
+    >
+      {view.started ? <PhoneView api={api} view={view} sound={sound} solo /> : <PhoneWaiting api={api} view={view} sound={sound} />}
+      {api.error ? <p className="lobby__error">{api.error}</p> : null}
+    </main>
+  );
 }
 
 /**
- * The table and the hand on one screen, for a foldable opened out or a tablet
- * and nobody else's eyes: the table above, the player's tiles below.
+ * The table and the hand on one screen, for a foldable or a tablet and nobody
+ * else's eyes. Opened out it is a table with the hand in front of it; folded,
+ * the same game in a strip.
  */
 export default function SoloPage() {
   // Undefined until storage has been read, which the server cannot do.
-  const [playing, setPlaying] = useState<boolean | undefined>(undefined);
+  const [held, setHeld] = useState<Held | null | undefined>(undefined);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const roomy = useRoomyScreen();
-  const halves = useRef<HTMLDivElement>(null);
   const id = useId();
-  // Chosen in the settings of either half, which reaches this page as a change to what is stored.
-  const [split, setSplit] = useLocalSetting<Split>(SPLIT_KEY, "even", SPLITS);
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === SPLIT_KEY && SPLITS.includes(e.newValue as Split)) setSplit(e.newValue as Split);
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [setSplit]);
 
-  const forget = useCallback((reason: string | null) => {
+  const forget = useCallback((reason: string) => {
     remember(SOLO_TABLE, null);
     remember(SOLO_SEAT, null);
     setError(reason);
-    setPlaying(false);
+    setHeld(null);
   }, []);
 
   useEffect(() => {
     setName(recall(PLAYER_NAME) ?? "");
-    setPlaying(recall(SOLO_TABLE) !== null && recall(SOLO_SEAT) !== null);
-    const onMessage = (e: MessageEvent) => {
-      const ours = [...(halves.current?.querySelectorAll("iframe") ?? [])].some((f) => f.contentWindow === e.source);
-      if (e.origin === window.location.origin && ours && isEnded(e.data)) forget(e.data.reason);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [forget]);
+    const table = recall(SOLO_TABLE);
+    const seat = recall(SOLO_SEAT);
+    setHeld(table !== null && seat !== null ? { table, seat } : null);
+  }, []);
 
   const start = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     setError(null);
+    // The tap that sits down is the one that may start sound.
+    primeAudio();
     try {
-      await setUp(name.trim());
+      const next = await setUp(name.trim());
       remember(PLAYER_NAME, name.trim() || null);
-      setPlaying(true);
+      setHeld(next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not set up the table");
     } finally {
@@ -87,56 +113,39 @@ export default function SoloPage() {
     }
   };
 
-  if (playing === undefined) return <main className="solo" />;
-  if (!playing) {
-    return (
-      <main className="solo solo--setup">
-        <form className="solo__card" onSubmit={(e) => void start(e)}>
-          <h1 className="phone-join__title">Play on this screen</h1>
-          <p className="notice__text">The table is the top half and your hand is the bottom half. No second device is needed.</p>
-          <label className="field" htmlFor={id}>
-            <span className="field__label">Your name</span>
-          </label>
-          <input
-            id={id}
-            className="field__input"
-            value={name}
-            maxLength={NAME_LENGTH}
-            placeholder={DEFAULT_PLAYER_NAME}
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="go"
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button type="submit" className="btn btn--primary btn--deal" disabled={busy}>
-            {busy ? "Setting up the table…" : "Set up the table"}
-          </button>
-          {error ? (
-            <p className="lobby__error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <a className="solo__back" href="/">
-            Start page
-          </a>
-        </form>
-      </main>
-    );
-  }
+  if (held === undefined) return <main className="app solo" />;
+  if (held) return <SoloGame held={held} onEnded={forget} />;
   return (
-    <main className="solo" data-split={split} ref={halves}>
-      {/* Still there while folded, so opening the phone again finds everything where it was. */}
-      <iframe className="solo__table" name={PANE_NAMES.table} src="/table" title="The table" allow="fullscreen; autoplay; screen-wake-lock" />
-      <iframe className="solo__hand" name={PANE_NAMES.hand} src="/play" title="Your hand" allow="fullscreen; autoplay; screen-wake-lock" />
-      {roomy ? null : (
-        <div className="solo__folded" role="status">
-          <p className="notice__title">Open the phone out</p>
-          <p className="notice__text">The table and your hand need the big screen. The hand waits as it is.</p>
-          <a className="solo__back" href="/">
-            Start page
-          </a>
-        </div>
-      )}
+    <main className="app solo">
+      <form className="solo__card" onSubmit={(e) => void start(e)}>
+        <h1 className="phone-join__title">Play on this screen</h1>
+        <p className="notice__text">The table and your hand share this screen. No second device is needed. On a foldable, fold and unfold it whenever you like.</p>
+        <label className="field" htmlFor={id}>
+          <span className="field__label">Your name</span>
+        </label>
+        <input
+          id={id}
+          className="field__input"
+          value={name}
+          maxLength={NAME_LENGTH}
+          placeholder={DEFAULT_PLAYER_NAME}
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button type="submit" className="btn btn--primary btn--deal" disabled={busy}>
+          {busy ? "Setting up the table…" : "Set up the table"}
+        </button>
+        {error ? (
+          <p className="lobby__error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <a className="solo__back" href="/">
+          Start page
+        </a>
+      </form>
     </main>
   );
 }

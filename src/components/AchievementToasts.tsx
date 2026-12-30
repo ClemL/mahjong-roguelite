@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Earned, achievement } from "@/game/achievements";
 import { perkText } from "@/game/perks";
 import type { RoomView } from "@/game/room";
-import { pane } from "@/hooks/oneScreen";
 
 /** How long a toast stays up. */
 export const TOAST_MS = 4500;
@@ -41,8 +40,6 @@ export function AchievementToasts({ view, children }: { view: RoomView; children
     if (fresh.length > 0) setShown((current) => [...current, ...fresh].slice(-MAX_SHOWN));
   }, [list, run, on]);
 
-  // The table is on the same screen, showing the same things.
-  if (pane() === "hand") return null;
   return (
     <div className="toasts" aria-live="polite">
       {shown.map(({ key, earned }) => (

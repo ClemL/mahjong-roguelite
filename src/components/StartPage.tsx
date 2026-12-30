@@ -6,7 +6,6 @@ import { type AppearanceApi, useAppearance } from "@/hooks/useAppearance";
 import { type PhoneLayout, usePhoneLayout } from "@/hooks/usePhoneLayout";
 import { SOLO_TABLE } from "@/hooks/oneScreen";
 import { useProgress } from "@/hooks/useProgress";
-import { useRoomyScreen } from "@/hooks/useRoomyScreen";
 import { SUIT_PALETTES, THEMES, TILE_BACKS, TILE_BODIES, TILE_STYLES } from "@/game/appearance";
 import type { TileCode } from "@/game/tiles";
 import { Choice } from "./Choice";
@@ -43,7 +42,6 @@ export function StartPage() {
   const [film, setFilm] = useState(false);
   // What this device was last doing, read once the page is in the browser.
   const [held, setHeld] = useState({ table: false, seat: false, solo: false, player: false });
-  const roomy = useRoomyScreen();
   const progress = useProgress(held.player);
   // Null until hydration is over: which tab opens depends on the screen and on
   // storage, and the phone layout is read from storage too, none of which the
@@ -124,7 +122,7 @@ export function StartPage() {
               Go back to your hand
             </a>
           ) : null}
-          {tab !== null && roomy ? (
+          {tab !== null ? (
             <a className="bench__way" href="/solo">
               {held.solo ? "Go back to your run on this screen" : "Play on this screen alone"}
             </a>
@@ -133,7 +131,7 @@ export function StartPage() {
         <p className="bench__note">
           To sit down, open this page on the tablet and scan the code it shows with your phone. There is nothing to
           type.
-          {tab !== null && roomy ? " Alone on this screen, the table is the top half and your hand the bottom." : null}
+          {tab !== null ? " Alone on this screen, the table and your hand share it, and a foldable can be folded or opened at any time." : null}
         </p>
 
         <div className="bench__aside">

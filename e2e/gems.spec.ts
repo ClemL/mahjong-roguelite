@@ -135,25 +135,20 @@ test("a dozen sets to swap a chow for stay in one row, clear of the hand", async
   await kris.context.close();
 });
 
-for (const viewport of [{ width: 930, height: 760 }, { width: 864, height: 930 }]) {
-  test(`the perks and an opponent's win fit the hand's half of one screen, ${viewport.width} wide`, async ({ browser }) => {
+for (const viewport of [{ width: 930, height: 760 }, { width: 864, height: 930 }, { width: 946, height: 425 }]) {
+  test(`the perks and an opponent's win fit one screen, ${viewport.width} wide`, async ({ browser }) => {
     const { page, context } = await open(browser, viewport, { touch: true });
     await page.goto("/solo");
     await page.getByRole("button", { name: "Set up the table" }).tap();
-    const table = page.frameLocator('iframe[title="The table"]');
-    const hand = page.frameLocator('iframe[title="Your hand"]');
-    await hand.getByRole("button", { name: "Start the run" }).tap();
-    for (const perk of await hand.locator(".charm").all()) await expect(perk).toBeInViewport({ ratio: 1 });
-    await expect(hand.locator(".charm")).toHaveCount(3);
-    await expect(table.locator(".charm")).toHaveCount(0);
+    await page.getByRole("button", { name: "Start the run" }).tap();
+    for (const perk of await page.locator(".charm").all()) await expect(perk).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".charm")).toHaveCount(3);
     if (shots) await page.screenshot({ path: `${shots}-perks-solo-${viewport.width}.png` });
-    await hand.locator(".charm").first().tap();
-    await hand.getByRole("button", { name: "Start round 1" }).tap();
-    await expect(table.locator(".tabletop")).toBeVisible();
+    await page.locator(".charm").first().tap();
+    await page.getByRole("button", { name: "Start round 1" }).tap();
+    await expect(page.locator(".solo-table")).toBeVisible();
     const sent = await threaten(page, aboutToWin);
-    await bothChoicesFit(page, hand, `solo-${viewport.width}`, sent);
-    // Said once, where it is answered.
-    await expect(table.locator(".felt__threat")).toHaveCount(0);
+    await bothChoicesFit(page, page, `solo-${viewport.width}`, sent);
     await page.unrouteAll({ behavior: "wait" });
     await context.close();
   });

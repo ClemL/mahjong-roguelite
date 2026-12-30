@@ -18,15 +18,15 @@ afterEach(() => {
 const href = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
 
 describe("StartPage", () => {
-  it("offers a phone one way in, the table, since it comes in by scanning its code", () => {
+  it("offers a phone the table and a run of its own, since it comes to a hand by scanning a code", () => {
     vi.stubGlobal("innerHeight", 390);
     render(<StartPage />);
     expect(href(/^Be the table on this screen$/)).toBe("/table");
-    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/table"]);
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/table", "/solo"]);
     expect(screen.getByText(/scan the code it shows with your phone/)).toBeTruthy();
   });
 
-  it("offers a screen with room for both halves to be the table and the hand, and goes back to that run", () => {
+  it("offers a screen to be the table and the hand, and goes back to that run", () => {
     const first = render(<StartPage />);
     expect(href(/^Play on this screen alone$/)).toBe("/solo");
     first.unmount();

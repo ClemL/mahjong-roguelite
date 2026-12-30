@@ -30,21 +30,21 @@ for (const [held, phone] of [["sideways", PHONE_LANDSCAPE], ["upright", PHONE_PO
   });
 }
 
-test("the tutorial fits the lower half of an opened-out phone, at the largest text too", async ({ browser }) => {
-  for (const size of ["100", "130"]) {
+test("the tutorial fits a phone played alone, open or folded, at the largest text too", async ({ browser }) => {
+  for (const [size, width, height] of [["100", 930, 760], ["130", 864, 930], ["130", 946, 425]] as const) {
     const stored = { "hk-mahjong.tutorial": "no", "hk-mahjong.text-size": size };
-    const solo = await open(browser, { width: 930, height: 760 }, { touch: true, stored });
+    const solo = await open(browser, { width, height }, { touch: true, stored });
     await solo.page.goto("/");
     await solo.page.getByRole("link", { name: "Play on this screen alone" }).tap();
     await solo.page.getByLabel("Your name").fill("Kris");
     await solo.page.getByRole("button", { name: "Set up the table" }).tap();
-    const hand = solo.page.frameLocator('iframe[title="Your hand"]');
+    const hand = solo.page;
     await hand.getByRole("button", { name: "Start the run" }).tap();
     for (const name of ["Next", "Next", "Next", "Done"]) {
       await expect(hand.getByRole("button", { name: "Skip tutorial" })).toBeInViewport({ ratio: 1 });
       await expect(hand.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
       await expect(hand.locator(".tutorial__text")).toBeInViewport({ ratio: 1 });
-      if (shots) await solo.page.screenshot({ path: `${shots}-solo-${size}-${name}.png` });
+      if (shots) await solo.page.screenshot({ path: `${shots}-solo-${size}-${height}-${name}.png` });
       await hand.getByRole("button", { name }).tap();
     }
     await expect(hand.getByRole("dialog")).toHaveCount(0);
